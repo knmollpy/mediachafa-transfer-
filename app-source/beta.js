@@ -1928,7 +1928,7 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
       history = history.slice(-30);
       saveHistory();
       input.value = '';
-      setStatus(`Imagen creada con ${data.model || imageEditorName}.${Number.isFinite(Number(data.paidQuota)) ? ` Créditos PixAI informados: ${data.paidQuota}.` : ''} Ya podés guardarla.`);
+      setStatus(`Imagen creada con ${data.model || imageEditorName}.${data.paidQuota !== null && data.paidQuota !== undefined && Number.isFinite(Number(data.paidQuota)) ? ` Créditos PixAI informados: ${data.paidQuota}.` : ''} Ya podés guardarla.`);
       activity(`Imagen creada con ${data.model || imageEditorName} y entregada en el chat.`, 'done');
     } catch (error) {
       setStatus(error.message || 'No se pudo crear la imagen.', 'error');
