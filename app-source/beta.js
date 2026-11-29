@@ -1818,6 +1818,35 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
     aioQwen: "Crear y editar · la misma base Qwen Image 2.1 Uncensored con una colección de LoRAs en otra implementación. No es un modelo base distinto. ZeroGPU gratuito compartido.",
     mossImage: "Solo crear · 18+ · modelo base MOSS-Image-SFT con LoRA Uncensored y Realistic Snapshot. El Space declara que desactiva el filtrado de seguridad y Hugging Face lo marca Not-For-All-Audiences. No edita imágenes adjuntas. API integrada; falta confirmar una generación real desde MediaChafa. ZeroGPU gratuito compartido."
   };
+  const externalImageProviders = {
+    yodayo: { label: "Yodayo · gratis · aprox. 6–7 imágenes/día", url: "https://yodayo.com/", detail: "Yodayo abre en una pestaña nueva. Servicio externo con cuota gratuita orientativa de 6–7 imágenes al día; puede variar." },
+    charsnap: { label: "CharSnap · gratis · aprox. 100 imágenes/mes", url: "https://charsnap.ai/", detail: "CharSnap abre en una pestaña nueva. Cuota gratuita orientativa de 100 imágenes al mes; puede variar." },
+    tungsten: { label: "Tungsten · gratis · aprox. 40 imágenes", url: "https://tungsten.run/", detail: "Tungsten abre en una pestaña nueva. Cuota orientativa de 40 imágenes (10 tandas de 4 con el mismo prompt); puede variar." },
+    pixai: { label: "PixAI · gratis · puntos acumulables", url: "https://pixai.art/", detail: "PixAI abre en una pestaña nueva. Usa puntos acumulables; revisá el saldo y las condiciones vigentes." },
+    novelai: { label: "NovelAI · premium", url: "https://novelai.net/", detail: "NovelAI abre en una pestaña nueva. Servicio premium; revisá el plan y sus límites actuales antes de pagar." },
+    tensorhub: { label: "TensorHub · pago", url: "https://tensorhub.art/", detail: "TensorHub abre en una pestaña nueva. Servicio de pago." },
+    frosting: { label: "Frosting · pago", url: "https://frosting.ai/", detail: "Frosting abre en una pestaña nueva. Servicio de pago." },
+    seaart: { label: "SeaArt · gratis y planes pagos", url: "https://www.seaart.ai/", detail: "SeaArt abre en una pestaña nueva. Tiene opciones gratuitas y planes pagos; queda como alternativa secundaria." },
+    civitai: { label: "Civitai.red · biblioteca de modelos", url: "https://civitai.red/", detail: "Civitai.red abre en una pestaña nueva. Biblioteca de checkpoints, LoRAs, modelos base, artículos e imágenes; no es un generador integrado." }
+  };
+  if (imageEditorModelSelect) {
+    const groups = [
+      ["Gratis o con cuota gratis", ["yodayo", "charsnap", "tungsten", "pixai"]],
+      ["Premium o alternativas", ["novelai", "tensorhub", "frosting", "seaart"]],
+      ["Biblioteca de recursos", ["civitai"]]
+    ];
+    for (const [groupLabel, keys] of groups) {
+      const group = document.createElement("optgroup");
+      group.label = groupLabel;
+      for (const key of keys) {
+        const option = document.createElement("option");
+        option.value = "external:" + key;
+        option.textContent = externalImageProviders[key].label;
+        group.append(option);
+      }
+      imageEditorModelSelect.append(group);
+    }
+  }
   let imageEditorModelSelect = $('#beta-image-editor-model');
   let imageEditorModelInfo = $('#beta-image-editor-model-info');
   let imageEditorSetting = $('.beta-image-editor-setting');
@@ -1841,9 +1870,24 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
   }
   if (imageEditorModelSelect) {
     const savedImageModel = localStorage.getItem('beta-image-editor-model') || 'qwen21';
-    imageEditorModelSelect.value = ['qwen21', 'mossImage'].includes(savedImageModel) ? savedImageModel : 'qwen21';
+    let activeImageModel = ['qwen21', 'mossImage'].includes(savedImageModel) ? savedImageModel : 'qwen21';
+    imageEditorModelSelect.value = activeImageModel;
     const updateImageModelInfo = () => {
       const selected = imageEditorModelSelect.value;
+      if (selected.startsWith('external:')) {
+        const provider = externalImageProviders[selected.slice(9)];
+        if (provider) {
+          if (imageEditorModelInfo) imageEditorModelInfo.textContent = provider.detail + " Los servicios externos no están integrados ni generan cargos desde MediaChafa.";
+          window.open(provider.url, "_blank", "noopener,noreferrer");
+        }
+        imageEditorModelSelect.value = activeImageModel;
+        return;
+      }
+      if (!['qwen21', 'mossImage'].includes(selected)) {
+        imageEditorModelSelect.value = activeImageModel;
+        return;
+      }
+      activeImageModel = selected;
       localStorage.setItem('beta-image-editor-model', selected);
       if (imageEditorModelInfo) imageEditorModelInfo.textContent = imageEditorModelDetails[selected] || imageEditorModelDetails.qwen21;
     };
