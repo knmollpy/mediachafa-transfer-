@@ -1320,7 +1320,7 @@ async function generatePixAiImage(token, prompt) {
   if (!imageResponse.ok || !mime.startsWith("image/")) throw new Error(`No se pudo descargar la imagen de PixAI (HTTP ${imageResponse.status}).`);
   const bytes = new Uint8Array(await imageResponse.arrayBuffer());
   if (!bytes.byteLength || bytes.byteLength > 12 * 1024 * 1024) throw new Error("La imagen final de PixAI está vacía o supera los 12 MB.");
-  return { image: await imageBytesToBase64(bytes), mime: ["image/png","image/jpeg","image/webp"].includes(mime) ? mime : "image/png", model: "PixAI · Tsubaki.3", paidQuota: Number.isFinite(Number(task.paidQuota)) ? Number(task.paidQuota) : null, taskId: String(created.id) };
+  return { image: await imageBytesToBase64(bytes), mime: ["image/png","image/jpeg","image/webp"].includes(mime) ? mime : "image/png", model: "PixAI · Tsubaki.3", paidQuota: typeof task.paidQuota === "number" && Number.isFinite(task.paidQuota) ? task.paidQuota : null, taskId: String(created.id) };
 }
 async function generateNovelAiImage(token, prompt) {
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
