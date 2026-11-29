@@ -421,6 +421,8 @@ Para una página web pública: create_repository con visibility "public", despu�
     cohere: { title: 'Cohere · clave Trial gratis', url: 'https://dashboard.cohere.com/api-keys', link: 'Abrir claves Trial', note: 'Usá una clave Trial de la cuenta gratuita; nunca una Production. Cohere indica un máximo de 1.000 llamadas al mes para claves Trial.' },
     gemini: { title: 'Google AI Studio · Gemini 3.8 Flash gratis', url: 'https://aistudio.google.com/apikey', link: 'Crear API key gratuita', note: 'Gemini 3.8 Flash con razonamiento alto. Beta no impone un tope artificial: Google aplica los límites reales de tu proyecto (RPM/TPM/RPD), que pueden variar. Solo Free Tier y sin facturación vinculada; si se agota la cuota, se detiene sin fallback pago. Google indica que el contenido del nivel gratuito puede usarse para mejorar sus productos: no envíes secretos ni datos sensibles.' },
     huggingface: { title: 'Hugging Face · Qwen Image 2.1 Uncensored', url: 'https://huggingface.co/settings/tokens', link: 'Crear token gratuito (Read)', note: 'Conectá tu cuenta gratuita con un token de solo lectura. Habilita la edición de imágenes Qwen en las tres IA de MediaChafa. ZeroGPU ofrece una cuota diaria gratuita compartida (5 minutos por cuenta Free); puede haber cola o disponibilidad variable. No se te pide tarjeta ni se activa facturación.' },
+    pixai: { title: 'PixAI · Tsubaki.3', url: 'https://platform.pixai.art/en/docs/quick-start/first-api-call', link: 'Ver cómo crear una API key', note: 'Genera 1 imagen cuadrada 1K por solicitud con Tsubaki.3. PixAI descuenta créditos de tu cuenta al iniciar la tarea; el costo depende del modelo y los ajustes. MediaChafa desactiva el Prompt Helper adicional y muestra los créditos informados por PixAI al terminar.' },
+    novelai: { title: 'NovelAI · Diffusion 4.5 Full', url: 'https://image.novelai.net/docs/index.html', link: 'Ver API y token persistente', note: 'Usá tu Persistent API Token (User Settings → Account). La generación puede consumir Anlas según tu plan y parámetros; MediaChafa no promete generaciones ilimitadas ni informa un costo previo que la API no confirme.' },
   };
   const connectorGrid = $('#beta-integrations-view .beta-connectors');
   if (connectorGrid) for (const [provider, info] of Object.entries(modelProviderInfo)) {
@@ -1810,13 +1812,17 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
     qwen21: "Qwen Image 2.1 Uncensored · servidor principal",
     qwen21alt: "Qwen Image 2.1 Uncensored · servidor alternativo",
     aioQwen: "Qwen Image 2.1 Uncensored AIO LoRA",
-    mossImage: "MOSS-Image Uncensored · 18+ · experimental"
+    mossImage: "MOSS-Image Uncensored · 18+ · experimental",
+    pixai: "PixAI · Tsubaki.3",
+    novelai: "NovelAI · Diffusion 4.5 Full"
   };
   const imageEditorModelDetails = {
     qwen21: "Crear y editar · Qwen Image 2.1 Uncensored. Servidor principal; el proyecto declara el modo Base Uncensored sin safety checker. ZeroGPU gratuito compartido.",
     qwen21alt: "Crear y editar · la misma base Qwen Image 2.1 Uncensored en un Space independiente. Es una ruta alternativa, no un modelo distinto. ZeroGPU gratuito; cola variable.",
     aioQwen: "Crear y editar · la misma base Qwen Image 2.1 Uncensored con una colección de LoRAs en otra implementación. No es un modelo base distinto. ZeroGPU gratuito compartido.",
-    mossImage: "Solo crear · 18+ · modelo base MOSS-Image-SFT con LoRA Uncensored y Realistic Snapshot. El Space declara que desactiva el filtrado de seguridad y Hugging Face lo marca Not-For-All-Audiences. No edita imágenes adjuntas. API integrada; falta confirmar una generación real desde MediaChafa. ZeroGPU gratuito compartido."
+    mossImage: "Solo crear · 18+ · modelo base MOSS-Image-SFT con LoRA Uncensored y Realistic Snapshot. El Space declara que desactiva el filtrado de seguridad y Hugging Face lo marca Not-For-All-Audiences. No edita imágenes adjuntas. ZeroGPU gratuito compartido.",
+    pixai: "Solo crear desde texto · PixAI Tsubaki.3 · 1 imagen 1K cuadrada · modo Standard. Consume créditos de tu cuenta PixAI; el importe real lo informa el proveedor al completar la tarea. Prompt Helper adicional desactivado.",
+    novelai: "Solo crear desde texto · NovelAI Diffusion 4.5 Full · 832 × 1216 · 28 pasos. Puede consumir Anlas según tu suscripción y parámetros. Requiere conectar tu Persistent API Token."
   };
   let imageEditorModelSelect = $('#beta-image-editor-model');
   let imageEditorModelInfo = $('#beta-image-editor-model-info');
@@ -1840,8 +1846,16 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
     imageEditorSetting.replaceChildren(label, imageEditorModelSelect, imageEditorModelInfo);
   }
   if (imageEditorModelSelect) {
+    for (const [value, label] of [['pixai', 'PixAI · Tsubaki.3 · crear'], ['novelai', 'NovelAI · Diffusion 4.5 Full · crear']]) {
+      if (!Array.from(imageEditorModelSelect.options).some(option => option.value === value)) {
+        const option = document.createElement('option');
+        option.value = value;
+        option.textContent = label;
+        imageEditorModelSelect.append(option);
+      }
+    }
     const savedImageModel = localStorage.getItem('beta-image-editor-model') || 'qwen21';
-    imageEditorModelSelect.value = ['qwen21', 'mossImage'].includes(savedImageModel) ? savedImageModel : 'qwen21';
+    imageEditorModelSelect.value = ['qwen21', 'mossImage', 'pixai', 'novelai'].includes(savedImageModel) ? savedImageModel : 'qwen21';
     const updateImageModelInfo = () => {
       const selected = imageEditorModelSelect.value;
       localStorage.setItem('beta-image-editor-model', selected);
@@ -1865,10 +1879,10 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
   imageEditButton.insertAdjacentElement('afterend', imageCreateButton);
   const updateImageActionButtons = () => {
     const selected = imageEditorModelSelect?.value || localStorage.getItem('beta-image-editor-model') || 'qwen21';
-    const canGenerate = ['qwen21', 'mossImage'].includes(selected);
+    const canGenerate = ['qwen21', 'mossImage', 'pixai', 'novelai'].includes(selected);
     imageCreateButton.classList.toggle('hidden', !canGenerate);
-    imageCreateButton.title = canGenerate ? 'Crear una imagen desde texto con ' + (imageEditorModelNames[selected] || imageEditorModelNames.qwen21) : 'La creación desde texto está disponible con los modelos Qwen y MOSS.';
-    imageEditButton.classList.toggle('hidden', !pendingImage || pendingImages.length !== 1 || selected === 'mossImage');
+    imageCreateButton.title = canGenerate ? 'Crear una imagen desde texto con ' + (imageEditorModelNames[selected] || imageEditorModelNames.qwen21) : 'La creación desde texto no está disponible con este modelo.';
+    imageEditButton.classList.toggle('hidden', !pendingImage || pendingImages.length !== 1 || ['mossImage', 'pixai', 'novelai'].includes(selected));
   };
   imageEditorModelSelect?.addEventListener('change', updateImageActionButtons);
   updateImageActionButtons();
@@ -1877,7 +1891,9 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
     const prompt = input.value.trim();
     const selectedImageModel = imageEditorModelSelect?.value || 'qwen21';
     if (!prompt) { setStatus('Escribí una descripción para crear la imagen.', 'error'); input.focus(); return; }
-    if (pendingImage) { setStatus(selectedImageModel === 'mossImage' ? 'MOSS-Image solo crea desde texto. Quitá la imagen adjunta o elegí Qwen si querés editarla.' : 'Para crear desde texto, quitá primero la imagen adjunta o usá Editar imagen.', 'error'); return; }
+    if (pendingImage) { setStatus(['mossImage', 'pixai', 'novelai'].includes(selectedImageModel) ? 'Este proveedor solo crea desde texto. Quitá la imagen adjunta o elegí Qwen si querés editarla.' : 'Para crear desde texto, quitá primero la imagen adjunta o usá Editar imagen.', 'error'); return; }
+    if (selectedImageModel === 'pixai' && !window.confirm('PixAI descontará créditos de tu propia cuenta al iniciar la generación. El costo depende del modelo y la configuración. ¿Querés continuar?')) return;
+    if (selectedImageModel === 'novelai' && !window.confirm('NovelAI puede descontar Anlas según tu plan y los parámetros de generación. El costo no se puede confirmar desde MediaChafa antes de enviar. ¿Querés continuar?')) return;
     imageCreateButton.disabled = true;
     imageCreateButton.textContent = 'Creando…';
     const imageEditorName = imageEditorModelNames[selectedImageModel] || imageEditorModelNames.qwen21;
@@ -1892,7 +1908,7 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.image) throw new Error(data.error || 'No se pudo crear la imagen.');
-      const imageUrl = `data:image/png;base64,${data.image}`;
+      const imageUrl = `data:${data.mime || 'image/png'};base64,${data.image}`;
       addMessage('user', `Crear imagen: ${prompt}`);
       const resultMessage = addMessage('assistant', 'Imagen creada. Podés abrirla o guardarla.');
       const preview = document.createElement('img');
@@ -1912,7 +1928,7 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
       history = history.slice(-30);
       saveHistory();
       input.value = '';
-      setStatus(`Imagen creada con ${data.model || imageEditorName}. Ya podés guardarla.`);
+      setStatus(`Imagen creada con ${data.model || imageEditorName}.${Number.isFinite(Number(data.paidQuota)) ? ` Créditos PixAI informados: ${data.paidQuota}.` : ''} Ya podés guardarla.`);
       activity(`Imagen creada con ${data.model || imageEditorName} y entregada en el chat.`, 'done');
     } catch (error) {
       setStatus(error.message || 'No se pudo crear la imagen.', 'error');
@@ -1995,7 +2011,7 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
     pendingImagePayloads = [];
     const imageName = $('#beta-image-name');
     if (imageName) imageName.textContent = !files.length ? '' : files.length === 1 ? `Adjunta: ${files[0].name}` : `Adjuntas ${files.length} fotos: ${files.map(file => file.name).join(', ')}`;
-    imageEditButton.classList.toggle('hidden', files.length !== 1 || imageEditorModelSelect?.value === 'mossImage');
+    imageEditButton.classList.toggle('hidden', files.length !== 1 || ['mossImage', 'pixai', 'novelai'].includes(imageEditorModelSelect?.value));
     if (!files.length) { setStatus('Se quitaron las fotos adjuntas.'); return; }
     setStatus(`Preparando ${files.length} foto${files.length === 1 ? '' : 's'} para la IA…`);
     void prepareChatImages(files).then(payloads => {
@@ -3145,7 +3161,7 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
   async function loadIntegrations() {
     try {
       const data = await api('/integrations/status');
-      for (const provider of ['github', 'supabase', 'cloudflare', 'openrouter', 'groq', 'cohere', 'gemini', 'huggingface']) {
+      for (const provider of ['github', 'supabase', 'cloudflare', 'openrouter', 'groq', 'cohere', 'gemini', 'huggingface', 'pixai', 'novelai']) {
         const record = data.integrations?.[provider] || {};
         const node = $(`#beta-connection-${provider}`);
         const disconnect = $(`[data-beta-disconnect="${provider}"]`);
@@ -3165,7 +3181,7 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
       void loadBetaMemory();
       void loadBlenderStatus();
     } catch (error) {
-      for (const provider of ['github', 'supabase', 'cloudflare', 'openrouter', 'groq', 'cohere', 'gemini', 'huggingface']) { const node = $(`#beta-connection-${provider}`); if (node) node.textContent = error.message; }
+      for (const provider of ['github', 'supabase', 'cloudflare', 'openrouter', 'groq', 'cohere', 'gemini', 'huggingface', 'pixai', 'novelai']) { const node = $(`#beta-connection-${provider}`); if (node) node.textContent = error.message; }
     }
   }
 
