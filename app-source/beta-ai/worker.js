@@ -32,7 +32,7 @@ const MAX_BODY_BYTES = 14 * 1024 * 1024;
 const MAX_MEDIA_BYTES = 5 * 1024 * 1024;
 const MAX_CHAT_IMAGES = 10;
 const MAX_CHAT_IMAGE_BYTES = 9 * 1024 * 1024;
-const PROVIDERS = ["github", "supabase", "cloudflare", "vercel", "openrouter", "groq", "gemini", "cohere", "huggingface"];
+const PROVIDERS = ["github", "supabase", "cloudflare", "vercel", "openrouter", "groq", "gemini", "cohere", "huggingface", "pixai", "novelai"];
 // Solo se habilita inferencia con precio cero verificable; otros proveedores quedan fuera del chat hasta poder certificar que su cuenta no factura.
 const MODEL_PROVIDERS = ["openrouter", "groq", "gemini"];
 // IAs propias de MediaChafa: usan primero Workers AI (binding env.AI, cuenta Workers Free:
@@ -105,7 +105,7 @@ const PROJECT_MAP = {
     { method: "POST", path: "/integrations/disconnect", purpose: "Desconectar una integración" },
     { method: "GET", path: "/project-map", purpose: "Mapa privado del producto y rutas del repositorio" },
     { method: "POST", path: "/chat", purpose: "Consulta de un turno al modelo seleccionado" },
-    { method: "POST", path: "/image-edit", purpose: "Editar imágenes con Qwen Image 2.1 Uncensored y devolver el resultado al chat" },
+    { method: "POST", path: "/image-edit", purpose: "Crear imágenes con PixAI y NovelAI o crear/editar con modelos de Hugging Face; devuelve los resultados al chat" },
     { method: "POST", path: "/agent/start", purpose: "Crear una ejecución autónoma persistente y una rama de trabajo aislada" },
     { method: "POST", path: "/agent/:id/step", purpose: "Ejecutar un turno de razonamiento o herramienta" },
     { method: "POST", path: "/agent/:id/pause", purpose: "Pausar y persistir instrucciones/resultados" },
@@ -1272,7 +1272,85 @@ async function hasGeminiFreeTierConfirmation(env, userId) {
   try { return JSON.parse(raw)?.meta?.freeTierConfirmed === true; } catch { return false; }
 }
 
+
+async function imageBytesToBase64(bytes) {
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  return btoa(binary);
+}
+async function generatePixAiImage(token, prompt) {
+  const createResponse = await fetch("https://api.pixai.art/v2/image/create", {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ modelVersionId: "2024383379556065549", prompt, aspectRatio: "1:1", size: "1k", mode: "standard", batchSize: 1, promptHelper: "disable" }),
+    signal: AbortSignal.timeout(20_000)
+  });
+  const created = await createResponse.json().catch(() => ({}));
+  if (!createResponse.ok || !created.id) {
+    const code = String(created.code || ""), detail = String(created.message || "").slice(0, 240);
+    if (createResponse.status === 403 && code === "INSUFFICIENT_BALANCE") throw new Error("PixAI no tiene créditos suficientes para esta generación.");
+    throw new Error(`PixAI no pudo iniciar la generación (HTTP ${createResponse.status})${detail ? `: ${detail}` : ""}.`);
+  }
+  let task = created;
+  for (let attempt = 0; attempt < 55; attempt++) {
+    if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 2200));
+    const r = await fetch(`https://api.pixai.art/v2/task/${encodeURIComponent(created.id)}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) {
+      if ([404,429,500,502,503,504].includes(r.status) && attempt < 54) continue;
+      throw new Error(`PixAI no pudo consultar la tarea ${created.id} (HTTP ${r.status}).`);
+    }
+    task = await r.json().catch(() => null);
+    if (!task) throw new Error("PixAI devolvió un estado de tarea inválido.");
+    if (task.status === "failed" || task.status === "cancelled") throw new Error(`PixAI no pudo completar la imagen: ${String(task.taskStatusMsgI18n?.defaultMessage || task.status).slice(0,240)}.`);
+    if (task.status === "completed") break;
+    if (attempt === 54) throw new Error(`PixAI sigue procesando la tarea ${created.id}. Probá de nuevo desde el chat más tarde.`);
+  }
+  let imageUrl = Array.isArray(task.outputs?.mediaUrls) ? task.outputs.mediaUrls.find(v => typeof v === "string" && v.startsWith("https://")) : null;
+  if (!imageUrl && Array.isArray(task.outputs?.mediaIds) && task.outputs.mediaIds.length) {
+    const ids = task.outputs.mediaIds.slice(0, 4);
+    const mr = await fetch(`https://api.pixai.art/v2/media/batch?ids=${encodeURIComponent(ids.join(","))}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    const media = mr.ok ? await mr.json().catch(() => []) : [];
+    const item = Array.isArray(media) ? media.find(x => x.id === ids[0]) : null;
+    imageUrl = item?.urls?.find(x => x.variant === "PUBLIC")?.url || item?.urls?.[0]?.url || item?.fileUrl || null;
+  }
+  if (typeof imageUrl !== "string") throw new Error(`PixAI terminó la tarea ${created.id}, pero no devolvió una URL de imagen.`);
+  let parsed; try { parsed = new URL(imageUrl); } catch { throw new Error("PixAI devolvió una URL de imagen no válida."); }
+  if (parsed.protocol !== "https:" || !parsed.hostname || parsed.username || parsed.password) throw new Error("PixAI devolvió un enlace de imagen inseguro.");
+  const imageResponse = await fetch(parsed.toString(), { signal: AbortSignal.timeout(45_000) });
+  const mime = String(imageResponse.headers.get("content-type") || "").split(";")[0].toLowerCase();
+  if (!imageResponse.ok || !mime.startsWith("image/")) throw new Error(`No se pudo descargar la imagen de PixAI (HTTP ${imageResponse.status}).`);
+  const bytes = new Uint8Array(await imageResponse.arrayBuffer());
+  if (!bytes.byteLength || bytes.byteLength > 12 * 1024 * 1024) throw new Error("La imagen final de PixAI está vacía o supera los 12 MB.");
+  return { image: await imageBytesToBase64(bytes), mime: ["image/png","image/jpeg","image/webp"].includes(mime) ? mime : "image/png", model: "PixAI · Tsubaki.3", paidQuota: Number.isFinite(Number(task.paidQuota)) ? Number(task.paidQuota) : null, taskId: String(created.id) };
+}
+async function generateNovelAiImage(token, prompt) {
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  const response = await fetch("https://image.novelai.net/ai/generate-image", {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ input: prompt, model: "nai-diffusion-4-5-full", action: "generate", parameters: { width: 832, height: 1216, steps: 28, scale: 5, sampler: "k_euler_ancestral", n_samples: 1, seed, noise_schedule: "karras", qualityToggle: true, ucPreset: 0, params_version: 3 } }),
+    signal: AbortSignal.timeout(150_000)
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const detail = String(payload.message || payload.error || payload.detail || "").slice(0, 240);
+    throw new Error(`NovelAI no pudo generar la imagen (HTTP ${response.status})${detail ? `: ${detail}` : ""}.`);
+  }
+  const first = Array.isArray(payload.images) ? payload.images[0] : null;
+  const image = typeof first === "string" ? first : first?.image;
+  if (typeof image !== "string" || !/^[A-Za-z0-9+/]+={0,2}$/.test(image) || image.length > 16 * 1024 * 1024) throw new Error("NovelAI terminó, pero no devolvió una imagen PNG válida.");
+  return { image, mime: "image/png", model: "NovelAI · Diffusion 4.5 Full" };
+}
 async function verifyProvider(provider, token) {
+  if (provider === "pixai") {
+    const r = await fetch("https://api.pixai.art/v2/generation-model/search?usageType=MODEL&keyword=Tsubaki&size=1", { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok || !Array.isArray(data.data)) return { ok: false, error: `PixAI no validó la API key (HTTP ${r.status}). Revisá que sea una clave activa.` };
+    return { ok: true, detail: "PixAI validado · API v2 disponible; sin generar ni consumir créditos", capabilities: { imageGeneration: true, textToImage: true } };
+  }
+  if (provider === "novelai") {
+    const r = await fetch("https://image.novelai.net/user/subscription", { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, signal: AbortSignal.timeout(12_000) });
+    if (!r.ok) return { ok: false, error: `NovelAI no validó el Persistent API Token (HTTP ${r.status}). Generá uno nuevo desde User Settings → Account.` };
+    return { ok: true, detail: "NovelAI validado · token persistente aceptado; sin generar ni consumir Anlas", capabilities: { imageGeneration: true, textToImage: true } };
+  }
   if (provider === "huggingface") {
     const response = await fetch("https://huggingface.co/api/whoami-v2", { headers: { Authorization: `Bearer ${token}` } });
     const data = await response.json().catch(() => ({}));
@@ -1851,8 +1929,6 @@ export default {
     if (url.pathname === "/image-edit" && request.method === "POST") {
       const user = await requireOwner(request);
       if (!user) return json({ error: "La edición de imágenes está disponible solo para la cuenta dueña." }, 403, origin);
-      const token = await storedToken(env, user.id, "huggingface");
-      if (!token) return json({ error: "Conectá Hugging Face en Integraciones con un token gratuito de permiso Read para usar la cuota gratuita de ZeroGPU." }, 409, origin);
       let payload;
       try {
         const rawBody = await request.text();
@@ -1865,6 +1941,19 @@ export default {
       const match = dataUrl.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/i);
       const selectedImageModel = String(payload.model || "qwen21");
       if (!prompt) return json({ error: "Escribí una descripción para crear o editar la imagen." }, 400, origin);
+      if (["pixai", "novelai"].includes(selectedImageModel)) {
+        if (action !== "generate") return json({ error: `${selectedImageModel === "pixai" ? "PixAI" : "NovelAI"} está integrado para crear imágenes desde texto. Para editar una imagen adjunta, elegí Qwen.` }, 400, origin);
+        const providerToken = await storedToken(env, user.id, selectedImageModel);
+        if (!providerToken) return json({ error: `Conectá ${selectedImageModel === "pixai" ? "PixAI" : "NovelAI"} en Integraciones antes de generar.` }, 409, origin);
+        try {
+          const result = selectedImageModel === "pixai" ? await generatePixAiImage(providerToken, prompt) : await generateNovelAiImage(providerToken, prompt);
+          return json({ ok: true, ...result }, 200, origin);
+        } catch (error) {
+          return json({ error: String(error?.message || "El proveedor no pudo completar la imagen.").slice(0, 500) }, 502, origin);
+        }
+      }
+      const token = await storedToken(env, user.id, "huggingface");
+      if (!token) return json({ error: "Conectá Hugging Face en Integraciones con un token gratuito de permiso Read para usar la cuota gratuita de ZeroGPU." }, 409, origin);
       if (action === "generate" && !["qwen21", "qwen21alt", "aioQwen", "mossImage"].includes(selectedImageModel)) return json({ error: "Este modelo solo permite editar imágenes." }, 400, origin);
       if (action === "edit" && selectedImageModel === "mossImage") return json({ error: "MOSS-Image Uncensored permite crear imágenes desde texto, pero no editar imágenes adjuntas. Elegí Qwen Image 2.1 para editar." }, 400, origin);
       if (action === "edit" && (!match || dataUrl.length > MAX_MEDIA_BYTES * 1.4)) return json({ error: "Para editar, adjuntá una imagen PNG, JPEG o WebP de hasta 5 MB." }, 400, origin);
