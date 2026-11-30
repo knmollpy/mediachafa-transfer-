@@ -1407,7 +1407,7 @@ async function loadGoogleDriveStatus() {
           try{result=await request(`${DRIVE_WORKER_URL}/google/upload-part?id=${encodeURIComponent(session.uploadId)}&start=${start}&end=${end}&total=${file.size}`,chunk);break;}
           catch(error){if(attempt>=5||!error.retryable)throw error;
             await new Promise(resolve=>setTimeout(resolve,Math.min(8000,500*2**attempt)));
-            try{result=await request(`${R2_WORKER_URL}/google/upload-part?id=${encodeURIComponent(session.uploadId)}&total=${file.size}&probe=1`,new Blob());}
+            try{result=await request(`${DRIVE_WORKER_URL}/google/upload-part?id=${encodeURIComponent(session.uploadId)}&total=${file.size}&probe=1`,new Blob());}
             catch(probeError){if(attempt>=5)throw probeError;continue;}
             if(result.complete)return result.file;
             if(Number(result.next)>=file.size)throw new Error('Drive recibió todos los datos, pero no confirmó el archivo. Volvé a intentarlo.');
