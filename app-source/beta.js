@@ -2038,6 +2038,19 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
   const agent = window.MediaChafaBetaAgent;
   const settingsToggle = $('#beta-settings-toggle');
   const settingsPanel = $('#beta-settings');
+  if (settingsPanel && !settingsPanel.querySelector('.beta-pixai-shortcut')) {
+    const pixaiShortcut = document.createElement('a');
+    pixaiShortcut.className = 'beta-pixai-shortcut';
+    pixaiShortcut.href = 'https://pixai.art/';
+    pixaiShortcut.target = '_blank';
+    pixaiShortcut.rel = 'noopener noreferrer';
+    pixaiShortcut.setAttribute('aria-label', 'Abrir PixAI en una pestaña nueva');
+    pixaiShortcut.title = 'Abrir PixAI';
+    pixaiShortcut.innerHTML = '<span aria-hidden="true">⚙️</span><span>Ir a PixAI</span>';
+    const settingsHeading = settingsPanel.querySelector('h3');
+    if (settingsHeading) settingsHeading.after(pixaiShortcut);
+    else settingsPanel.prepend(pixaiShortcut);
+  }
   if (settingsPanel && !settingsPanel.contains(teamToggleLabel)) {
     const teamToggleDescription = document.createElement('small');
     teamToggleDescription.textContent = 'Al activarlo, Beta coordina seis IA para proponer, revisar y sintetizar. Consume más consultas gratuitas. Desactivado, responde solo el modelo elegido.';
@@ -2115,6 +2128,9 @@ html.beta-fullscreen,html.beta-fullscreen body{height:100%;overflow:hidden!impor
     #beta-panel .beta-settings[hidden],#beta-panel .beta-settings.hidden{display:none!important}
     #beta-panel .beta-settings-toggle[hidden]{display:none!important}
     #beta-panel .beta-settings h3{margin:0 0 3px;font-size:15px;color:#fff}
+    #beta-panel .beta-pixai-shortcut{display:inline-flex;align-items:center;gap:9px;width:max-content;max-width:100%;padding:9px 12px;border:1px solid rgba(255,255,255,.16);border-radius:9px;background:#20212a;color:#fff;text-decoration:none;font-size:12px;font-weight:700}
+    #beta-panel .beta-pixai-shortcut span:first-child{font-size:18px;line-height:1}
+    #beta-panel .beta-pixai-shortcut:hover{background:#30313b;border-color:#8a5555}
     #beta-panel .beta-settings>label:not(.beta-team-setting){font-size:12px;color:#d4d4d8}
     #beta-panel .beta-settings select{width:100%;padding:10px;border:1px solid #484854;border-radius:9px;background:#20212a;color:#fff}
     #beta-panel .beta-team-setting{display:flex;align-items:flex-start;gap:10px;padding:11px;border:1px solid #45404a;border-radius:11px;background:#21191d;color:#fff}
