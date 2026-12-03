@@ -1286,6 +1286,21 @@ export default {
         return withCors(await serveObject(object, path.split("/").pop()));
       }
 
+      if (url.pathname.startsWith("/apps/file/") && request.method === "GET") {
+        const id = decodeURIComponent(url.pathname.slice("/apps/file/".length));
+        const kind = url.searchParams.get("kind");
+        if (!/^[0-9a-f-]{36}$/i.test(id) || !["apk", "icon"].includes(kind)) return json({ error: "Aplicación o archivo inválido." }, 400);
+        const lookup = await fetchWithTimeout(`${env.SUPABASE_URL}/rest/v1/android_apps?select=id,name,apk_path,icon_path&id=eq.${encodeURIComponent(id)}&limit=1`, { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY } }, 12000);
+        if (!lookup.ok) return json({ error: "No se pudo consultar el catálogo." }, 502);
+        const app = (await lookup.json())[0];
+        if (!app) return json({ error: "Aplicación no encontrada." }, 404);
+        const path = kind === "apk" ? app.apk_path : app.icon_path;
+        const object = await env.MEDIA_BUCKET.get(path);
+        if (!object) return json({ error: "Archivo no encontrado en Cloudflare R2." }, 404);
+        const filename = kind === "apk" ? `${app.name}.apk` : `${app.name}-icon`;
+        return withCors(await serveObject(object, filename, kind === "icon" ? "inline" : "attachment"));
+      }
+
       if (url.pathname.startsWith("/object/") && request.method === "GET") {
         const path = objectKey(url.pathname, "/object/");
         if (!path) return json({ error: "Archivo inválido." }, 400);
