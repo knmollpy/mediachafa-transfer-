@@ -209,7 +209,7 @@
     #android-panel .content-title{width:100%;margin:0 0 4px;color:var(--ink);font-size:21px}
     #android-search{flex:1 1 220px;width:100%;min-width:0;max-width:none}
     #add-android-app{flex:0 0 auto;min-height:42px}
-    .android-catalog-grid{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:12px;padding:12px 2px;align-items:stretch;width:100%;box-sizing:border-box}
+    .android-catalog-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding:12px 2px;align-items:stretch;width:100%;box-sizing:border-box}
     .android-app-card{box-sizing:border-box;min-width:0;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:8px;padding:12px 7px;border:1px solid rgba(130,165,205,.2);border-radius:13px;background:rgba(13,28,57,.58);color:#f4f7ff;text-align:center;overflow:hidden}
     .android-app-card:hover{background:rgba(24,48,88,.78);border-color:rgba(76,186,255,.5)}
     .android-app-icon{display:block;width:clamp(48px,4vw,72px);height:clamp(48px,4vw,72px);flex:0 0 auto;border-radius:13px;object-fit:cover;background:#172746;box-shadow:0 3px 12px #0004}
@@ -219,20 +219,20 @@
     .android-app-actions .download,.android-app-actions .share-btn{box-sizing:border-box;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;min-height:36px;padding:7px 4px;border:1px solid rgba(76,186,255,.38);border-radius:8px;font-size:10px;font-weight:700;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
     .android-app-manage{display:flex;justify-content:center;width:100%;margin-top:1px}
     .android-app-manage button{min-height:30px;min-width:34px;padding:4px 9px;font-size:11px;border-radius:8px}
-    @media(max-width:1100px){.android-catalog-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}}
+    @media(max-width:1100px){.android-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
     @media(max-width:700px){
       #android-panel{padding:16px 13px}
       #android-panel .content-head{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-bottom:12px}
       #android-panel .content-title{font-size:19px}
       #android-search,#add-android-app{width:100%;max-width:none}
-      .android-catalog-grid{grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:9px;padding:8px 0}
+      .android-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:8px 0}
       .android-app-card{padding:10px 6px;gap:7px;border-radius:11px}
       .android-app-icon{width:64px;height:64px}
       .android-app-name{font-size:11px;min-height:2.7em}
       .android-app-size{font-size:10px}
       .android-app-actions .download,.android-app-actions .share-btn{min-height:38px;font-size:10px;padding:7px 3px}
     }
-    @media(max-width:380px){.android-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.android-app-icon{width:58px;height:58px}}
+    @media(max-width:380px){.android-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.android-app-icon{width:52px;height:52px}.android-app-card{padding:8px 4px}.android-app-actions .download,.android-app-actions .share-btn{font-size:9px}}
 
 </style>
 </head>
@@ -1219,7 +1219,7 @@ async function loadGoogleDriveStatus() {
     async function loadGameReports(){if(!ownerMode)return;const {data,error}=await client.from('ps4_game_reports').select('*').order('created_at',{ascending:false});if(error){toast('No se pudieron cargar los reportes: '+error.message);return;}const list=isNativeApp&&nativeActiveView==='dm'?$('#native-dm-list'):$('#dm-list');list.innerHTML=data?.length?data.map(report=>`<article class="file-card" style="grid-template-columns:1fr auto"><div><div class="file-name">${esc(report.game_title)}</div><div class="file-meta">${esc(new Intl.DateTimeFormat('es-AR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(report.created_at)))} · ${report.status==='open'?'Pendiente':'Resuelto'}</div><div class="file-desc">${esc(report.details||'Sin detalle adicional.')}</div></div>${report.status==='open'?`<button class="secondary" data-report-resolve="${esc(report.id)}" type="button">Marcar resuelto</button>`:''}</article>`).join(''):'<div class="notice">No hay reportes todavía.</div>';list.querySelectorAll('[data-report-resolve]').forEach(button=>button.onclick=async()=>{const {error}=await client.from('ps4_game_reports').update({status:'resolved'}).eq('id',button.dataset.reportResolve);if(error)toast('No se pudo actualizar el reporte: '+error.message);else void loadGameReports();});}
 
     let androidApps=[],androidLoadedAt=0,androidPage=1;
-    const ANDROID_PAGE_SIZE=100;
+    const ANDROID_PAGE_SIZE=16;
     async function loadAndroidCatalog(){
       const {data,error}=await client.from('android_apps').select('id,name,apk_path,icon_path,apk_size_bytes,created_at').order('created_at',{ascending:false});
       if(error){$('#android-apps-list').innerHTML='<div class="empty"><h3>No se pudo cargar el catálogo</h3><p>'+esc(error.message)+'</p></div>';return;}
