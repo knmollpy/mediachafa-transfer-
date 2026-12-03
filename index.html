@@ -888,6 +888,7 @@ async function loadGoogleDriveStatus() {
       const refreshFiles=()=>{if(libraryRefreshTimer)clearTimeout(libraryRefreshTimer);libraryRefreshTimer=setTimeout(()=>{if(currentUser && !guestPs4Mode && (!memberMode||accountPermissions.can_view_public_files))void loadLibrary();},220);};
       const refreshLinks=()=>{if(libraryRefreshTimer)clearTimeout(libraryRefreshTimer);libraryRefreshTimer=setTimeout(()=>{if(currentUser && !guestPs4Mode){if(!memberMode||accountPermissions.can_view_public_files)void loadLibrary();if(!memberMode||accountPermissions.can_view_links)void loadLinks();}},220);};
       const refreshPs4=()=>{if(libraryRefreshTimer)clearTimeout(libraryRefreshTimer);libraryRefreshTimer=setTimeout(()=>{if((guestPs4Mode||!memberMode||accountPermissions.can_view_ps4_games)&& (currentUser || guestPs4Mode)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();},220);};
+      const refreshAndroid=()=>{if(currentUser&&!guestPs4Mode&&currentView==='android')void loadAndroidCatalog();};
       let realtimeConnected=false;
       libraryRealtimeChannel=client.channel('mediachafa-live-library')
         .on('postgres_changes',{event:'*',schema:'public',table:'media_files'},refreshFiles)
@@ -896,11 +897,12 @@ async function loadGoogleDriveStatus() {
         .on('postgres_changes',{event:'*',schema:'public',table:'ps4_games'},refreshPs4)
         .on('postgres_changes',{event:'*',schema:'public',table:'ps4_game_folders'},refreshPs4)
         .on('postgres_changes',{event:'*',schema:'public',table:'ps4_game_reports'},()=>{if(ownerMode&&currentView==='dm')void loadGameReports();})
+        .on('postgres_changes',{event:'*',schema:'public',table:'android_apps'},refreshAndroid)
         .subscribe(status=>{if(!isNativeApp)return;if(status==='SUBSCRIBED'){realtimeConnected=true;if(realtimeFallbackTimer)clearTimeout(realtimeFallbackTimer);realtimeFallbackTimer=null;setNativeSyncStatus('Conectada en vivo');renderNativeUI();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')setNativeSyncStatus('Sin vivo · sincronización periódica');else setNativeSyncStatus('Conectando actualizaciones…');});
       if(isNativeApp)realtimeFallbackTimer=setTimeout(()=>{if(!realtimeConnected)setNativeSyncStatus('Sin vivo · sincronización periódica');},12000);
-      libraryPollTimer=setInterval(()=>{if((currentUser||guestPs4Mode)&&!document.hidden){if(!guestPs4Mode){if(!memberMode||accountPermissions.can_view_public_files)void loadLibrary();if(!memberMode||accountPermissions.can_view_links)void loadLinks();}if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();}},isNativeApp?20000:45000);
+      libraryPollTimer=setInterval(()=>{if((currentUser||guestPs4Mode)&&!document.hidden){if(!guestPs4Mode){if(!memberMode||accountPermissions.can_view_public_files)void loadLibrary();if(!memberMode||accountPermissions.can_view_links)void loadLinks();}if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();if(!guestPs4Mode&&currentView==='android'&&Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();}},isNativeApp?20000:45000);
     }
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(currentUser||guestPs4Mode)){if(!guestPs4Mode){if(!memberMode||accountPermissions.can_view_public_files)void loadLibrary();if(!memberMode||accountPermissions.can_view_links)void loadLinks();}if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();}});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(currentUser||guestPs4Mode)){if(!guestPs4Mode){if(!memberMode||accountPermissions.can_view_public_files)void loadLibrary();if(!memberMode||accountPermissions.can_view_links)void loadLinks();}if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();if(!guestPs4Mode&&currentView==='android'&&Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();}});
 
     function render() {
       const used=files.filter(file=>!isGoogleFile(file)).reduce((sum,file)=>sum+file.size,0)+backgroundImageSize;
@@ -1226,9 +1228,9 @@ async function loadGoogleDriveStatus() {
       modal('Agregar aplicación Android','<label class="field-label">Nombre de la aplicación</label><input class="field" id="android-name" maxlength="120" placeholder="Ej. Kodi" required><label class="field-label">Icono / imagen</label><input class="field" id="android-icon" type="file" accept="image/*" required><label class="field-label">Archivo APK</label><input class="field" id="android-apk" type="file" accept=".apk,application/vnd.android.package-archive" required><div class="notice" id="android-upload-status">Los dos archivos se guardarán en Cloudflare R2 y la aplicación aparecerá en el catálogo.</div><div class="bar hidden" id="android-upload-progress"><div class="bar-fill" id="android-upload-fill"></div></div>','Subir al catálogo',async root=>{
         const name=root.querySelector('#android-name').value.trim(),icon=root.querySelector('#android-icon').files[0],apk=root.querySelector('#android-apk').files[0];
         if(!name||!icon||!apk){toast('Completá el nombre y elegí la imagen y el APK.');return;}
-        if(!icon.type.startsWith('image/')){toast('El icono debe ser una imagen.');return;}
+        if(!icon.type.startsWith('image/')){toast('El icono debe ser una imagen.');return;}if(icon.size<=0||icon.size>20*1024*1024){toast('La imagen no puede superar 20 MB.');return;}
         if(!apk.name.toLowerCase().endsWith('.apk')){toast('El archivo debe tener extensión .apk.');return;}
-        if(apk.size<=0||apk.size>MAX_UPLOAD_BYTES){toast('El APK supera el límite permitido.');return;}
+        if(apk.size<=0||apk.size>MAX_FILE_BYTES){toast('El APK supera el límite permitido.');return;}
         const {data:{session}}=await client.auth.getSession(),token=session?.access_token||'';
         if(!token){toast('La sesión venció. Iniciá sesión nuevamente.');return;}
         const button=root.querySelector('.submit'),status=root.querySelector('#android-upload-status'),progress=root.querySelector('#android-upload-progress'),fill=root.querySelector('#android-upload-fill');
