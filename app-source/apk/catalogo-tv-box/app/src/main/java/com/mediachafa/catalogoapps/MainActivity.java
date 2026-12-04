@@ -97,7 +97,8 @@ public class MainActivity extends Activity {
 
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private GradientDrawable bg(int color,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
-    private TextView text(String value,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private GradientDrawable outlineBg(int color,int stroke,int radius){GradientDrawable d=bg(color,stroke,radius);d.setGradientType(GradientDrawable.LINEAR_GRADIENT);return d;}
+    private TextView text(String value,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);t.setTypeface(Typeface.create(bold?"sans-serif-medium":"sans-serif",bold?Typeface.BOLD:Typeface.NORMAL));t.setIncludeFontPadding(false);return t;}
     private void buildUi(){
         FrameLayout screen=new FrameLayout(this);
         ImageView wallpaper=new ImageView(this);
@@ -111,28 +112,62 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Color.TRANSPARENT);
         scroll.addView(root);screen.addView(scroll,new FrameLayout.LayoutParams(-1,-1));setContentView(screen);
 
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(0,0,0,dp(7));
-        ImageView coin=new ImageView(this);coin.setImageResource(com.mediachafa.catalogoapps.R.drawable.knmollpy_icon);coin.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        header.addView(coin,new LinearLayout.LayoutParams(dp(38),dp(38)));
-        TextView brand=text("  KNMOLLPY",14,0xffe5f2ff,true);header.addView(brand,new LinearLayout.LayoutParams(0,dp(42),1));
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(10),dp(8),dp(9),dp(8));
+        header.setBackground(bg(0xe6091b32,0xff456887,15));
+        header.setElevation(dp(3));
+        ImageView coin=new ImageView(this);
+        coin.setImageResource(com.mediachafa.catalogoapps.R.drawable.knmollpy_icon);
+        coin.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        header.addView(coin,new LinearLayout.LayoutParams(dp(34),dp(34)));
+        LinearLayout brandBox=new LinearLayout(this);
+        brandBox.setOrientation(LinearLayout.VERTICAL);
+        brandBox.setGravity(Gravity.CENTER_VERTICAL);
+        brandBox.setPadding(dp(9),0,0,0);
+        TextView brand=text("KNMOLLPY",12,0xfff2f7fc,true);
+        brand.setLetterSpacing(.10f);
+        brandBox.addView(brand);
+        TextView brandSub=text("CATÁLOGO ANDROID",8,0xff9cb2c8,true);
+        brandSub.setLetterSpacing(.07f);
+        brandBox.addView(brandSub);
+        LinearLayout.LayoutParams brandLp=new LinearLayout.LayoutParams(0,dp(40),1);
+        header.addView(brandBox,brandLp);
 
-        Button mail=smallButton("✉");mail.setTextSize(18);mail.setPadding(0,0,0,dp(2));mail.setContentDescription("Enviar mensaje sobre una aplicación");
-        mail.setBackground(bg(0xff123e78,0xff63adff,11));
-        LinearLayout.LayoutParams mailLp=new LinearLayout.LayoutParams(dp(40),dp(38));mailLp.leftMargin=dp(4);header.addView(mail,mailLp);
-        mail.setOnClickListener(v->showAppReportDialog());
-
-        LinearLayout github=new LinearLayout(this);github.setGravity(Gravity.CENTER_VERTICAL);github.setPadding(dp(5),dp(4),dp(2),dp(4));
-        TextView githubMark=text("GH",9,0xffffffff,true);githubMark.setGravity(Gravity.CENTER);githubMark.setBackground(bg(0xff142f5b,0xff568fd8,8));
-        github.addView(githubMark,new LinearLayout.LayoutParams(dp(25),dp(25)));
-        TextView githubName=text(" knmollpy",9,0xffd8eaff,true);github.addView(githubName);
-        LinearLayout.LayoutParams githubLp=new LinearLayout.LayoutParams(-2,dp(38));githubLp.leftMargin=dp(3);header.addView(github,githubLp);
+        LinearLayout github=new LinearLayout(this);
+        github.setGravity(Gravity.CENTER);
+        github.setPadding(dp(9),dp(7),dp(10),dp(7));
+        github.setBackground(bg(0xff102a43,0xff42617d,11));
+        ImageView githubMark=new ImageView(this);
+        githubMark.setImageResource(com.mediachafa.catalogoapps.R.drawable.github_mark);
+        githubMark.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        github.addView(githubMark,new LinearLayout.LayoutParams(dp(19),dp(19)));
+        TextView githubName=text("knmollpy",10,0xffe1edf8,true);
+        github.addView(githubName);
+        LinearLayout.LayoutParams githubLp=new LinearLayout.LayoutParams(-2,dp(36));
+        githubLp.leftMargin=dp(4);
+        header.addView(github,githubLp);
+        github.setContentDescription("Abrir GitHub de knmollpy");
         github.setOnClickListener(v->openGithubProfile());
+
+        FrameLayout mail=new FrameLayout(this);
+        mail.setBackground(bg(0xff174d78,0xff5b91b7,11));
+        ImageView mailIcon=new ImageView(this);
+        mailIcon.setImageResource(com.mediachafa.catalogoapps.R.drawable.mail_outline);
+        mailIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams mailIconLp=new FrameLayout.LayoutParams(dp(19),dp(19),Gravity.CENTER);
+        mail.addView(mailIcon,mailIconLp);
+        mail.setContentDescription("Enviar mensaje sobre una aplicación");
+        LinearLayout.LayoutParams mailLp=new LinearLayout.LayoutParams(dp(36),dp(36));
+        mailLp.leftMargin=dp(5);
+        header.addView(mail,mailLp);
+        mail.setOnClickListener(v->showAppReportDialog());
         root.addView(header);
 
-        live=text("● Conectando",10,0xff9dcaff,true);LinearLayout.LayoutParams liveLp=new LinearLayout.LayoutParams(-1,-2);liveLp.bottomMargin=dp(12);root.addView(live,liveLp);
-        TextView title=text("Catálogo de aplicaciones",24,Color.WHITE,true);root.addView(title);
-        TextView subtitle=text("Android · TV Box · Apps",12,0xffb8d2f5,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);root.addView(subtitle,sp);
-        search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setHint("Buscar una aplicación…");search.setHintTextColor(0xff8aa9d1);search.setTextColor(Color.WHITE);search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(0xd8071b3b,0xff426fa5,13));root.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
+        live=text("●  CONECTANDO",9,0xffadc4d9,true);live.setLetterSpacing(.06f);LinearLayout.LayoutParams liveLp=new LinearLayout.LayoutParams(-1,-2);liveLp.bottomMargin=dp(12);root.addView(live,liveLp);
+        TextView title=text("Catálogo de aplicaciones",22,0xfff4f7fb,true);root.addView(title);
+        TextView subtitle=text("Android  /  TV Box",11,0xffbbcad8,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);root.addView(subtitle,sp);
+        search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setHint("Buscar una aplicación…");search.setHintTextColor(0xff8aa9d1);search.setTextColor(Color.WHITE);search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(0xe60b2036,0xff4d6f8c,11));search.setElevation(dp(1));root.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=1;render();}public void afterTextChanged(android.text.Editable e){}});
         HorizontalScrollView catsScroll=new HorizontalScrollView(this);catsScroll.setHorizontalScrollBarEnabled(false);categoryRow=new LinearLayout(this);categoryRow.setOrientation(LinearLayout.HORIZONTAL);categoryRow.setPadding(0,dp(12),0,dp(12));catsScroll.addView(categoryRow);root.addView(catsScroll);
         count=text("Cargando catálogo…",10,0xffb6d2f4,false);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);root.addView(count,cp);
@@ -156,29 +191,29 @@ public class MainActivity extends Activity {
         if(shownApps.isEmpty()){TextView empty=text("No hay aplicaciones para mostrar.",13,0xffffd6d8,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(32),0,dp(32));cardsContainer.addView(empty);}
         pageRow.removeAllViews();if(pages>1){Button prev=smallButton("‹ Anterior");prev.setEnabled(page>1);prev.setOnClickListener(v->{page--;render();});pageRow.addView(prev);TextView p=text("  "+page+" / "+pages+"  ",11,Color.WHITE,true);pageRow.addView(p);Button next=smallButton("Siguiente ›");next.setEnabled(page<pages);next.setOnClickListener(v->{page++;render();});pageRow.addView(next);}
     }
-    private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xff185ca3:0xff0c2853,selectedCategory.equals(id)?0xff8bc5ff:0xff355e91,30));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
+    private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xff24577f:0xdd0b2036,selectedCategory.equals(id)?0xff79a8cc:0xff405b72,9));chip.setLetterSpacing(.015f);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
     private boolean hasCategory(String id){for(Category c:categories)if(c.id.equals(id))return true;return false;}
     private String categoryName(String id){for(Category c:categories)if(c.id.equals(id))return c.name;return "Sin apartado";}
-    private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(Color.WHITE);b.setBackground(bg(0xff164f8f,0xff579ee8,9));return b;}
+    private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(0xfff4f7fb);b.setAllCaps(false);b.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));b.setMinHeight(0);b.setMinimumHeight(0);b.setInsetTop(0);b.setInsetBottom(0);b.setPadding(dp(9),0,dp(9),0);b.setBackground(bg(0xff245b83,0xff5b8eb2,9));return b;}
     private View createCard(AppItem a){
         LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);
-        card.setPadding(dp(3),dp(9),dp(3),dp(9));card.setBackground(bg(0xe90d2b55,0xff4a82bd,14));
+        card.setPadding(dp(5),dp(10),dp(5),dp(10));card.setBackground(bg(0xe80b2034,0xff54738d,13));card.setElevation(dp(2));
         int screenDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
         int iconSize=Math.min(dp(76),Math.max(dp(62),dp((screenDp-20)/4-8)));
         ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        icon.setBackground(bg(0xff102f5c,0xff70a9e9,12));
+        icon.setBackground(bg(0xff10283d,0xff8aa9c2,10));icon.setElevation(dp(1));
         icon.setClipToOutline(true);
         LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(iconSize,iconSize);ip.bottomMargin=dp(8);card.addView(icon,ip);loadImage(a.id,"icon",icon);
-        TextView name=text(a.name,11,Color.WHITE,true);name.setGravity(Gravity.CENTER);name.setMaxLines(3);name.setMinHeight(dp(42));name.setPadding(dp(1),0,dp(1),0);card.addView(name,new LinearLayout.LayoutParams(-1,-2));
-        TextView cat=text(categoryName(a.categoryId),9,0xffc0dcff,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        TextView name=text(a.name,11,0xfff5f7fa,true);name.setGravity(Gravity.CENTER);name.setMaxLines(3);name.setMinHeight(dp(42));name.setPadding(dp(1),0,dp(1),0);card.addView(name,new LinearLayout.LayoutParams(-1,-2));
+        TextView cat=text(categoryName(a.categoryId),9,0xffaebfd0,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams catLp=new LinearLayout.LayoutParams(-1,dp(20));catLp.topMargin=dp(3);card.addView(cat,catLp);
         boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",8,installed?0xff73f0a8:0xffff8294,true);
-        state.setGravity(Gravity.CENTER);state.setPadding(0,dp(5),0,dp(5));state.setBackground(bg(installed?0xff123c2a:0xff481a27,installed?0xff34895e:0xff9b4050,20));
+        state.setGravity(Gravity.CENTER);state.setPadding(0,dp(5),0,dp(5));state.setBackground(bg(installed?0xff163d32:0xff402a31,installed?0xff477b68:0xff8b5b64,7));
         LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(25));st.topMargin=dp(4);card.addView(state,st);
         LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(38));ap.topMargin=dp(8);card.addView(actions,ap);
-        Button install=smallButton("Instalar");install.setTextSize(9);install.setPadding(dp(1),0,dp(1),0);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));
-        Button info=smallButton("Info");info.setTextSize(9);info.setPadding(dp(1),0,dp(1),0);info.setBackground(bg(0xff173960,0xff5c91c7,8));
+        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(35));ap.topMargin=dp(8);card.addView(actions,ap);
+        Button install=smallButton("Instalar");install.setTextSize(9);install.setPadding(dp(1),0,dp(1),0);install.setBackground(bg(0xff2c658c,0xff6796b5,8));actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));
+        Button info=smallButton("Info");info.setTextSize(9);info.setPadding(dp(1),0,dp(1),0);info.setBackground(bg(0xff142b40,0xff52718b,8));
         LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(4);actions.addView(info,inf);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);
         LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(5));pp.topMargin=dp(7);card.addView(progress,pp);progress.setVisibility(View.GONE);
