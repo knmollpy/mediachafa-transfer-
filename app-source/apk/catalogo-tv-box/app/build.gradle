@@ -12,24 +12,9 @@ android {
         versionCode 4
         versionName '2.1'
     }
-    signingConfigs {
-        knmollpy {
-            storeFile file("knmollpy.keystore")
-            storePassword "knmollpy2026"
-            keyAlias "knmollpy"
-            keyPassword "knmollpy2026"
-        }
-    }
     buildTypes {
-        debug {
-            applicationIdSuffix ''
-            versionNameSuffix ''
-            signingConfig signingConfigs.knmollpy
-        }
-        release {
-            minifyEnabled false
-            signingConfig signingConfigs.knmollpy
-        }
+        debug { applicationIdSuffix ''; versionNameSuffix '-debug' }
+        release { minifyEnabled false }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
