@@ -50,8 +50,6 @@ jobs:
           PY
       - name: Build native knmollpy APK
         run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
-
-        run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
       - name: Verify APK package, version and build signature
         run: |
           set -euo pipefail
