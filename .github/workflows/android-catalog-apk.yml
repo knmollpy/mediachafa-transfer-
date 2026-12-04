@@ -37,7 +37,6 @@ jobs:
           set -euo pipefail
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          test -s "app-source/apk/catalogo-tv-box/app/knmollpy.keystore"
           mkdir -p "$RUNNER_TEMP/catalog-apk"
           cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy.apk"
       - uses: actions/upload-artifact@v4
