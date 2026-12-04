@@ -12,9 +12,24 @@ android {
         versionCode 10
         versionName '2.7'
     }
+    signingConfigs {
+        permanent {
+            storeFile file(System.getenv('ANDROID_KEYSTORE_PATH') ?: 'missing-release.keystore')
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD') ?: ''
+            keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'knmollpy-release'
+            keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: ''
+        }
+    }
     buildTypes {
-        debug { applicationIdSuffix ''; versionNameSuffix '-debug' }
-        release { minifyEnabled false }
+        debug {
+            applicationIdSuffix ''
+            versionNameSuffix '-debug'
+            if (System.getenv('ANDROID_KEYSTORE_PATH')) signingConfig signingConfigs.permanent
+        }
+        release {
+            minifyEnabled false
+            if (System.getenv('ANDROID_KEYSTORE_PATH')) signingConfig signingConfigs.permanent
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
