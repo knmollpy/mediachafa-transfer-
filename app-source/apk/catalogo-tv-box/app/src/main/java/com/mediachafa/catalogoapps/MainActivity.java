@@ -171,7 +171,7 @@ public class MainActivity extends Activity {
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(ColorFilter filter){}
         @Override public int getOpacity(){return PixelFormat.OPAQUE;}
-        @Override public void setVisible(boolean visible,boolean restart){super.setVisible(visible,restart);if(!visible&&frameScheduled){unscheduleSelf(this);frameScheduled=false;}else if(visible)invalidateSelf();}
+        @Override public boolean setVisible(boolean visible,boolean restart){boolean changed=super.setVisible(visible,restart);if(!visible&&frameScheduled){unscheduleSelf(this);frameScheduled=false;}else if(visible)invalidateSelf();return changed;}
     }
 
     private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
