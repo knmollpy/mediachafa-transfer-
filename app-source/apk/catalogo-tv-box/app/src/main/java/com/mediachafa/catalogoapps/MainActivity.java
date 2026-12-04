@@ -80,6 +80,7 @@ public class MainActivity extends Activity {
     private FrameLayout bulletinViewport;
     private TextView bulletinText;
     private ObjectAnimator bulletinAnimator;
+    private String lastBulletinMessage;
     private EditText search;
     private TextView count, live;
     private String selectedCategory="all";
@@ -229,8 +230,10 @@ public class MainActivity extends Activity {
     }
     private void showBulletin(String message){
         if(bulletinText==null||bulletinViewport==null)return;
-        if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
         String clean=message==null?"":message.trim();
+        if(clean.equals(lastBulletinMessage))return;
+        lastBulletinMessage=clean;
+        if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
         if(clean.isEmpty()){
             bulletinText.setText("Todavía no hay novedades.\nVolvé pronto para ver las próximas actualizaciones.");
             bulletinText.setGravity(Gravity.CENTER);
