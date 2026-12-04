@@ -70,7 +70,7 @@ jobs:
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='12' versionName='2.9-debug'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='13' versionName='2.10-debug'"
       - name: Stage APK and Android signer for private final signing
         run: |
           set -euo pipefail
