@@ -130,31 +130,48 @@ public class MainActivity extends Activity {
         pageRow=new LinearLayout(this);pageRow.setGravity(Gravity.CENTER);pageRow.setPadding(0,dp(16),0,0);root.addView(pageRow);
     }
 
-    private class GalaxyDrawable extends Drawable {
+    private class GalaxyDrawable extends Drawable implements Runnable {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final float[] starsX=new float[115],starsY=new float[115],starsR=new float[115];
+        private final float[] starsX=new float[150],starsY=new float[150],starsR=new float[150],starsSpeed=new float[150],starsPhase=new float[150];
+        private final long startTime=android.os.SystemClock.uptimeMillis();
+        private boolean frameScheduled=false;
         GalaxyDrawable(){
             java.util.Random random=new java.util.Random(7319);
-            for(int i=0;i<starsX.length;i++){starsX[i]=random.nextFloat();starsY[i]=random.nextFloat();starsR[i]=.45f+random.nextFloat()*1.25f;}
+            for(int i=0;i<starsX.length;i++){
+                starsX[i]=random.nextFloat();starsY[i]=random.nextFloat();
+                starsR[i]=.55f+random.nextFloat()*1.65f;
+                starsSpeed[i]=.0025f+random.nextFloat()*.0085f;
+                starsPhase[i]=random.nextFloat()*(float)(Math.PI*2);
+            }
         }
         @Override public void draw(Canvas canvas){
             Rect b=getBounds();float w=b.width(),h=b.height();
-            paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff071b43,0xff07142f,0xff020817},null,Shader.TileMode.CLAMP));
+            float elapsed=(android.os.SystemClock.uptimeMillis()-startTime)/1000f;
+            paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff05245b,0xff071d49,0xff020b20},null,Shader.TileMode.CLAMP));
             canvas.drawRect(b,paint);paint.setShader(null);
-            paint.setShader(new RadialGradient(w*.18f,h*.13f,Math.max(w,h)*.68f,new int[]{0x552a83ef,0x22265fc1,0x000b1d48},null,Shader.TileMode.CLAMP));
+            paint.setShader(new RadialGradient(w*.16f,h*.14f,Math.max(w,h)*.72f,new int[]{0x883b9cff,0x38306fe0,0x00051d50},null,Shader.TileMode.CLAMP));
             canvas.drawRect(b,paint);paint.setShader(null);
-            paint.setShader(new RadialGradient(w*.86f,h*.45f,Math.max(w,h)*.6f,new int[]{0x443e65ed,0x1b2855b7,0x000b1d48},null,Shader.TileMode.CLAMP));
+            paint.setShader(new RadialGradient(w*.88f,h*.40f,Math.max(w,h)*.68f,new int[]{0x664a86ff,0x2c2767db,0x00051d50},null,Shader.TileMode.CLAMP));
             canvas.drawRect(b,paint);paint.setShader(null);
-            paint.setShader(new RadialGradient(w*.48f,h*.92f,Math.max(w,h)*.5f,new int[]{0x33227cda,0x142254a0,0x000b1d48},null,Shader.TileMode.CLAMP));
+            paint.setShader(new RadialGradient(w*.48f,h*.91f,Math.max(w,h)*.54f,new int[]{0x55319cff,0x20265ebf,0x00051d50},null,Shader.TileMode.CLAMP));
             canvas.drawRect(b,paint);paint.setShader(null);
             for(int i=0;i<starsX.length;i++){
-                paint.setColor(i%9==0?0xffd9ecff:0x99b9d8ff);
-                canvas.drawCircle(starsX[i]*w,starsY[i]*h,starsR[i],paint);
+                float x=starsX[i]*w+(float)Math.sin(starsPhase[i]+elapsed*.22f)*w*.006f;
+                float y=(starsY[i]+elapsed*starsSpeed[i])%1f*h;
+                float twinkle=.68f+.32f*(float)Math.sin(starsPhase[i]+elapsed*1.15f);
+                int alpha=(int)((i%11==0?220:135)*twinkle);
+                paint.setColor(Color.argb(Math.min(255,alpha/3),142,195,255));
+                canvas.drawCircle(x,y,starsR[i]*3.2f,paint);
+                paint.setColor(Color.argb(alpha, i%11==0?235:185, i%11==0?246:218, 255));
+                canvas.drawCircle(x,y,starsR[i],paint);
             }
+            if(!frameScheduled){frameScheduled=true;scheduleSelf(this,android.os.SystemClock.uptimeMillis()+40);}
         }
+        @Override public void run(){frameScheduled=false;invalidateSelf();}
         @Override public void setAlpha(int alpha){}
         @Override public void setColorFilter(ColorFilter filter){}
         @Override public int getOpacity(){return PixelFormat.OPAQUE;}
+        @Override public void setVisible(boolean visible,boolean restart){super.setVisible(visible,restart);if(!visible&&frameScheduled){unscheduleSelf(this);frameScheduled=false;}else if(visible)invalidateSelf();}
     }
 
     private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
@@ -177,17 +194,31 @@ public class MainActivity extends Activity {
     private boolean hasCategory(String id){for(Category c:categories)if(c.id.equals(id))return true;return false;}
     private String categoryName(String id){for(Category c:categories)if(c.id.equals(id))return c.name;return "Sin apartado";}
     private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(Color.WHITE);b.setBackground(bg(0xff164f8f,0xff579ee8,9));return b;}
-    private View createCard(AppItem a){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(4),dp(8),dp(4),dp(7));card.setBackground(bg(0xe90d2b55,0xff355f91,13));
-        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);icon.setBackground(bg(0xff102f5c,0xff5a88be,12));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(49),dp(49));ip.bottomMargin=dp(6);card.addView(icon,ip);loadImage(a.id,"icon",icon);
-        TextView name=text(a.name,10,Color.WHITE,true);name.setGravity(Gravity.CENTER);name.setMaxLines(2);name.setMinHeight(dp(30));card.addView(name,new LinearLayout.LayoutParams(-1,-2));
-        TextView cat=text(categoryName(a.categoryId),8,0xffffb9c0,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(cat,new LinearLayout.LayoutParams(-1,dp(17)));
-        boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",7,installed?0xff73f0a8:0xffff8294,true);state.setGravity(Gravity.CENTER);state.setPadding(0,dp(4),0,dp(4));state.setBackground(bg(installed?0xff123c2a:0xff481a27,installed?0xff34895e:0xff9b4050,20));LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(22));st.topMargin=dp(3);card.addView(state,st);
-        LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(34));ap.topMargin=dp(6);card.addView(actions,ap);
-        Button install=smallButton("Instalar");install.setTextSize(8);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));Button info=smallButton("Info");info.setTextSize(8);info.setBackground(bg(0xff173960,0xff416e9e,8));LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(3);actions.addView(info,inf);
-        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(5));pp.topMargin=dp(5);card.addView(progress,pp);progress.setVisibility(View.GONE);
+    private View createCard(AppItem a){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(3),dp(9),dp(3),dp(9));card.setBackground(bg(0xe90d2b55,0xff4a82bd,14));
+        int screenDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
+        int iconSize=Math.min(dp(68),Math.max(dp(54),dp((screenDp-28)/4-12)));
+        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setBackground(bg(0xff102f5c,0xff70a9e9,12));
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(iconSize,iconSize);ip.bottomMargin=dp(8);card.addView(icon,ip);loadImage(a.id,"icon",icon);
+        TextView name=text(a.name,11,Color.WHITE,true);name.setGravity(Gravity.CENTER);name.setMaxLines(3);name.setMinHeight(dp(42));name.setPadding(dp(1),0,dp(1),0);card.addView(name,new LinearLayout.LayoutParams(-1,-2));
+        TextView cat=text(categoryName(a.categoryId),9,0xffc0dcff,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams catLp=new LinearLayout.LayoutParams(-1,dp(20));catLp.topMargin=dp(3);card.addView(cat,catLp);
+        boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",8,installed?0xff73f0a8:0xffff8294,true);
+        state.setGravity(Gravity.CENTER);state.setPadding(0,dp(5),0,dp(5));state.setBackground(bg(installed?0xff123c2a:0xff481a27,installed?0xff34895e:0xff9b4050,20));
+        LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(25));st.topMargin=dp(4);card.addView(state,st);
+        LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(38));ap.topMargin=dp(8);card.addView(actions,ap);
+        Button install=smallButton("Instalar");install.setTextSize(9);install.setPadding(dp(1),0,dp(1),0);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));
+        Button info=smallButton("Info");info.setTextSize(9);info.setPadding(dp(1),0,dp(1),0);info.setBackground(bg(0xff173960,0xff5c91c7,8));
+        LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(4);actions.addView(info,inf);
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(5));pp.topMargin=dp(7);card.addView(progress,pp);progress.setVisibility(View.GONE);
         install.setOnClickListener(v->startDownload(a,install,progress));info.setOnClickListener(v->showInfo(a));
         icon.setOnClickListener(v->{long now=System.currentTimeMillis();Object old=icon.getTag();long last=old instanceof Long?(Long)old:0;if(now-last<360)showPhoto(a);icon.setTag(now);});
-        return card;}
+        return card;
+    }
     private boolean isInstalled(AppItem a){
         if(a.packageName!=null&&!a.packageName.isEmpty()&&installedLabels.contains("pkg:"+a.packageName))return true;
         String target=normalize(a.name);
