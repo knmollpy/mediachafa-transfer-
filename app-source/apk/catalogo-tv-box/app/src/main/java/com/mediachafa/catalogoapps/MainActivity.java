@@ -2,6 +2,8 @@ package com.mediachafa.catalogoapps;
 
 import android.app.Activity;
 import android.app.DownloadManager;
+import android.animation.ObjectAnimator;
+import android.view.animation.LinearInterpolator;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
@@ -75,6 +77,9 @@ public class MainActivity extends Activity {
     private final java.util.Map<String,BitmapCache> imageCache=new java.util.HashMap<>();
     private SharedPreferences prefs;
     private LinearLayout categoryRow, cardsContainer, pageRow;
+    private FrameLayout bulletinViewport;
+    private TextView bulletinText;
+    private ObjectAnimator bulletinAnimator;
     private EditText search;
     private TextView count, live;
     private String selectedCategory="all";
@@ -92,7 +97,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(5,18,48)); getWindow().setNavigationBarColor(Color.rgb(2,8,24));
         prefs=getSharedPreferences("knmollpy_downloads",MODE_PRIVATE); dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
-        buildUi(); refreshInstalledApps(); loadCatalog(); handler.postDelayed(refreshLoop,12000); handler.postDelayed(installedLoop,30000);
+        buildUi(); refreshInstalledApps(); loadCatalog(); refreshBulletin(); handler.postDelayed(refreshLoop,12000); handler.postDelayed(installedLoop,30000); handler.postDelayed(bulletinRefreshLoop,60000);
     }
 
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
@@ -173,6 +178,37 @@ public class MainActivity extends Activity {
         count=text("Cargando catálogo…",10,0xffb6d2f4,false);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);root.addView(count,cp);
         cardsContainer=new LinearLayout(this);cardsContainer.setOrientation(LinearLayout.VERTICAL);root.addView(cardsContainer);
         pageRow=new LinearLayout(this);pageRow.setGravity(Gravity.CENTER);pageRow.setPadding(0,dp(16),0,0);root.addView(pageRow);
+
+        LinearLayout bulletin=new LinearLayout(this);
+        bulletin.setOrientation(LinearLayout.VERTICAL);
+        bulletin.setPadding(dp(12),dp(10),dp(12),dp(12));
+        bulletin.setBackground(bg(0xe6091b32,0xff52738f,15));
+        bulletin.setElevation(dp(3));
+        LinearLayout.LayoutParams bulletinLp=new LinearLayout.LayoutParams(-1,dp(205));
+        bulletinLp.topMargin=dp(44);
+        root.addView(bulletin,bulletinLp);
+        LinearLayout bulletinHead=new LinearLayout(this);
+        bulletinHead.setGravity(Gravity.CENTER_VERTICAL);
+        TextView bulletinTitle=text("NOVEDADES",10,0xfff0f6fc,true);
+        bulletinTitle.setLetterSpacing(.12f);
+        bulletinHead.addView(bulletinTitle,new LinearLayout.LayoutParams(0,dp(26),1));
+        TextView bulletinHint=text("ACTUALIZACIONES",8,0xff83a9c7,true);
+        bulletinHint.setLetterSpacing(.07f);
+        bulletinHead.addView(bulletinHint);
+        bulletin.addView(bulletinHead);
+        bulletinViewport=new FrameLayout(this);
+        bulletinViewport.setClipChildren(true);
+        bulletinViewport.setClipToPadding(true);
+        bulletinViewport.setPadding(dp(10),dp(8),dp(10),dp(8));
+        bulletinViewport.setBackground(bg(0x8c06152a,0xff355875,10));
+        LinearLayout.LayoutParams viewportLp=new LinearLayout.LayoutParams(-1,0,1);
+        viewportLp.topMargin=dp(5);
+        bulletin.addView(bulletinViewport,viewportLp);
+        bulletinText=text("Cargando novedades…",13,0xffe0ebf5,false);
+        bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        bulletinText.setLineSpacing(dp(7),1f);
+        bulletinText.setPadding(dp(4),0,dp(4),0);
+        bulletinViewport.addView(bulletinText,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
     }
 
     private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
@@ -182,6 +218,45 @@ public class MainActivity extends Activity {
         List<Category> newCats=new ArrayList<>();for(int i=0;i<catJson.length();i++){JSONObject o=catJson.getJSONObject(i);Category c=new Category();c.id=o.optString("id");c.name=o.optString("name");newCats.add(c);}
         runOnUiThread(()->{allApps.clear();allApps.addAll(newApps);categories.clear();categories.addAll(newCats);if(!"all".equals(selectedCategory)&&!hasCategory(selectedCategory))selectedCategory="all";live.setText("● En vivo");loading=false;render();refreshInstalledApps();});
     }catch(Exception e){runOnUiThread(()->{loading=false;live.setText("● Sin conexión");count.setText("No se pudo cargar el catálogo · tocá para reintentar");count.setOnClickListener(v->loadCatalog());});}});}
+    private void refreshBulletin(){
+        io.execute(()->{
+            try{
+                JSONArray rows=request("android_bulletin?select=message&id=eq.1");
+                String message=rows.length()>0?rows.getJSONObject(0).optString("message",""):"";
+                runOnUiThread(()->{if(!isFinishing())showBulletin(message);});
+            }catch(Exception ignored){}
+        });
+    }
+    private void showBulletin(String message){
+        if(bulletinText==null||bulletinViewport==null)return;
+        if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
+        String clean=message==null?"":message.trim();
+        if(clean.isEmpty()){
+            bulletinText.setText("Todavía no hay novedades.\nVolvé pronto para ver las próximas actualizaciones.");
+            bulletinText.setGravity(Gravity.CENTER);
+            bulletinText.setTranslationY(0);
+            return;
+        }
+        String[] lines=clean.split("\\r?\\n");
+        StringBuilder formatted=new StringBuilder();
+        for(String line:lines){String item=line.trim();if(item.isEmpty())continue;if(formatted.length()>0)formatted.append("\\n\\n");formatted.append("•  ").append(item);}
+        bulletinText.setText(formatted.toString());
+        bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        bulletinText.post(()->{
+            if(bulletinViewport==null||bulletinText==null||bulletinText.getHeight()<=0)return;
+            float from=bulletinViewport.getHeight();
+            float to=-bulletinText.getHeight();
+            bulletinText.setTranslationY(from);
+            long duration=Math.max(26000L,lines.length*14000L);
+            bulletinAnimator=ObjectAnimator.ofFloat(bulletinText,View.TRANSLATION_Y,from,to);
+            bulletinAnimator.setDuration(duration);
+            bulletinAnimator.setInterpolator(new LinearInterpolator());
+            bulletinAnimator.setRepeatCount(ObjectAnimator.INFINITE);
+            bulletinAnimator.setRepeatMode(ObjectAnimator.RESTART);
+            bulletinAnimator.start();
+        });
+    }
+    private final Runnable bulletinRefreshLoop=new Runnable(){public void run(){refreshBulletin();handler.postDelayed(this,60000);}};
     private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Accept","application/json");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
 
     private void render(){if(cardsContainer==null)return;categoryRow.removeAllViews();addCategory("Todas","all");for(Category c:categories)addCategory(c.name,c.id);
@@ -189,7 +264,7 @@ public class MainActivity extends Activity {
         int pages=Math.max(1,(shownApps.size()+PAGE_SIZE-1)/PAGE_SIZE);page=Math.max(1,Math.min(page,pages));count.setText(shownApps.size()+" aplicaciones");cardsContainer.removeAllViews();
         int start=(page-1)*PAGE_SIZE,end=Math.min(shownApps.size(),start+PAGE_SIZE);for(int i=start;i<end;i+=4){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);for(int j=i;j<Math.min(i+4,end);j++){View card=createCard(shownApps.get(j));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(4),dp(3),dp(7));row.addView(card,lp);}for(int j=Math.min(i+4,end);j<i+4;j++)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));cardsContainer.addView(row);}
         if(shownApps.isEmpty()){TextView empty=text("No hay aplicaciones para mostrar.",13,0xffffd6d8,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(32),0,dp(32));cardsContainer.addView(empty);}
-        pageRow.removeAllViews();if(pages>1){Button prev=smallButton("‹ Anterior");prev.setEnabled(page>1);prev.setOnClickListener(v->{page--;render();});pageRow.addView(prev);TextView p=text("  "+page+" / "+pages+"  ",11,Color.WHITE,true);pageRow.addView(p);Button next=smallButton("Siguiente ›");next.setEnabled(page<pages);next.setOnClickListener(v->{page++;render();});pageRow.addView(next);}
+        pageRow.removeAllViews();if(pages>1){Button prev=smallButton("‹ Anterior");prev.setTextSize(11);prev.setMinHeight(dp(42));prev.setMinimumHeight(dp(42));prev.setMinWidth(dp(112));prev.setEnabled(page>1);prev.setOnClickListener(v->{page--;render();});pageRow.addView(prev);TextView p=text("  "+page+" / "+pages+"  ",11,Color.WHITE,true);p.setGravity(Gravity.CENTER);pageRow.addView(p);Button next=smallButton("Siguiente ›");next.setTextSize(11);next.setMinHeight(dp(42));next.setMinimumHeight(dp(42));next.setMinWidth(dp(126));next.setEnabled(page<pages);next.setOnClickListener(v->{page++;render();});pageRow.addView(next);}
     }
     private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xff24577f:0xdd0b2036,selectedCategory.equals(id)?0xff79a8cc:0xff405b72,9));chip.setLetterSpacing(.015f);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
     private boolean hasCategory(String id){for(Category c:categories)if(c.id.equals(id))return true;return false;}
@@ -380,5 +455,5 @@ public class MainActivity extends Activity {
     private final Runnable refreshLoop=new Runnable(){public void run(){loadCatalog();handler.postDelayed(this,12000);}};
     private final Runnable installedLoop=new Runnable(){public void run(){refreshInstalledApps();handler.postDelayed(this,30000);}};
     @Override protected void onResume(){super.onResume();if(cardsContainer!=null)refreshInstalledApps();}
-    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);if(bulletinAnimator!=null)bulletinAnimator.cancel();io.shutdownNow();super.onDestroy();}
 }
