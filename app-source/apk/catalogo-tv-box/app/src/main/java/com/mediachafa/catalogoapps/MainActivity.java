@@ -229,17 +229,38 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public String isPackageInstalled(String packageName) {
-            if (packageName == null || !PACKAGE_PATTERN.matcher(packageName).matches()) return "false";
-            try {
-                getPackageManager().getPackageInfo(packageName, 0);
-                return "true";
-            } catch (PackageManager.NameNotFoundException error) {
-                return "false";
-            } catch (Exception error) {
-                return "false";
+        public String isPackageInstalled(String packageName, String appName) {
+            if (packageName != null && PACKAGE_PATTERN.matcher(packageName).matches()) {
+                try {
+                    getPackageManager().getPackageInfo(packageName, 0);
+                    return "true";
+                } catch (PackageManager.NameNotFoundException ignored) {
+                } catch (Exception ignored) {
+                }
             }
+            return isInstalledByVisibleName(appName) ? "true" : "false";
         }
+    }
+
+    private boolean isInstalledByVisibleName(String appName) {
+        String target = normalizeAppLabel(appName);
+        if (target.isEmpty()) return false;
+        try {
+            for (android.content.pm.ApplicationInfo info : getPackageManager().getInstalledApplications(0)) {
+                CharSequence label = info.loadLabel(getPackageManager());
+                if (label != null && target.equals(normalizeAppLabel(label.toString()))) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private String normalizeAppLabel(String value) {
+        if (value == null) return "";
+        String cleaned = value.trim().toLowerCase(Locale.ROOT);
+        cleaned = cleaned.replaceAll("\\bv?\\d+(?:\\.\\d+)+\\b", " ");
+        cleaned = cleaned.replaceAll("\\s*[\\[(].*$", " ");
+        return cleaned.replaceAll("[^a-z0-9]+", "");
     }
 
     private boolean openInstaller(String appId) {

@@ -224,7 +224,7 @@
       const native=window.MediaChafaNative||null;
       const activePolls=new Map();
       function packageFor(app){if(app.package_name)return app.package_name;try{return native?.getDetectedPackageName(app.id)||'';}catch{return '';}}
-      function installedState(app){if(!native)return 'unknown';const packageName=packageFor(app);if(!packageName)return 'unknown';try{return native.isPackageInstalled(packageName)==='true'?'installed':'missing';}catch{return 'unknown';}}
+      function installedState(app){if(!native)return 'unknown';const packageName=packageFor(app);if(!packageName)return 'unknown';try{return native.isPackageInstalled(packageName,app.name)==='true'?'installed':'missing';}catch{return 'unknown';}}
       function statusLabel(state){if(state==='installed')return 'INSTALADA';if(state==='missing')return 'NO INSTALADA';return native?'SIN IDENTIFICAR':'ABRÍ EN EL APK';}
       function updateOneStatus(id){const app=apps.find(item=>item.id===id);if(!app)return;const state=installedState(app),node=$('grid').querySelector('[data-state="'+CSS.escape(id)+'"]');if(node){node.className='app-state '+state;node.textContent=statusLabel(state);}}
       function refreshInstalled(){apps.forEach(app=>updateOneStatus(app.id));}
