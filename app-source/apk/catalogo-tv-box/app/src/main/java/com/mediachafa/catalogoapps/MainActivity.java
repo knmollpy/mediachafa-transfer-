@@ -240,18 +240,22 @@ public class MainActivity extends Activity {
         if(bulletinText==null||bulletinViewport==null)return;
         String clean=message==null?"":message.trim();
         if(clean.equals(lastBulletinMessage)){
-            // The first server response can arrive before Android finishes measuring
-            // the viewport. Retry animation startup even when the text did not change.
-            if(!clean.isEmpty()&&(bulletinAnimator==null||!bulletinAnimator.isRunning()))startBulletinAnimation();
+            // Never leave the ticker invisible: show the saved text even if animation setup retries.
+            if(!clean.isEmpty()&&(bulletinAnimator==null||!bulletinAnimator.isRunning())){
+                bulletinText.setVisibility(View.VISIBLE);
+                bulletinText.setTranslationY(0);
+                startBulletinAnimation();
+            }
             return;
         }
         lastBulletinMessage=clean;
         if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
+        bulletinText.setVisibility(View.VISIBLE);
+        bulletinText.setAlpha(1f);
+        bulletinText.setTranslationY(0);
         if(clean.isEmpty()){
-            bulletinText.setVisibility(View.VISIBLE);
-            bulletinText.setText("Todavía no hay novedades.\nVolvé pronto para ver las próximas actualizaciones.");
+            bulletinText.setText("Todavía no hay novedades.\\nVolvé pronto para ver las próximas actualizaciones.");
             bulletinText.setGravity(Gravity.CENTER);
-            bulletinText.setTranslationY(0);
             return;
         }
         String[] lines=clean.split("\\r?\\n");
@@ -259,51 +263,61 @@ public class MainActivity extends Activity {
         for(String line:lines){
             String item=line.trim();
             if(item.isEmpty())continue;
-            if(formatted.length()>0)formatted.append("\n\n");
+            if(formatted.length()>0)formatted.append("\\n\\n");
             formatted.append("•  ").append(item);
         }
         bulletinText.setText(formatted.toString());
         bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        bulletinText.setVisibility(View.INVISIBLE);
+        // The message is already visible here. Animation is an enhancement, not a visibility gate.
         startBulletinAnimation();
     }
     private void startBulletinAnimation(){
         if(bulletinViewport==null||bulletinText==null||isFinishing())return;
+        bulletinText.setVisibility(View.VISIBLE);
         if(bulletinViewport.getWidth()<=0||bulletinViewport.getHeight()<=0){
-            bulletinViewport.postDelayed(this::startBulletinAnimation,250);
+            bulletinText.setTranslationY(0);
+            bulletinViewport.postDelayed(this::startBulletinAnimation,200);
             return;
         }
         int availableWidth=Math.max(1,bulletinViewport.getWidth()-bulletinViewport.getPaddingLeft()-bulletinViewport.getPaddingRight());
-        bulletinText.measure(View.MeasureSpec.makeMeasureSpec(availableWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
-        int contentHeight=Math.max(dp(28),bulletinText.getMeasuredHeight());
+        bulletinText.measure(
+            View.MeasureSpec.makeMeasureSpec(availableWidth,View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
+        );
+        int contentHeight=Math.max(dp(32),bulletinText.getMeasuredHeight());
         if(contentHeight<=0){
-            bulletinViewport.postDelayed(this::startBulletinAnimation,250);
+            bulletinText.setTranslationY(0);
+            bulletinViewport.postDelayed(this::startBulletinAnimation,200);
             return;
         }
         FrameLayout.LayoutParams textLp=new FrameLayout.LayoutParams(-1,contentHeight,Gravity.TOP|Gravity.START);
         bulletinText.setLayoutParams(textLp);
         bulletinText.requestLayout();
-        bulletinText.post(()->{
+        final int measuredContentHeight=contentHeight;
+        // Start only after the parent has applied the new LayoutParams. Use measured height
+        // as a fallback; getHeight() can still be zero during the first layout pass.
+        bulletinViewport.postDelayed(()->{
             if(bulletinViewport==null||bulletinText==null||isFinishing())return;
-            int actualHeight=bulletinText.getHeight();
+            int actualHeight=bulletinText.getHeight()>0?bulletinText.getHeight():measuredContentHeight;
             if(actualHeight<=0){
-                bulletinText.postDelayed(this::startBulletinAnimation,250);
+                bulletinText.setTranslationY(0);
+                bulletinViewport.postDelayed(this::startBulletinAnimation,200);
                 return;
             }
             if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
-            float from=bulletinViewport.getHeight();
+            float from=bulletinViewport.getHeight()-bulletinViewport.getPaddingTop();
             float to=-actualHeight;
             bulletinText.setTranslationY(from);
             bulletinText.setVisibility(View.VISIBLE);
-            int messageCount=Math.max(1,bulletinText.getLineCount());
-            long duration=Math.max(32000L,messageCount*18000L);
+            int lineCount=Math.max(1,bulletinText.getLineCount());
+            long duration=Math.max(42000L,lineCount*20000L);
             bulletinAnimator=ObjectAnimator.ofFloat(bulletinText,View.TRANSLATION_Y,from,to);
             bulletinAnimator.setDuration(duration);
             bulletinAnimator.setInterpolator(new LinearInterpolator());
             bulletinAnimator.setRepeatCount(ObjectAnimator.INFINITE);
             bulletinAnimator.setRepeatMode(ObjectAnimator.RESTART);
             bulletinAnimator.start();
-        });
+        },80);
     }
     private final Runnable bulletinRefreshLoop=new Runnable(){public void run(){refreshBulletin();handler.postDelayed(this,60000);}};
     private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Accept","application/json");c.setRequestProperty("Cache-Control","no-cache");c.setRequestProperty("Pragma","no-cache");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
