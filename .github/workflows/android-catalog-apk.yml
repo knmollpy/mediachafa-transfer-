@@ -8,6 +8,7 @@ on:
       - "app-source/apk/catalogo-tv-box/**"
       - ".github/workflows/android-catalog-apk.yml"
       - ".github/assets/catalog-wallpaper-parts/**"
+      - ".github/assets/knmollpy-logo.webp.b64"
 
 permissions:
   contents: read
@@ -48,6 +49,19 @@ jobs:
           assert image.size == (1118, 1536), image.size
           print(f"Wallpaper OK: {image.format}, {image.width}x{image.height}")
           PY
+      - name: Restore supplied knmollpy logo
+        run: |
+          set -euo pipefail
+          mkdir -p app-source/apk/catalogo-tv-box/app/src/main/res/drawable-nodpi
+          base64 --decode .github/assets/knmollpy-logo.webp.b64 > app-source/apk/catalogo-tv-box/app/src/main/res/drawable-nodpi/knmollpy_logo.webp
+          python - <<'PY'
+          from PIL import Image
+          p = "app-source/apk/catalogo-tv-box/app/src/main/res/drawable-nodpi/knmollpy_logo.webp"
+          im = Image.open(p)
+          im.load()
+          assert im.format == "WEBP" and im.size == (256, 256), (im.format, im.size)
+          print("New knmollpy logo OK", im.size)
+          PY
       - name: Build native knmollpy APK
         run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
       - name: Verify APK package, version and build signature
@@ -56,7 +70,7 @@ jobs:
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='10' versionName='2.7-debug'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='11' versionName='2.8-debug'"
       - name: Stage APK and Android signer for private final signing
         run: |
           set -euo pipefail
