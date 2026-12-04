@@ -9,12 +9,27 @@ android {
         applicationId 'com.mediachafa.catalogoapps'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '2.0'
+        versionCode 4
+        versionName '2.1'
+    }
+    signingConfigs {
+        knmollpy {
+            storeFile file("knmollpy.keystore")
+            storePassword "knmollpy2026"
+            keyAlias "knmollpy"
+            keyPassword "knmollpy2026"
+        }
     }
     buildTypes {
-        debug { applicationIdSuffix ''; versionNameSuffix '-debug' }
-        release { minifyEnabled false }
+        debug {
+            applicationIdSuffix ''
+            versionNameSuffix ''
+            signingConfig signingConfigs.knmollpy
+        }
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.knmollpy
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
