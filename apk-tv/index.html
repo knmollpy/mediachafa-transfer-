@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#06142f">
+  <title>MediaChafa Apps</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0"></script>
+  <style>
+    :root{color-scheme:dark;--ink:#eef5ff;--muted:#9bb1d5;--line:rgba(144,186,255,.22);--panel:rgba(8,24,54,.78);--blue:#4caeff}
+    *{box-sizing:border-box}
+    html,body{margin:0;min-height:100%;background:#040d20;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+    body{min-height:100vh;overflow-x:hidden;background:
+      radial-gradient(ellipse at 15% 12%,rgba(34,107,218,.34),transparent 34%),
+      radial-gradient(ellipse at 85% 25%,rgba(25,68,159,.42),transparent 38%),
+      radial-gradient(ellipse at 48% 90%,rgba(20,77,157,.34),transparent 42%),
+      linear-gradient(155deg,#081b40 0%,#06132f 44%,#020817 100%);background-attachment:fixed}
+    body:before,body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0}
+    body:before{opacity:.58;background-image:
+      radial-gradient(1px 1px at 8% 12%,#fff 98%,transparent),
+      radial-gradient(1px 1px at 21% 70%,#b9d8ff 98%,transparent),
+      radial-gradient(2px 2px at 42% 20%,#fff 98%,transparent),
+      radial-gradient(1px 1px at 61% 55%,#d8e9ff 98%,transparent),
+      radial-gradient(2px 2px at 88% 14%,#fff 98%,transparent),
+      radial-gradient(1px 1px at 77% 83%,#b5d7ff 98%,transparent),
+      radial-gradient(1px 1px at 32% 42%,#fff 98%,transparent),
+      radial-gradient(1px 1px at 93% 61%,#fff 98%,transparent);
+      background-size:360px 300px,420px 370px,510px 430px,390px 330px,480px 390px,440px 350px,520px 410px,350px 310px}
+    body:after{opacity:.28;background:repeating-radial-gradient(ellipse at 55% 30%,transparent 0 65px,rgba(87,155,255,.08) 66px 67px,transparent 68px 120px);mask-image:linear-gradient(130deg,transparent 2%,#000 35%,transparent 90%)}
+    button,input,a{font:inherit}
+    button{cursor:pointer}
+    .app-shell{position:relative;z-index:1;width:min(100%,720px);min-height:100vh;margin:auto;padding:calc(18px + env(safe-area-inset-top)) 14px calc(26px + env(safe-area-inset-bottom))}
+    .topline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:20px}
+    .brand{display:flex;align-items:center;gap:9px;color:#dcecff;font-size:11px;font-weight:800;letter-spacing:.16em}
+    .brand-mark{display:grid;place-items:center;width:34px;height:34px;border:1px solid rgba(107,184,255,.5);border-radius:11px;background:linear-gradient(145deg,rgba(46,139,255,.3),rgba(14,46,103,.55));box-shadow:0 0 22px rgba(34,128,255,.18);font-size:17px}
+    .live{display:inline-flex;align-items:center;gap:7px;padding:7px 10px;border:1px solid var(--line);border-radius:30px;background:rgba(6,22,49,.68);color:#adc6e9;font-size:10px;white-space:nowrap}
+    .live-dot{width:7px;height:7px;border-radius:50%;background:#51e4ae;box-shadow:0 0 9px #51e4ae}
+    .live.offline .live-dot{background:#f6bf69;box-shadow:none}
+    h1{margin:0;color:#f3f8ff;font-size:clamp(25px,7vw,34px);line-height:1.08;letter-spacing:-.045em}
+    .subtitle{margin:8px 0 18px;color:#a5bbdd;font-size:12px;line-height:1.5}
+    .search-wrap{position:relative;margin-bottom:13px}
+    .search-wrap span{position:absolute;top:50%;left:14px;transform:translateY(-50%);color:#88a8d7;font-size:17px}
+    #search{width:100%;height:46px;padding:0 14px 0 42px;border:1px solid rgba(123,174,245,.27);border-radius:14px;outline:none;background:rgba(4,17,42,.75);color:#f1f7ff;font-size:13px;box-shadow:inset 0 1px rgba(255,255,255,.04),0 8px 26px rgba(0,0,0,.12)}
+    #search:focus{border-color:rgba(89,177,255,.78);box-shadow:0 0 0 3px rgba(55,142,255,.13)}
+    #search::placeholder{color:#7894bd}
+    .categories{display:flex;gap:7px;overflow:auto;padding:1px 1px 12px;scrollbar-width:none}
+    .categories::-webkit-scrollbar{display:none}
+    .category-chip{flex:0 0 auto;padding:8px 12px;border:1px solid rgba(129,174,239,.23);border-radius:30px;background:rgba(8,26,58,.66);color:#adc3e4;font-size:10px}
+    .category-chip.active{border-color:rgba(88,180,255,.8);background:linear-gradient(110deg,rgba(32,116,223,.45),rgba(37,68,149,.48));color:#fff;box-shadow:0 0 16px rgba(49,135,255,.16)}
+    .summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 10px;color:#9bb2d5;font-size:10px}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+    .app-card{min-width:0;min-height:133px;padding:10px 5px 9px;border:1px solid rgba(125,172,239,.2);border-radius:15px;background:linear-gradient(155deg,rgba(15,39,83,.88),rgba(5,17,42,.87));box-shadow:0 9px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.045);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;transition:transform .15s,border-color .15s}
+    .app-card:active{transform:scale(.97);border-color:rgba(91,181,255,.75)}
+    .app-open{width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:0;background:transparent;color:inherit}
+    .app-icon{width:clamp(43px,14vw,58px);height:clamp(43px,14vw,58px);border-radius:13px;object-fit:cover;background:#102d5c;box-shadow:0 4px 14px rgba(0,0,0,.28);border:1px solid rgba(187,218,255,.15)}
+    .app-name{display:-webkit-box;width:100%;min-height:2.5em;overflow:hidden;color:#f1f6ff;font-size:10px;font-weight:750;line-height:1.25;text-align:center;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+    .app-category{width:100%;overflow:hidden;color:#8eabd4;font-size:8px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+    .empty,.error{grid-column:1/-1;padding:26px 17px;border:1px solid var(--line);border-radius:16px;background:rgba(6,22,51,.72);color:#a9c0e4;text-align:center;font-size:12px;line-height:1.5}
+    .empty strong,.error strong{display:block;margin-bottom:6px;color:#f0f6ff;font-size:14px}
+    .retry{margin-top:12px;padding:9px 14px;border:1px solid rgba(103,183,255,.45);border-radius:10px;background:rgba(36,111,215,.25);color:#fff;font-size:11px}
+    .pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin:15px 0 0;color:#a9bee0;font-size:10px}
+    .pagination button{padding:8px 12px;border:1px solid var(--line);border-radius:9px;background:rgba(8,27,60,.8);color:#dceaff;font-size:10px}
+    .pagination button:disabled{opacity:.35;cursor:default}
+    .footer{margin:24px 0 0;color:#6f8db9;font-size:9px;text-align:center}
+    .scrim{position:fixed;inset:0;z-index:5;display:none;align-items:flex-end;justify-content:center;padding:18px 12px calc(18px + env(safe-area-inset-bottom));background:rgba(0,5,17,.72);backdrop-filter:blur(8px)}
+    .scrim.open{display:flex}
+    .details{width:min(100%,520px);max-height:82vh;overflow:auto;padding:17px;border:1px solid rgba(125,181,255,.28);border-radius:22px;background:linear-gradient(160deg,#102a59,#071733 75%);box-shadow:0 18px 70px rgba(0,0,0,.48)}
+    .details-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .details-top small{color:#90b0df;font-size:9px;letter-spacing:.12em;text-transform:uppercase}
+    .close{width:34px;height:34px;border:1px solid var(--line);border-radius:11px;background:rgba(5,18,43,.8);color:#d9eaff;font-size:20px;line-height:1}
+    .details-head{display:flex;align-items:center;gap:13px;margin:15px 0}
+    .details-head img{width:66px;height:66px;border:1px solid rgba(185,216,255,.2);border-radius:17px;object-fit:cover;background:#0b2857}
+    .details-head h2{margin:0 0 5px;color:#f5f9ff;font-size:18px;line-height:1.2}
+    .details-head p{margin:0;color:#9ab6dc;font-size:10px}
+    .description{min-height:56px;padding:13px;border:1px solid rgba(132,179,241,.16);border-radius:13px;background:rgba(3,14,35,.47);color:#d0e0f7;font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+    .download{display:flex;align-items:center;justify-content:center;width:100%;min-height:45px;margin-top:14px;border:1px solid rgba(112,196,255,.5);border-radius:13px;background:linear-gradient(105deg,#1679dc,#3658d8);box-shadow:0 8px 22px rgba(29,102,226,.26);color:white;font-size:12px;font-weight:800;text-decoration:none}
+    @media(min-width:600px){.app-shell{padding-left:20px;padding-right:20px}.grid{gap:12px}.app-card{min-height:148px;padding:13px 8px}.app-name{font-size:11px}.app-category{font-size:9px}}
+    @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <div class="topline">
+      <div class="brand"><span class="brand-mark">✦</span><span>MEDIA CHAFA · APPS</span></div>
+      <div class="live offline" id="live"><span class="live-dot"></span><span id="live-text">Conectando…</span></div>
+    </div>
+    <h1>Tu catálogo de aplicaciones</h1>
+    <p class="subtitle">Explorá y descargá las apps disponibles para Android y TV Box.</p>
+    <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Buscar una aplicación…" autocomplete="off"></div>
+    <nav class="categories" id="categories" aria-label="Apartados"></nav>
+    <div class="summary"><span id="count">Cargando aplicaciones…</span><span>Sincronización en vivo</span></div>
+    <section class="grid" id="grid" aria-live="polite"><div class="empty"><strong>Conectando con MediaChafa</strong>Estamos cargando las aplicaciones.</div></section>
+    <nav class="pagination" id="pagination" hidden></nav>
+    <div class="footer">MediaChafa · El catálogo se actualiza automáticamente</div>
+  </main>
+  <div class="scrim" id="scrim" aria-hidden="true">
+    <section class="details" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div class="details-top"><small>Información de la aplicación</small><button class="close" id="close" type="button" aria-label="Cerrar">×</button></div>
+      <div class="details-head"><img id="detail-icon" alt=""><div><h2 id="detail-title"></h2><p id="detail-meta"></p></div></div>
+      <div class="description" id="detail-description"></div>
+      <a class="download" id="download" href="#" download>↓ Descargar APK</a>
+    </section>
+  </div>
+  <script>
+    (function(){
+      'use strict';
+      const SUPABASE_URL='https://velxgwkujcabdaxbppyj.supabase.co';
+      const SUPABASE_KEY='sb_publishable_fbyju-9gVuWpbLwhz7Ki9w_6mWg593-';
+      const STORAGE_URL='https://mediachafa-storage.nxmollpy.workers.dev';
+      const PAGE_SIZE=24;
+      const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+      const $=id=>document.getElementById(id);
+      let apps=[],categories=[],selectedCategory='all',page=1,channel=null,refreshQueued=false;
+      const escapeHtml=value=>String(value==null?'':value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+      const fileUrl=(app,kind)=>STORAGE_URL+'/apps/file/'+encodeURIComponent(app.id)+'?kind='+kind;
+      const formatSize=value=>{
+        const size=Number(value)||0;
+        if(size<1024*1024)return Math.round(size/1024)+' KB';
+        return (size/(1024*1024)).toFixed(1)+' MB';
+      };
+      function setLive(status){
+        const live=$('live');
+        live.classList.toggle('offline',status!=='SUBSCRIBED');
+        $('live-text').textContent=status==='SUBSCRIBED'?'En vivo':(status==='CHANNEL_ERROR'||status==='TIMED_OUT'?'Reconectando…':'Conectando…');
+      }
+      async function loadCatalog(){
+        const [appResult,categoryResult]=await Promise.all([
+          client.from('android_apps').select('id,name,apk_path,icon_path,apk_size_bytes,description,category_id,created_at').order('created_at',{ascending:false}),
+          client.from('android_app_categories').select('id,name,sort_order').order('sort_order').order('name')
+        ]);
+        const error=appResult.error||categoryResult.error;
+        if(error){
+          $('count').textContent='No se pudo conectar al catálogo';
+          $('grid').innerHTML='<div class="error"><strong>Error al cargar</strong>'+escapeHtml(error.message)+'<br><button class="retry" id="retry" type="button">Reintentar</button></div>';
+          $('retry')?.addEventListener('click',()=>loadCatalog());
+          return;
+        }
+        apps=appResult.data||[];
+        categories=categoryResult.data||[];
+        if(selectedCategory!=='all'&&!categories.some(category=>category.id===selectedCategory))selectedCategory='all';
+        render();
+      }
+      function render(){
+        const query=$('search').value.trim().toLocaleLowerCase('es');
+        $('categories').innerHTML='<button class="category-chip '+(selectedCategory==='all'?'active':'')+'" type="button" data-category="all">Todas</button>'+categories.map(category=>'<button class="category-chip '+(selectedCategory===category.id?'active':'')+'" type="button" data-category="'+escapeHtml(category.id)+'">'+escapeHtml(category.name)+'</button>').join('');
+        $('categories').querySelectorAll('[data-category]').forEach(button=>button.addEventListener('click',()=>{
+          selectedCategory=button.dataset.category;page=1;render();
+        }));
+        const categoryName=id=>categories.find(category=>category.id===id)?.name||'Sin apartado';
+        const filtered=apps.filter(app=>{
+          const searchable=(app.name+' '+(app.description||'')+' '+categoryName(app.category_id)).toLocaleLowerCase('es');
+          return searchable.includes(query)&&(selectedCategory==='all'||app.category_id===selectedCategory);
+        });
+        const pages=Math.max(1,Math.ceil(filtered.length/PAGE_SIZE));
+        page=Math.min(page,pages);
+        const visible=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
+        $('count').textContent=filtered.length+' '+(filtered.length===1?'aplicación':'aplicaciones');
+        $('grid').innerHTML=visible.length?visible.map(app=>'<article class="app-card"><button class="app-open" type="button" data-open="'+escapeHtml(app.id)+'"><img class="app-icon" loading="lazy" src="'+escapeHtml(fileUrl(app,'icon'))+'" alt=""><span class="app-name">'+escapeHtml(app.name)+'</span></button><span class="app-category">'+escapeHtml(categoryName(app.category_id))+'</span></article>').join(''):'<div class="empty"><strong>No encontramos aplicaciones</strong>Probá con otra búsqueda o apartado.</div>';
+        $('grid').querySelectorAll('[data-open]').forEach(button=>button.addEventListener('click',()=>showDetails(button.dataset.open)));
+        const nav=$('pagination');
+        nav.hidden=filtered.length<=PAGE_SIZE;
+        nav.innerHTML=nav.hidden?'':'<button type="button" data-page="prev" '+(page<=1?'disabled':'')+'>← Anterior</button><span>Página '+page+' de '+pages+'</span><button type="button" data-page="next" '+(page>=pages?'disabled':'')+'>Siguiente →</button>';
+        nav.querySelector('[data-page="prev"]')?.addEventListener('click',()=>{page--;render();});
+        nav.querySelector('[data-page="next"]')?.addEventListener('click',()=>{page++;render();});
+      }
+      function showDetails(id){
+        const app=apps.find(item=>item.id===id);
+        if(!app)return;
+        const category=categories.find(item=>item.id===app.category_id);
+        $('detail-icon').src=fileUrl(app,'icon');
+        $('detail-icon').alt=app.name;
+        $('detail-title').textContent=app.name;
+        $('detail-meta').textContent=(category?.name||'Sin apartado')+' · '+formatSize(app.apk_size_bytes);
+        $('detail-description').textContent=app.description||'Todavía no hay una explicación para esta aplicación.';
+        $('download').href=fileUrl(app,'apk');
+        $('scrim').classList.add('open');
+        $('scrim').setAttribute('aria-hidden','false');
+      }
+      function closeDetails(){
+        $('scrim').classList.remove('open');
+        $('scrim').setAttribute('aria-hidden','true');
+      }
+      $('close').addEventListener('click',closeDetails);
+      $('scrim').addEventListener('click',event=>{if(event.target===$('scrim'))closeDetails();});
+      $('search').addEventListener('input',()=>{page=1;render();});
+      document.addEventListener('keydown',event=>{if(event.key==='Escape')closeDetails();});
+      function scheduleRefresh(){
+        if(refreshQueued)return;
+        refreshQueued=true;
+        Promise.resolve().then(()=>{refreshQueued=false;loadCatalog();});
+      }
+      async function connectRealtime(){
+        if(channel)await client.removeChannel(channel);
+        channel=client.channel('mediachafa-apk-tv-catalog-live')
+          .on('postgres_changes',{event:'*',schema:'public',table:'android_apps'},scheduleRefresh)
+          .on('postgres_changes',{event:'*',schema:'public',table:'android_app_categories'},scheduleRefresh)
+          .subscribe(setLive);
+      }
+      loadCatalog().then(connectRealtime).catch(error=>{
+        $('count').textContent='No se pudo iniciar el catálogo';
+        $('grid').innerHTML='<div class="error"><strong>Error inesperado</strong>'+escapeHtml(error.message)+'</div>';
+      });
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden&&channel)loadCatalog();});
+    })();
+  </script>
+</body>
+</html>

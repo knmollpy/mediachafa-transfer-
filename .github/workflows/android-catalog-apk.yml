@@ -1,0 +1,51 @@
+name: Build MediaChafa TV Box catalog APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "apk-tv/**"
+      - "app-source/apk/catalogo-tv-box/**"
+      - ".github/workflows/android-catalog-apk.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mediachafa-tv-catalog-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build standalone catalog APK
+        run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
+      - name: Verify and stage APK
+        run: |
+          set -euo pipefail
+          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          mkdir -p "$RUNNER_TEMP/catalog-apk"
+          cp "$APK" "$RUNNER_TEMP/catalog-apk/MediaChafa-Apps.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mediachafa-apps-apk-${{ github.run_number }}
+          path: ${{ runner.temp }}/catalog-apk/MediaChafa-Apps.apk
+          if-no-files-found: error
+          retention-days: 30
