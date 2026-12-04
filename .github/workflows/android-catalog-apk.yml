@@ -57,16 +57,20 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='10' versionName='2.7-debug'"
-      - name: Stage verified APK without modifying its signature
+      - name: Stage APK and Android signer for private final signing
         run: |
           set -euo pipefail
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
-          mkdir -p "$RUNNER_TEMP/catalog-apk"
-          cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy.apk"
-          sha256sum "$RUNNER_TEMP/catalog-apk/knmollpy.apk"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p "$RUNNER_TEMP/catalog-apk/lib"
+          cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
+          cp "$TOOLS/apksigner" "$RUNNER_TEMP/catalog-apk/apksigner"
+          cp "$TOOLS/lib/apksigner.jar" "$RUNNER_TEMP/catalog-apk/lib/apksigner.jar"
+          chmod +x "$RUNNER_TEMP/catalog-apk/apksigner"
+          sha256sum "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: knmollpy-apk-${{ github.run_number }}
-          path: ${{ runner.temp }}/catalog-apk/knmollpy.apk
+          path: ${{ runner.temp }}/catalog-apk/
           if-no-files-found: error
           retention-days: 30
