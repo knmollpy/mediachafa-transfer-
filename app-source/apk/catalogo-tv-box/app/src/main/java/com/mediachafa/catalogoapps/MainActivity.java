@@ -8,6 +8,9 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Matrix;
+import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -48,7 +51,7 @@ public class MainActivity extends Activity {
     private static final String API="https://velxgwkujcabdaxbppyj.supabase.co/rest/v1/";
     private static final String KEY="sb_publishable_fbyju-9gVuWpbLwhz7Ki9w_6mWg593-";
     private static final String STORAGE="https://mediachafa-storage.nxmollpy.workers.dev/apps/file/";
-    private static final int PAGE_SIZE=24;
+    private static final int PAGE_SIZE=4;
     private final ExecutorService io=Executors.newFixedThreadPool(4);
     private final Handler handler=new Handler(Looper.getMainLooper());
     private final List<AppItem> allApps=new ArrayList<>(), shownApps=new ArrayList<>();
@@ -62,6 +65,7 @@ public class MainActivity extends Activity {
     private int page=1;
     private DownloadManager dm;
     private boolean loading=false;
+    private volatile java.util.Set<String> installedLabels=java.util.Collections.emptySet();
 
     static class AppItem { String id,name,description,categoryId,packageName; long size; }
     static class Category { String id,name; }
@@ -70,7 +74,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(92,0,8)); getWindow().setNavigationBarColor(Color.rgb(35,0,4));
         prefs=getSharedPreferences("knmollpy_downloads",MODE_PRIVATE); dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
-        buildUi(); loadCatalog(); handler.postDelayed(refreshLoop,12000);
+        buildUi(); refreshInstalledApps(); loadCatalog(); handler.postDelayed(refreshLoop,12000); handler.postDelayed(installedLoop,30000);
     }
 
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
@@ -128,16 +132,62 @@ public class MainActivity extends Activity {
         icon.setOnClickListener(v->{long now=System.currentTimeMillis();Object old=icon.getTag();long last=old instanceof Long?(Long)old:0;if(now-last<360)showPhoto(a);icon.setTag(now);});
         return card;}
     private boolean isInstalled(AppItem a){
-        if(a.packageName!=null&&!a.packageName.isEmpty())try{if(Build.VERSION.SDK_INT>=33)getPackageManager().getPackageInfo(a.packageName,PackageManager.PackageInfoFlags.of(0));else getPackageManager().getPackageInfo(a.packageName,0);return true;}catch(Exception ignored){}
-        String target=normalize(a.name);try{for(android.content.pm.ApplicationInfo info:getPackageManager().getInstalledApplications(0)){String label=info.loadLabel(getPackageManager()).toString();if(target.equals(normalize(label)))return true;}}catch(Exception ignored){}return false;
+        if(a.packageName!=null&&!a.packageName.isEmpty()&&installedLabels.contains("pkg:"+a.packageName))return true;
+        String target=normalize(a.name);
+        if(target.length()<4)return false;
+        for(String label:installedLabels){
+            if(label.startsWith("pkg:"))continue;
+            if(target.equals(label)||label.startsWith(target)||target.startsWith(label))return true;
+        }
+        return false;
+    }
+    private void refreshInstalledApps(){
+        io.execute(()->{
+            java.util.Set<String> found=new java.util.HashSet<>();
+            try{
+                for(android.content.pm.ApplicationInfo info:getPackageManager().getInstalledApplications(0)){
+                    String label=normalize(info.loadLabel(getPackageManager()).toString());
+                    if(!label.isEmpty())found.add(label);
+                    found.add("pkg:"+info.packageName);
+                }
+            }catch(Exception ignored){}
+            installedLabels=java.util.Collections.unmodifiableSet(found);
+            runOnUiThread(()->{if(!isFinishing())render();});
+        });
     }
     private String normalize(String value){return value==null?"":value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
     private void showInfo(AppItem a){String details=(a.description==null||a.description.trim().isEmpty()?"Todavía no hay una descripción.":a.description)+"\n\nApartado: "+categoryName(a.categoryId)+"\nTamaño: "+(a.size/1024/1024>0?(a.size/1024/1024)+" MB":Math.max(1,a.size/1024)+" KB");new AlertDialog.Builder(this).setTitle(a.name).setMessage(details).setPositiveButton("Cerrar",null).show();}
     private void showPhoto(AppItem a){
-        Dialog dialog=new Dialog(this);LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(12),dp(12),dp(12),dp(12));box.setBackgroundColor(Color.BLACK);
-        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);Button close=smallButton("×");close.setTextSize(24);top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));box.addView(top);
-        ImageView img=new ImageView(this);img.setScaleType(ImageView.ScaleType.FIT_CENTER);box.addView(img,new LinearLayout.LayoutParams(-1,0,1));loadImage(a.id,"icon",img);
-        dialog.setContentView(box);close.setOnClickListener(v->dialog.dismiss());Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.black);w.setLayout(-1,-1);}dialog.show();if(dialog.getWindow()!=null)dialog.getWindow().setLayout(-1,-1);
+        Dialog dialog=new Dialog(this);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(8),dp(8),dp(8),dp(8));box.setBackgroundColor(Color.BLACK);
+        LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
+        Button close=smallButton("×");close.setTextSize(24);top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));box.addView(top);
+        ZoomImageView img=new ZoomImageView();
+        box.addView(img,new LinearLayout.LayoutParams(-1,0,1));loadImage(a.id,"icon",img);
+        dialog.setContentView(box);close.setOnClickListener(v->dialog.dismiss());
+        dialog.show();Window w=dialog.getWindow();if(w!=null){w.setBackgroundDrawableResource(android.R.color.black);w.setLayout(-1,-1);}
+    }
+    private class ZoomImageView extends ImageView {
+        private final Matrix matrix=new Matrix();
+        private float lastX,lastY;
+        private boolean dragging=false;
+        private final ScaleGestureDetector detector;
+        private float scale=1f;
+        ZoomImageView(){super(MainActivity.this);setScaleType(ScaleType.MATRIX);detector=new ScaleGestureDetector(MainActivity.this,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+            @Override public boolean onScale(ScaleGestureDetector d){float factor=d.getScaleFactor();float next=Math.max(1f,Math.min(6f,scale*factor));factor=next/scale;scale=next;matrix.postScale(factor,factor,d.getFocusX(),d.getFocusY());setImageMatrix(matrix);return true;}
+        });}
+        @Override public boolean onTouchEvent(MotionEvent e){
+            detector.onTouchEvent(e);
+            switch(e.getActionMasked()){
+                case MotionEvent.ACTION_DOWN:lastX=e.getX();lastY=e.getY();dragging=true;return true;
+                case MotionEvent.ACTION_MOVE:
+                    if(dragging&&!detector.isInProgress()&&scale>1f){matrix.postTranslate(e.getX()-lastX,e.getY()-lastY);setImageMatrix(matrix);}
+                    lastX=e.getX();lastY=e.getY();return true;
+                case MotionEvent.ACTION_UP:case MotionEvent.ACTION_CANCEL:dragging=false;return true;
+            }
+            return true;
+        }
+        @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);if(getDrawable()!=null){float sx=(float)w/getDrawable().getIntrinsicWidth(),sy=(float)h/getDrawable().getIntrinsicHeight();float fit=Math.min(sx,sy);matrix.setScale(fit,fit);matrix.postTranslate((w-getDrawable().getIntrinsicWidth()*fit)/2f,(h-getDrawable().getIntrinsicHeight()*fit)/2f);setImageMatrix(matrix);scale=1f;}}
     }
     private void loadImage(String id,String kind,ImageView view){BitmapCache cached=imageCache.get(id);if(cached!=null&&cached.bitmap!=null){view.setImageBitmap(cached.bitmap);return;}io.execute(()->{try{android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(new URL(STORAGE+URLEncoder.encode(id,"UTF-8")+"?kind="+kind).openStream());if(bmp!=null){BitmapCache c=new BitmapCache();c.bitmap=bmp;imageCache.put(id,c);runOnUiThread(()->view.setImageBitmap(bmp));}}catch(Exception ignored){}});}
     private void startDownload(AppItem a,Button button,ProgressBar progress){long old=prefs.getLong("dl."+a.id,-1);if(old>0){DownloadManager.Query q=new DownloadManager.Query().setFilterById(old);android.database.Cursor c=dm.query(q);boolean ready=false;if(c!=null){if(c.moveToFirst()){int s=c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));ready=s==DownloadManager.STATUS_SUCCESSFUL;}c.close();}if(ready){openInstaller(old);return;}}
@@ -145,5 +195,6 @@ public class MainActivity extends Activity {
     private void pollDownload(long id,Button button,ProgressBar progress){handler.post(new Runnable(){public void run(){DownloadManager.Query q=new DownloadManager.Query().setFilterById(id);android.database.Cursor c=dm.query(q);if(c==null)return;try{if(!c.moveToFirst())return;int status=c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));long got=c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),total=c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));if(status==DownloadManager.STATUS_SUCCESSFUL){progress.setProgress(100);button.setText("Instalar");openInstaller(id);return;}if(status==DownloadManager.STATUS_FAILED){button.setText("Reintentar");Toast.makeText(MainActivity.this,"Falló la descarga",Toast.LENGTH_SHORT).show();return;}int pct=total>0?(int)(got*100/total):0;progress.setVisibility(View.VISIBLE);progress.setProgress(pct);button.setText(pct+"%");handler.postDelayed(this,650);}finally{c.close();}}});}
     private void openInstaller(long id){try{Uri uri=dm.getUriForDownloadedFile(id);if(uri==null)return;if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Permití instalar aplicaciones y volvé a tocar Instalar",Toast.LENGTH_LONG).show();return;}Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){Toast.makeText(this,"No se pudo abrir el instalador de Android",Toast.LENGTH_LONG).show();}}
     private final Runnable refreshLoop=new Runnable(){public void run(){loadCatalog();handler.postDelayed(this,12000);}};
+    private final Runnable installedLoop=new Runnable(){public void run(){refreshInstalledApps();handler.postDelayed(this,30000);}};
     @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
 }
