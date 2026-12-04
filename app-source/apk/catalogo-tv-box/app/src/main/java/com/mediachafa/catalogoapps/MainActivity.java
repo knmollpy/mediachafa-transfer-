@@ -9,6 +9,16 @@ import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Matrix;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.RadialGradient;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.graphics.ColorFilter;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.graphics.Typeface;
@@ -23,8 +33,12 @@ import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
+import android.text.InputType;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.AutoCompleteTextView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -38,6 +52,7 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -72,7 +87,7 @@ public class MainActivity extends Activity {
     static class BitmapCache { android.graphics.Bitmap bitmap; }
 
     @Override public void onCreate(Bundle state){super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(92,0,8)); getWindow().setNavigationBarColor(Color.rgb(35,0,4));
+        getWindow().setStatusBarColor(Color.rgb(5,18,48)); getWindow().setNavigationBarColor(Color.rgb(2,8,24));
         prefs=getSharedPreferences("knmollpy_downloads",MODE_PRIVATE); dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
         buildUi(); refreshInstalledApps(); loadCatalog(); handler.postDelayed(refreshLoop,12000); handler.postDelayed(installedLoop,30000);
     }
@@ -83,21 +98,63 @@ public class MainActivity extends Activity {
     private void buildUi(){
         ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
         LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(18),dp(14),dp(24));
-        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff4b0611,0xff160812,0xff070b18}));
+        root.setBackground(new GalaxyDrawable());
         scroll.addView(root);setContentView(scroll);
-        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(0,0,0,dp(16));
+
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(0,0,0,dp(7));
         ImageView coin=new ImageView(this);coin.setImageResource(com.mediachafa.catalogoapps.R.drawable.knmollpy_icon);coin.setScaleType(ImageView.ScaleType.CENTER_CROP);
         header.addView(coin,new LinearLayout.LayoutParams(dp(38),dp(38)));
-        TextView brand=text("  KNMOLLPY",15,0xffffe7a0,true);header.addView(brand,new LinearLayout.LayoutParams(0,dp(42),1));
-        live=text("● Conectando",10,0xffffc5a3,true);header.addView(live);root.addView(header);
+        TextView brand=text("  KNMOLLPY",14,0xffe5f2ff,true);header.addView(brand,new LinearLayout.LayoutParams(0,dp(42),1));
+
+        Button mail=smallButton("✉");mail.setTextSize(18);mail.setPadding(0,0,0,dp(2));mail.setContentDescription("Enviar mensaje sobre una aplicación");
+        mail.setBackground(bg(0xff123e78,0xff63adff,11));
+        LinearLayout.LayoutParams mailLp=new LinearLayout.LayoutParams(dp(40),dp(38));mailLp.leftMargin=dp(4);header.addView(mail,mailLp);
+        mail.setOnClickListener(v->showAppReportDialog());
+
+        LinearLayout github=new LinearLayout(this);github.setGravity(Gravity.CENTER_VERTICAL);github.setPadding(dp(5),dp(4),dp(2),dp(4));
+        TextView githubMark=text("GH",9,0xffffffff,true);githubMark.setGravity(Gravity.CENTER);githubMark.setBackground(bg(0xff142f5b,0xff568fd8,8));
+        github.addView(githubMark,new LinearLayout.LayoutParams(dp(25),dp(25)));
+        TextView githubName=text(" knmollpy",9,0xffd8eaff,true);github.addView(githubName);
+        LinearLayout.LayoutParams githubLp=new LinearLayout.LayoutParams(-2,dp(38));githubLp.leftMargin=dp(3);header.addView(github,githubLp);
+        github.setOnClickListener(v->openGithubProfile());
+        root.addView(header);
+
+        live=text("● Conectando",10,0xff9dcaff,true);LinearLayout.LayoutParams liveLp=new LinearLayout.LayoutParams(-1,-2);liveLp.bottomMargin=dp(12);root.addView(live,liveLp);
         TextView title=text("Catálogo de aplicaciones",24,Color.WHITE,true);root.addView(title);
-        TextView subtitle=text("Android · TV Box · Apps",12,0xffffc5c5,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);root.addView(subtitle,sp);
-        search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setHint("Buscar una aplicación…");search.setHintTextColor(0xffc79a9e);search.setTextColor(Color.WHITE);search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(0xcc260c16,0xff8d3844,13));root.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
+        TextView subtitle=text("Android · TV Box · Apps",12,0xffb8d2f5,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);root.addView(subtitle,sp);
+        search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setHint("Buscar una aplicación…");search.setHintTextColor(0xff8aa9d1);search.setTextColor(Color.WHITE);search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(0xd8071b3b,0xff426fa5,13));root.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=1;render();}public void afterTextChanged(android.text.Editable e){}});
         HorizontalScrollView catsScroll=new HorizontalScrollView(this);catsScroll.setHorizontalScrollBarEnabled(false);categoryRow=new LinearLayout(this);categoryRow.setOrientation(LinearLayout.HORIZONTAL);categoryRow.setPadding(0,dp(12),0,dp(12));catsScroll.addView(categoryRow);root.addView(catsScroll);
-        count=text("Cargando catálogo…",10,0xffffc4c9,false);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);root.addView(count,cp);
+        count=text("Cargando catálogo…",10,0xffb6d2f4,false);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);root.addView(count,cp);
         cardsContainer=new LinearLayout(this);cardsContainer.setOrientation(LinearLayout.VERTICAL);root.addView(cardsContainer);
         pageRow=new LinearLayout(this);pageRow.setGravity(Gravity.CENTER);pageRow.setPadding(0,dp(16),0,0);root.addView(pageRow);
+    }
+
+    private class GalaxyDrawable extends Drawable {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final float[] starsX=new float[115],starsY=new float[115],starsR=new float[115];
+        GalaxyDrawable(){
+            java.util.Random random=new java.util.Random(7319);
+            for(int i=0;i<starsX.length;i++){starsX[i]=random.nextFloat();starsY[i]=random.nextFloat();starsR[i]=.45f+random.nextFloat()*1.25f;}
+        }
+        @Override public void draw(Canvas canvas){
+            Rect b=getBounds();float w=b.width(),h=b.height();
+            paint.setShader(new LinearGradient(0,0,w,h,new int[]{0xff071b43,0xff07142f,0xff020817},null,Shader.TileMode.CLAMP));
+            canvas.drawRect(b,paint);paint.setShader(null);
+            paint.setShader(new RadialGradient(w*.18f,h*.13f,Math.max(w,h)*.68f,new int[]{0x552a83ef,0x22265fc1,0x000b1d48},null,Shader.TileMode.CLAMP));
+            canvas.drawRect(b,paint);paint.setShader(null);
+            paint.setShader(new RadialGradient(w*.86f,h*.45f,Math.max(w,h)*.6f,new int[]{0x443e65ed,0x1b2855b7,0x000b1d48},null,Shader.TileMode.CLAMP));
+            canvas.drawRect(b,paint);paint.setShader(null);
+            paint.setShader(new RadialGradient(w*.48f,h*.92f,Math.max(w,h)*.5f,new int[]{0x33227cda,0x142254a0,0x000b1d48},null,Shader.TileMode.CLAMP));
+            canvas.drawRect(b,paint);paint.setShader(null);
+            for(int i=0;i<starsX.length;i++){
+                paint.setColor(i%9==0?0xffd9ecff:0x99b9d8ff);
+                canvas.drawCircle(starsX[i]*w,starsY[i]*h,starsR[i],paint);
+            }
+        }
+        @Override public void setAlpha(int alpha){}
+        @Override public void setColorFilter(ColorFilter filter){}
+        @Override public int getOpacity(){return PixelFormat.OPAQUE;}
     }
 
     private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
@@ -116,17 +173,17 @@ public class MainActivity extends Activity {
         if(shownApps.isEmpty()){TextView empty=text("No hay aplicaciones para mostrar.",13,0xffffd6d8,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(32),0,dp(32));cardsContainer.addView(empty);}
         pageRow.removeAllViews();if(pages>1){Button prev=smallButton("‹ Anterior");prev.setEnabled(page>1);prev.setOnClickListener(v->{page--;render();});pageRow.addView(prev);TextView p=text("  "+page+" / "+pages+"  ",11,Color.WHITE,true);pageRow.addView(p);Button next=smallButton("Siguiente ›");next.setEnabled(page<pages);next.setOnClickListener(v->{page++;render();});pageRow.addView(next);}
     }
-    private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xffa52b38:0xff32121c,selectedCategory.equals(id)?0xffffb3a8:0xff79404a,30));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
+    private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xff185ca3:0xff0c2853,selectedCategory.equals(id)?0xff8bc5ff:0xff355e91,30));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
     private boolean hasCategory(String id){for(Category c:categories)if(c.id.equals(id))return true;return false;}
     private String categoryName(String id){for(Category c:categories)if(c.id.equals(id))return c.name;return "Sin apartado";}
-    private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(Color.WHITE);b.setBackground(bg(0xff70202d,0xffbd6570,9));return b;}
-    private View createCard(AppItem a){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(4),dp(8),dp(4),dp(7));card.setBackground(bg(0xee29111b,0xff773844,13));
-        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);icon.setBackground(bg(0xff491722,0xffaa6871,12));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(49),dp(49));ip.bottomMargin=dp(6);card.addView(icon,ip);loadImage(a.id,"icon",icon);
+    private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(Color.WHITE);b.setBackground(bg(0xff164f8f,0xff579ee8,9));return b;}
+    private View createCard(AppItem a){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(4),dp(8),dp(4),dp(7));card.setBackground(bg(0xe90d2b55,0xff355f91,13));
+        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);icon.setBackground(bg(0xff102f5c,0xff5a88be,12));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(49),dp(49));ip.bottomMargin=dp(6);card.addView(icon,ip);loadImage(a.id,"icon",icon);
         TextView name=text(a.name,10,Color.WHITE,true);name.setGravity(Gravity.CENTER);name.setMaxLines(2);name.setMinHeight(dp(30));card.addView(name,new LinearLayout.LayoutParams(-1,-2));
         TextView cat=text(categoryName(a.categoryId),8,0xffffb9c0,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(cat,new LinearLayout.LayoutParams(-1,dp(17)));
         boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",7,installed?0xff73f0a8:0xffff8294,true);state.setGravity(Gravity.CENTER);state.setPadding(0,dp(4),0,dp(4));state.setBackground(bg(installed?0xff123c2a:0xff481a27,installed?0xff34895e:0xff9b4050,20));LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(22));st.topMargin=dp(3);card.addView(state,st);
         LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(34));ap.topMargin=dp(6);card.addView(actions,ap);
-        Button install=smallButton("Instalar");install.setTextSize(8);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));Button info=smallButton("Info");info.setTextSize(8);info.setBackground(bg(0xff49303a,0xff8b626b,8));LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(3);actions.addView(info,inf);
+        Button install=smallButton("Instalar");install.setTextSize(8);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));Button info=smallButton("Info");info.setTextSize(8);info.setBackground(bg(0xff173960,0xff416e9e,8));LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(3);actions.addView(info,inf);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(5));pp.topMargin=dp(5);card.addView(progress,pp);progress.setVisibility(View.GONE);
         install.setOnClickListener(v->startDownload(a,install,progress));info.setOnClickListener(v->showInfo(a));
         icon.setOnClickListener(v->{long now=System.currentTimeMillis();Object old=icon.getTag();long last=old instanceof Long?(Long)old:0;if(now-last<360)showPhoto(a);icon.setTag(now);});
@@ -156,10 +213,68 @@ public class MainActivity extends Activity {
         });
     }
     private String normalize(String value){return value==null?"":value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private void openGithubProfile(){
+        try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/knmollpy")));}
+        catch(Exception e){Toast.makeText(this,"No se pudo abrir GitHub",Toast.LENGTH_SHORT).show();}
+    }
+
+    private void showAppReportDialog(){
+        LinearLayout form=new LinearLayout(this);form.setOrientation(LinearLayout.VERTICAL);form.setPadding(dp(18),dp(8),dp(18),dp(4));
+        form.setBackgroundColor(0xff071a38);
+        TextView help=text("Avisá si falta una actualización o si una app no te deja usarla. El mensaje llega al buzón privado de MediaChafa.",11,0xffb6cbed,false);
+        help.setPadding(0,0,0,dp(10));form.addView(help);
+        TextView appLabel=text("Aplicación",11,0xffe3efff,true);form.addView(appLabel);
+        AutoCompleteTextView appName=new AutoCompleteTextView(this);appName.setSingleLine(true);appName.setTextSize(13);appName.setHint("Nombre de la aplicación");appName.setHintTextColor(0xff87a8d2);appName.setTextColor(Color.WHITE);appName.setPadding(dp(12),0,dp(12),0);appName.setBackground(bg(0xff0b2448,0xff416d9f,10));
+        List<String> names=new ArrayList<>();for(AppItem item:allApps)names.add(item.name);
+        appName.setAdapter(new ArrayAdapter<>(this,android.R.layout.simple_dropdown_item_1line,names));
+        form.addView(appName,new LinearLayout.LayoutParams(-1,dp(44)));
+        TextView typeLabel=text("Motivo",11,0xffe3efff,true);LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-1,-2);tlp.topMargin=dp(10);form.addView(typeLabel,tlp);
+        Spinner type=new Spinner(this);String[] labels={"Falta una actualización","No funciona / no me deja usarla","Otro problema"};
+        ArrayAdapter<String> typeAdapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);typeAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);type.setAdapter(typeAdapter);
+        type.setBackground(bg(0xff0b2448,0xff416d9f,10));form.addView(type,new LinearLayout.LayoutParams(-1,dp(44)));
+        TextView messageLabel=text("Mensaje",11,0xffe3efff,true);LinearLayout.LayoutParams mlp=new LinearLayout.LayoutParams(-1,-2);mlp.topMargin=dp(10);form.addView(messageLabel,mlp);
+        EditText message=new EditText(this);message.setTextSize(13);message.setTextColor(Color.WHITE);message.setHintTextColor(0xff87a8d2);message.setHint("Contá qué pasa o qué error aparece…");message.setGravity(Gravity.TOP|Gravity.START);message.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);message.setMinLines(4);message.setMaxLines(6);message.setPadding(dp(12),dp(10),dp(12),dp(10));message.setBackground(bg(0xff0b2448,0xff416d9f,10));form.addView(message,new LinearLayout.LayoutParams(-1,dp(112)));
+
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Enviar mensaje a MediaChafa").setView(form).setNegativeButton("Cancelar",null).setPositiveButton("Enviar",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button->{
+            String app=appName.getText().toString().trim(),details=message.getText().toString().trim();
+            if(app.isEmpty()){appName.setError("Escribí qué aplicación es");return;}
+            if(details.length()<3){message.setError("Contá un poco más del problema");return;}
+            String[] values={"missing_update","not_working","other"};
+            Button send=dialog.getButton(AlertDialog.BUTTON_POSITIVE);send.setEnabled(false);send.setText("Enviando…");
+            postAppReport(app,values[Math.max(0,Math.min(type.getSelectedItemPosition(),2))],details,dialog,send);
+        }));
+        dialog.show();
+        dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        dialog.getWindow().setLayout((int)(getResources().getDisplayMetrics().widthPixels*.94f),-2);
+    }
+
+    private void postAppReport(String appName,String reportType,String message,AlertDialog dialog,Button sendButton){
+        io.execute(()->{
+            HttpURLConnection connection=null;
+            try{
+                JSONObject payload=new JSONObject();payload.put("app_name",appName);payload.put("report_type",reportType);payload.put("message",message);payload.put("app_version","");payload.put("client_platform","Android / TV Box");
+                connection=(HttpURLConnection)new URL(API+"android_app_reports").openConnection();
+                connection.setRequestMethod("POST");connection.setDoOutput(true);connection.setConnectTimeout(15000);connection.setReadTimeout(20000);
+                connection.setRequestProperty("apikey",KEY);connection.setRequestProperty("Content-Type","application/json");connection.setRequestProperty("Accept","application/json");connection.setRequestProperty("Prefer","return=minimal");
+                try(OutputStream out=connection.getOutputStream()){out.write(payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}
+                int code=connection.getResponseCode();
+                InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+                ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+                if(stream!=null){byte[] bytes=new byte[4096];int length;while((length=stream.read(bytes))!=-1)buffer.write(bytes,0,length);stream.close();}
+                if(code<200||code>=300)throw new Exception("HTTP "+code+": "+buffer.toString("UTF-8"));
+                runOnUiThread(()->{if(!isFinishing()){dialog.dismiss();Toast.makeText(this,"Mensaje enviado. Gracias por avisar.",Toast.LENGTH_LONG).show();}});
+            }catch(Exception error){
+                String reason=error.getMessage()==null?"Error de conexión":error.getMessage();
+                runOnUiThread(()->{if(!isFinishing()&&dialog.isShowing()){sendButton.setEnabled(true);sendButton.setText("Reintentar");Toast.makeText(this,"No se pudo enviar el mensaje: "+reason,Toast.LENGTH_LONG).show();}});
+            }finally{if(connection!=null)connection.disconnect();}
+        });
+    }
+
     private void showInfo(AppItem a){String details=(a.description==null||a.description.trim().isEmpty()?"Todavía no hay una descripción.":a.description)+"\n\nApartado: "+categoryName(a.categoryId)+"\nTamaño: "+(a.size/1024/1024>0?(a.size/1024/1024)+" MB":Math.max(1,a.size/1024)+" KB");new AlertDialog.Builder(this).setTitle(a.name).setMessage(details).setPositiveButton("Cerrar",null).show();}
     private void showPhoto(AppItem a){
         Dialog dialog=new Dialog(this);
-        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(8),dp(8),dp(8),dp(8));box.setBackgroundColor(Color.BLACK);
+        LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setPadding(dp(8),dp(8),dp(8),dp(8));box.setBackgroundColor(Color.rgb(2,9,25));
         LinearLayout top=new LinearLayout(this);top.setGravity(Gravity.RIGHT|Gravity.CENTER_VERTICAL);
         Button close=smallButton("×");close.setTextSize(24);top.addView(close,new LinearLayout.LayoutParams(dp(48),dp(48)));box.addView(top);
         ZoomImageView img=new ZoomImageView();
