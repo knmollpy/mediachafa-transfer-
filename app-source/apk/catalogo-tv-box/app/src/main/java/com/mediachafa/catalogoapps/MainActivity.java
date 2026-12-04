@@ -225,16 +225,30 @@ public class MainActivity extends Activity {
                 JSONArray rows=request("android_bulletin?select=message&id=eq.1");
                 String message=rows.length()>0?rows.getJSONObject(0).optString("message",""):"";
                 runOnUiThread(()->{if(!isFinishing())showBulletin(message);});
-            }catch(Exception ignored){}
+            }catch(Exception error){
+                runOnUiThread(()->{
+                    if(!isFinishing()&&bulletinText!=null&&lastBulletinMessage==null){
+                        bulletinText.setText("No se pudieron cargar las novedades. Reintentando…");
+                        bulletinText.setGravity(Gravity.CENTER);
+                        bulletinText.setVisibility(View.VISIBLE);
+                    }
+                });
+            }
         });
     }
     private void showBulletin(String message){
         if(bulletinText==null||bulletinViewport==null)return;
         String clean=message==null?"":message.trim();
-        if(clean.equals(lastBulletinMessage))return;
+        if(clean.equals(lastBulletinMessage)){
+            // The first server response can arrive before Android finishes measuring
+            // the viewport. Retry animation startup even when the text did not change.
+            if(!clean.isEmpty()&&(bulletinAnimator==null||!bulletinAnimator.isRunning()))startBulletinAnimation();
+            return;
+        }
         lastBulletinMessage=clean;
         if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
         if(clean.isEmpty()){
+            bulletinText.setVisibility(View.VISIBLE);
             bulletinText.setText("Todavía no hay novedades.\nVolvé pronto para ver las próximas actualizaciones.");
             bulletinText.setGravity(Gravity.CENTER);
             bulletinText.setTranslationY(0);
@@ -242,22 +256,47 @@ public class MainActivity extends Activity {
         }
         String[] lines=clean.split("\\r?\\n");
         StringBuilder formatted=new StringBuilder();
-        for(String line:lines){String item=line.trim();if(item.isEmpty())continue;if(formatted.length()>0)formatted.append("\n\n");formatted.append("•  ").append(item);}
+        for(String line:lines){
+            String item=line.trim();
+            if(item.isEmpty())continue;
+            if(formatted.length()>0)formatted.append("\n\n");
+            formatted.append("•  ").append(item);
+        }
         bulletinText.setText(formatted.toString());
         bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         bulletinText.setVisibility(View.INVISIBLE);
-        bulletinViewport.post(()->{
-            if(bulletinViewport==null||bulletinText==null||bulletinViewport.getWidth()<=0||bulletinViewport.getHeight()<=0)return;
-            int availableWidth=Math.max(1,bulletinViewport.getWidth()-bulletinViewport.getPaddingLeft()-bulletinViewport.getPaddingRight());
-            bulletinText.measure(View.MeasureSpec.makeMeasureSpec(availableWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
-            int contentHeight=Math.max(dp(28),bulletinText.getMeasuredHeight());
-            FrameLayout.LayoutParams textLp=new FrameLayout.LayoutParams(-1,contentHeight,Gravity.TOP|Gravity.START);
-            bulletinText.setLayoutParams(textLp);
-            bulletinText.setVisibility(View.VISIBLE);
-            float from=bulletinViewport.getHeight()-bulletinViewport.getPaddingTop();
-            float to=-contentHeight;
+        startBulletinAnimation();
+    }
+    private void startBulletinAnimation(){
+        if(bulletinViewport==null||bulletinText==null||isFinishing())return;
+        if(bulletinViewport.getWidth()<=0||bulletinViewport.getHeight()<=0){
+            bulletinViewport.postDelayed(this::startBulletinAnimation,250);
+            return;
+        }
+        int availableWidth=Math.max(1,bulletinViewport.getWidth()-bulletinViewport.getPaddingLeft()-bulletinViewport.getPaddingRight());
+        bulletinText.measure(View.MeasureSpec.makeMeasureSpec(availableWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+        int contentHeight=Math.max(dp(28),bulletinText.getMeasuredHeight());
+        if(contentHeight<=0){
+            bulletinViewport.postDelayed(this::startBulletinAnimation,250);
+            return;
+        }
+        FrameLayout.LayoutParams textLp=new FrameLayout.LayoutParams(-1,contentHeight,Gravity.TOP|Gravity.START);
+        bulletinText.setLayoutParams(textLp);
+        bulletinText.requestLayout();
+        bulletinText.post(()->{
+            if(bulletinViewport==null||bulletinText==null||isFinishing())return;
+            int actualHeight=bulletinText.getHeight();
+            if(actualHeight<=0){
+                bulletinText.postDelayed(this::startBulletinAnimation,250);
+                return;
+            }
+            if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
+            float from=bulletinViewport.getHeight();
+            float to=-actualHeight;
             bulletinText.setTranslationY(from);
-            long duration=Math.max(32000L,lines.length*18000L);
+            bulletinText.setVisibility(View.VISIBLE);
+            int messageCount=Math.max(1,bulletinText.getLineCount());
+            long duration=Math.max(32000L,messageCount*18000L);
             bulletinAnimator=ObjectAnimator.ofFloat(bulletinText,View.TRANSLATION_Y,from,to);
             bulletinAnimator.setDuration(duration);
             bulletinAnimator.setInterpolator(new LinearInterpolator());
@@ -267,7 +306,7 @@ public class MainActivity extends Activity {
         });
     }
     private final Runnable bulletinRefreshLoop=new Runnable(){public void run(){refreshBulletin();handler.postDelayed(this,60000);}};
-    private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Accept","application/json");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
+    private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Accept","application/json");c.setRequestProperty("Cache-Control","no-cache");c.setRequestProperty("Pragma","no-cache");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
 
     private void render(){if(cardsContainer==null)return;categoryRow.removeAllViews();addCategory("Todas","all");for(Category c:categories)addCategory(c.name,c.id);
         shownApps.clear();String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);for(AppItem a:allApps){String cat=categoryName(a.categoryId);String hay=(a.name+" "+a.description+" "+cat).toLowerCase(Locale.ROOT);if((selectedCategory.equals("all")||selectedCategory.equals(a.categoryId))&&hay.contains(q))shownApps.add(a);}
