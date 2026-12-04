@@ -2,412 +2,141 @@ package com.mediachafa.catalogoapps;
 
 import android.app.Activity;
 import android.app.DownloadManager;
-import android.content.Context;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
+import android.view.Gravity;
 import android.view.View;
-import android.webkit.CookieManager;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebChromeClient;
-import android.webkit.WebResourceError;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
-import java.util.regex.Pattern;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    private static final String CATALOG_URL = "https://mediachafa-transfer.pages.dev/apk-tv/";
-    private static final String STORAGE_HOST = "mediachafa-storage.nxmollpy.workers.dev";
-    private static final Pattern UUID_PATTERN = Pattern.compile("^[0-9a-fA-F-]{36}$");
-    private static final Pattern PACKAGE_PATTERN = Pattern.compile("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$");
-    private static final String PREFS_NAME = "mediachafa_apps_state";
-
-    private WebView webView;
-    private DownloadManager downloadManager;
+    private static final String API="https://velxgwkujcabdaxbppyj.supabase.co/rest/v1/";
+    private static final String KEY="sb_publishable_fbyju-9gVuWpbLwhz7Ki9w_6mWg593-";
+    private static final String STORAGE="https://mediachafa-storage.nxmollpy.workers.dev/apps/file/";
+    private static final int PAGE_SIZE=24;
+    private final ExecutorService io=Executors.newFixedThreadPool(4);
+    private final Handler handler=new Handler(Looper.getMainLooper());
+    private final List<AppItem> allApps=new ArrayList<>(), shownApps=new ArrayList<>();
+    private final List<Category> categories=new ArrayList<>();
+    private final java.util.Map<String,BitmapCache> imageCache=new java.util.HashMap<>();
     private SharedPreferences prefs;
-    private String pendingInstallerAppId;
+    private LinearLayout categoryRow, cardsContainer, pageRow;
+    private EditText search;
+    private TextView count, live;
+    private String selectedCategory="all";
+    private int page=1;
+    private DownloadManager dm;
+    private boolean loading=false;
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.rgb(5, 17, 42));
-        getWindow().setNavigationBarColor(Color.rgb(3, 11, 27));
-        getWindow().getDecorView().setSystemUiVisibility(0);
+    static class AppItem { String id,name,description,categoryId,packageName; long size; }
+    static class Category { String id,name; }
+    static class BitmapCache { android.graphics.Bitmap bitmap; }
 
-        downloadManager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
-        prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
-
-        webView = new WebView(this);
-        webView.setBackgroundColor(Color.rgb(4, 13, 32));
-        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-
-        WebSettings settings = webView.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
-        settings.setSupportZoom(false);
-        settings.setBuiltInZoomControls(false);
-        settings.setDisplayZoomControls(false);
-        settings.setAllowFileAccess(false);
-        settings.setAllowContentAccess(false);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.setSafeBrowsingEnabled(true);
-
-        CookieManager.getInstance().setAcceptCookie(true);
-        webView.addJavascriptInterface(new AndroidBridge(), "MediaChafaNative");
-        webView.setWebChromeClient(new WebChromeClient());
-        webView.setWebViewClient(new WebViewClient() {
-            @Override
-            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-                if ("https".equals(scheme) && "mediachafa-transfer.pages.dev".equals(host)) return false;
-                if ("http".equals(scheme) || "https".equals(scheme)) {
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                    } catch (Exception ignored) {
-                        Toast.makeText(MainActivity.this, "No se pudo abrir ese enlace.", Toast.LENGTH_SHORT).show();
-                    }
-                    return true;
-                }
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, uri));
-                } catch (Exception ignored) {
-                    Toast.makeText(MainActivity.this, "No se pudo abrir ese enlace.", Toast.LENGTH_SHORT).show();
-                }
-                return true;
-            }
-
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                super.onReceivedError(view, request, error);
-                if (request.isForMainFrame()) {
-                    String retryPage = "<html><body style='background:#06142f;color:#eef5ff;font-family:sans-serif;padding:32px;text-align:center'>"
-                            + "<h2>No se pudo conectar</h2><p>Revisá tu conexión y volvé a intentar.</p>"
-                            + "<button onclick='location.reload()' style='padding:12px 18px;border-radius:10px;border:0;background:#267bd7;color:white'>Reintentar</button>"
-                            + "</body></html>";
-                    view.loadDataWithBaseURL(CATALOG_URL, retryPage, "text/html", "UTF-8", null);
-                }
-            }
-        });
-
-        setContentView(webView);
-        if (savedInstanceState == null) webView.loadUrl(CATALOG_URL);
-        else webView.restoreState(savedInstanceState);
+    @Override public void onCreate(Bundle state){super.onCreate(state);
+        getWindow().setStatusBarColor(Color.rgb(92,0,8)); getWindow().setNavigationBarColor(Color.rgb(35,0,4));
+        prefs=getSharedPreferences("knmollpy_downloads",MODE_PRIVATE); dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
+        buildUi(); loadCatalog(); handler.postDelayed(refreshLoop,12000);
     }
 
-    private final class AndroidBridge {
-        @JavascriptInterface
-        public String startApkDownload(String appId, String url, String appName) {
-            try {
-                if (appId == null || !UUID_PATTERN.matcher(appId).matches()) return jsonError("Identificador de aplicación inválido.");
-                Uri uri = Uri.parse(url == null ? "" : url);
-                if (!"https".equalsIgnoreCase(uri.getScheme())
-                        || !STORAGE_HOST.equalsIgnoreCase(uri.getHost())
-                        || uri.getPath() == null
-                        || !uri.getPath().equals("/apps/file/" + appId)
-                        || !"apk".equals(uri.getQueryParameter("kind"))) {
-                    return jsonError("El enlace del APK no pertenece al catálogo de MediaChafa.");
-                }
-
-                long previousId = prefs.getLong("download." + appId, -1L);
-                if (previousId > 0 && isDownloadActive(previousId)) {
-                    JSONObject current = new JSONObject();
-                    current.put("ok", true);
-                    current.put("downloadId", previousId);
-                    current.put("existing", true);
-                    return current.toString();
-                }
-
-                String safeName = sanitizeFileName(appName);
-                String filename = "MediaChafa_" + safeName + "_" + System.currentTimeMillis() + ".apk";
-                DownloadManager.Request request = new DownloadManager.Request(uri);
-                request.setTitle("Descargando " + safeName);
-                request.setDescription("Preparando instalación desde MediaChafa Apps");
-                request.setMimeType("application/vnd.android.package-archive");
-                request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                request.setAllowedOverMetered(true);
-                request.setAllowedOverRoaming(false);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename);
-                } else {
-                    request.setDestinationInExternalFilesDir(MainActivity.this, Environment.DIRECTORY_DOWNLOADS, filename);
-                }
-
-                long requestId = downloadManager.enqueue(request);
-                prefs.edit().putLong("download." + appId, requestId)
-                        .putString("download.name." + appId, safeName).apply();
-                JSONObject result = new JSONObject();
-                result.put("ok", true);
-                result.put("downloadId", requestId);
-                result.put("existing", false);
-                return result.toString();
-            } catch (Exception error) {
-                return jsonError(error.getMessage() == null ? "No se pudo iniciar la descarga." : error.getMessage());
-            }
-        }
-
-        @JavascriptInterface
-        public String getDownloadStatus(String appId) {
-            try {
-                if (appId == null || !UUID_PATTERN.matcher(appId).matches()) return jsonError("Identificador de aplicación inválido.");
-                long requestId = prefs.getLong("download." + appId, -1L);
-                if (requestId <= 0) return statusJson("idle", 0, 0, "Sin descarga", "");
-
-                DownloadManager.Query query = new DownloadManager.Query().setFilterById(requestId);
-                android.database.Cursor cursor = downloadManager.query(query);
-                if (cursor == null) return statusJson("error", 0, 0, "No se pudo consultar la descarga.", "");
-                try {
-                    if (!cursor.moveToFirst()) return statusJson("idle", 0, 0, "No se encontró la descarga.", "");
-                    int statusIndex = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-                    int reasonIndex = cursor.getColumnIndex(DownloadManager.COLUMN_REASON);
-                    int bytesIndex = cursor.getColumnIndex(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR);
-                    int totalIndex = cursor.getColumnIndex(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
-                    int status = statusIndex >= 0 ? cursor.getInt(statusIndex) : -1;
-                    int reason = reasonIndex >= 0 ? cursor.getInt(reasonIndex) : 0;
-                    long downloaded = bytesIndex >= 0 ? cursor.getLong(bytesIndex) : 0L;
-                    long total = totalIndex >= 0 ? cursor.getLong(totalIndex) : -1L;
-
-                    if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                        String packageName = resolveDownloadedPackage(appId, requestId);
-                        return statusJson("complete", downloaded, total, "Descarga terminada.", packageName);
-                    }
-                    if (status == DownloadManager.STATUS_FAILED) return statusJson("failed", downloaded, total, downloadFailure(reason), "");
-                    if (status == DownloadManager.STATUS_PAUSED) return statusJson("pending", downloaded, total, "Descarga pausada por Android.", "");
-                    return statusJson(status == DownloadManager.STATUS_PENDING ? "pending" : "running",
-                            downloaded, total, "Descargando…", "");
-                } finally {
-                    cursor.close();
-                }
-            } catch (Exception error) {
-                return jsonError(error.getMessage() == null ? "No se pudo leer el progreso." : error.getMessage());
-            }
-        }
-
-        @JavascriptInterface
-        public String installApkDownload(String appId) {
-            if (appId == null || !UUID_PATTERN.matcher(appId).matches()) return "error";
-            long requestId = prefs.getLong("download." + appId, -1L);
-            if (requestId <= 0 || downloadManager.getUriForDownloadedFile(requestId) == null) return "download_not_ready";
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
-                pendingInstallerAppId = appId;
-                try {
-                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                            Uri.parse("package:" + getPackageName()));
-                    startActivity(settings);
-                    return "permission_required";
-                } catch (Exception error) {
-                    pendingInstallerAppId = null;
-                    return "permission_error";
-                }
-            }
-            return openInstaller(appId) ? "opened" : "error";
-        }
-
-        @JavascriptInterface
-        public String getDetectedPackageName(String appId) {
-            if (appId == null || !UUID_PATTERN.matcher(appId).matches()) return "";
-            return prefs.getString("package." + appId, "");
-        }
-
-        @JavascriptInterface
-        public String isPackageInstalled(String packageName, String appName) {
-            if (packageName != null && PACKAGE_PATTERN.matcher(packageName).matches()) {
-                try {
-                    getPackageManager().getPackageInfo(packageName, 0);
-                    return "true";
-                } catch (PackageManager.NameNotFoundException ignored) {
-                } catch (Exception ignored) {
-                }
-            }
-            return isInstalledByVisibleName(appName) ? "true" : "false";
-        }
+    private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    private GradientDrawable bg(int color,int stroke,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));if(stroke!=0)d.setStroke(dp(1),stroke);return d;}
+    private TextView text(String value,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(value);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);return t;}
+    private void buildUi(){
+        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(true);
+        LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(dp(14),dp(18),dp(14),dp(24));
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{0xff4b0611,0xff160812,0xff070b18}));
+        scroll.addView(root);setContentView(scroll);
+        LinearLayout header=new LinearLayout(this);header.setGravity(Gravity.CENTER_VERTICAL);header.setPadding(0,0,0,dp(16));
+        ImageView coin=new ImageView(this);coin.setImageResource(com.mediachafa.catalogoapps.R.drawable.knmollpy_icon);coin.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        header.addView(coin,new LinearLayout.LayoutParams(dp(38),dp(38)));
+        TextView brand=text("  KNMOLLPY",15,0xffffe7a0,true);header.addView(brand,new LinearLayout.LayoutParams(0,dp(42),1));
+        live=text("● Conectando",10,0xffffc5a3,true);header.addView(live);root.addView(header);
+        TextView title=text("Catálogo de aplicaciones",24,Color.WHITE,true);root.addView(title);
+        TextView subtitle=text("Android · TV Box · Apps",12,0xffffc5c5,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);root.addView(subtitle,sp);
+        search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setHint("Buscar una aplicación…");search.setHintTextColor(0xffc79a9e);search.setTextColor(Color.WHITE);search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(0xcc260c16,0xff8d3844,13));root.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=1;render();}public void afterTextChanged(android.text.Editable e){}});
+        HorizontalScrollView catsScroll=new HorizontalScrollView(this);catsScroll.setHorizontalScrollBarEnabled(false);categoryRow=new LinearLayout(this);categoryRow.setOrientation(LinearLayout.HORIZONTAL);categoryRow.setPadding(0,dp(12),0,dp(12));catsScroll.addView(categoryRow);root.addView(catsScroll);
+        count=text("Cargando catálogo…",10,0xffffc4c9,false);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);root.addView(count,cp);
+        cardsContainer=new LinearLayout(this);cardsContainer.setOrientation(LinearLayout.VERTICAL);root.addView(cardsContainer);
+        pageRow=new LinearLayout(this);pageRow.setGravity(Gravity.CENTER);pageRow.setPadding(0,dp(16),0,0);root.addView(pageRow);
     }
 
-    private boolean isInstalledByVisibleName(String appName) {
-        String target = normalizeAppLabel(appName);
-        if (target.isEmpty()) return false;
-        try {
-            for (android.content.pm.ApplicationInfo info : getPackageManager().getInstalledApplications(0)) {
-                CharSequence label = info.loadLabel(getPackageManager());
-                if (label != null && target.equals(normalizeAppLabel(label.toString()))) return true;
-            }
-        } catch (Exception ignored) {
-        }
-        return false;
-    }
+    private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
+        JSONArray appJson=request("android_apps?select=id,name,apk_size_bytes,description,category_id,package_name,created_at&order=created_at.desc");
+        JSONArray catJson=request("android_app_categories?select=id,name,sort_order&order=sort_order.asc,name.asc");
+        List<AppItem> newApps=new ArrayList<>();for(int i=0;i<appJson.length();i++){JSONObject o=appJson.getJSONObject(i);AppItem a=new AppItem();a.id=o.optString("id");a.name=o.optString("name");a.description=o.optString("description");a.categoryId=o.optString("category_id");a.packageName=o.optString("package_name");a.size=o.optLong("apk_size_bytes");newApps.add(a);}
+        List<Category> newCats=new ArrayList<>();for(int i=0;i<catJson.length();i++){JSONObject o=catJson.getJSONObject(i);Category c=new Category();c.id=o.optString("id");c.name=o.optString("name");newCats.add(c);}
+        runOnUiThread(()->{allApps.clear();allApps.addAll(newApps);categories.clear();categories.addAll(newCats);if(!"all".equals(selectedCategory)&&!hasCategory(selectedCategory))selectedCategory="all";live.setText("● En vivo");loading=false;render();});
+    }catch(Exception e){runOnUiThread(()->{loading=false;live.setText("● Sin conexión");count.setText("No se pudo cargar el catálogo · tocá para reintentar");count.setOnClickListener(v->loadCatalog());});}});}
+    private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Authorization","Bearer "+KEY);c.setRequestProperty("Accept","application/json");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
 
-    private String normalizeAppLabel(String value) {
-        if (value == null) return "";
-        String cleaned = value.trim().toLowerCase(Locale.ROOT);
-        cleaned = cleaned.replaceAll("\\bv?\\d+(?:\\.\\d+)+\\b", " ");
-        cleaned = cleaned.replaceAll("\\s*[\\[(].*$", " ");
-        return cleaned.replaceAll("[^a-z0-9]+", "");
+    private void render(){if(cardsContainer==null)return;categoryRow.removeAllViews();addCategory("Todas","all");for(Category c:categories)addCategory(c.name,c.id);
+        shownApps.clear();String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);for(AppItem a:allApps){String cat=categoryName(a.categoryId);String hay=(a.name+" "+a.description+" "+cat).toLowerCase(Locale.ROOT);if((selectedCategory.equals("all")||selectedCategory.equals(a.categoryId))&&hay.contains(q))shownApps.add(a);}
+        int pages=Math.max(1,(shownApps.size()+PAGE_SIZE-1)/PAGE_SIZE);page=Math.max(1,Math.min(page,pages));count.setText(shownApps.size()+" aplicaciones");cardsContainer.removeAllViews();
+        int start=(page-1)*PAGE_SIZE,end=Math.min(shownApps.size(),start+PAGE_SIZE);for(int i=start;i<end;i+=4){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);for(int j=i;j<Math.min(i+4,end);j++){View card=createCard(shownApps.get(j));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(4),dp(3),dp(7));row.addView(card,lp);}for(int j=Math.min(i+4,end);j<i+4;j++)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));cardsContainer.addView(row);}
+        if(shownApps.isEmpty()){TextView empty=text("No hay aplicaciones para mostrar.",13,0xffffd6d8,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(32),0,dp(32));cardsContainer.addView(empty);}
+        pageRow.removeAllViews();if(pages>1){Button prev=smallButton("‹ Anterior");prev.setEnabled(page>1);prev.setOnClickListener(v->{page--;render();});pageRow.addView(prev);TextView p=text("  "+page+" / "+pages+"  ",11,Color.WHITE,true);pageRow.addView(p);Button next=smallButton("Siguiente ›");next.setEnabled(page<pages);next.setOnClickListener(v->{page++;render();});pageRow.addView(next);}
     }
-
-    private boolean openInstaller(String appId) {
-        try {
-            long requestId = prefs.getLong("download." + appId, -1L);
-            Uri apkUri = requestId > 0 ? downloadManager.getUriForDownloadedFile(requestId) : null;
-            if (apkUri == null) return false;
-            Intent install = new Intent(Intent.ACTION_VIEW);
-            install.setDataAndType(apkUri, "application/vnd.android.package-archive");
-            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(install);
-            pendingInstallerAppId = null;
-            return true;
-        } catch (Exception error) {
-            Toast.makeText(this, "No se pudo abrir el instalador: " + error.getMessage(), Toast.LENGTH_LONG).show();
-            return false;
-        }
+    private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xffa52b38:0xff32121c,selectedCategory.equals(id)?0xffffb3a8:0xff79404a,30));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
+    private boolean hasCategory(String id){for(Category c:categories)if(c.id.equals(id))return true;return false;}
+    private String categoryName(String id){for(Category c:categories)if(c.id.equals(id))return c.name;return "Sin apartado";}
+    private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(Color.WHITE);b.setBackground(bg(0xff70202d,0xffbd6570,9));return b;}
+    private View createCard(AppItem a){LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);card.setPadding(dp(4),dp(8),dp(4),dp(7));card.setBackground(bg(0xee29111b,0xff773844,13));
+        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.CENTER_CROP);icon.setBackground(bg(0xff491722,0xffaa6871,12));LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(dp(49),dp(49));ip.bottomMargin=dp(6);card.addView(icon,ip);loadImage(a.id,"icon",icon);
+        TextView name=text(a.name,10,Color.WHITE,true);name.setGravity(Gravity.CENTER);name.setMaxLines(2);name.setMinHeight(dp(30));card.addView(name,new LinearLayout.LayoutParams(-1,-2));
+        TextView cat=text(categoryName(a.categoryId),8,0xffffb9c0,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);card.addView(cat,new LinearLayout.LayoutParams(-1,dp(17)));
+        boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",7,installed?0xff73f0a8:0xffff8294,true);state.setGravity(Gravity.CENTER);state.setPadding(0,dp(4),0,dp(4));state.setBackground(bg(installed?0xff123c2a:0xff481a27,installed?0xff34895e:0xff9b4050,20));LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(22));st.topMargin=dp(3);card.addView(state,st);
+        LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(34));ap.topMargin=dp(6);card.addView(actions,ap);
+        Button install=smallButton("Instalar");install.setTextSize(8);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));Button info=smallButton("Info");info.setTextSize(8);info.setBackground(bg(0xff49303a,0xff8b626b,8));LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(3);actions.addView(info,inf);
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(5));pp.topMargin=dp(5);card.addView(progress,pp);progress.setVisibility(View.GONE);
+        install.setOnClickListener(v->startDownload(a,install,progress));info.setOnClickListener(v->showInfo(a));
+        icon.setOnClickListener(v->{long now=System.currentTimeMillis();Object old=icon.getTag();long last=old instanceof Long?(Long)old:0;if(now-last<360)showPhoto(a);icon.setTag(now);});
+        return card;}
+    private boolean isInstalled(AppItem a){
+        if(a.packageName!=null&&!a.packageName.isEmpty())try{if(Build.VERSION.SDK_INT>=33)getPackageManager().getPackageInfo(a.packageName,PackageManager.PackageInfoFlags.of(0));else getPackageManager().getPackageInfo(a.packageName,0);return true;}catch(Exception ignored){}
+        String target=normalize(a.name);try{for(android.content.pm.ApplicationInfo info:getPackageManager().getInstalledApplications(0)){String label=info.loadLabel(getPackageManager()).toString();if(target.equals(normalize(label)))return true;}}catch(Exception ignored){}return false;
     }
-
-    private boolean isDownloadActive(long requestId) {
-        DownloadManager.Query query = new DownloadManager.Query().setFilterById(requestId);
-        android.database.Cursor cursor = downloadManager.query(query);
-        if (cursor == null) return false;
-        try {
-            if (!cursor.moveToFirst()) return false;
-            int index = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS);
-            if (index < 0) return false;
-            int status = cursor.getInt(index);
-            return status == DownloadManager.STATUS_PENDING
-                    || status == DownloadManager.STATUS_RUNNING
-                    || status == DownloadManager.STATUS_PAUSED;
-        } finally {
-            cursor.close();
-        }
-    }
-
-    private String resolveDownloadedPackage(String appId, long requestId) {
-        String existing = prefs.getString("package." + appId, "");
-        if (!existing.isEmpty()) return existing;
-        Uri apkUri = downloadManager.getUriForDownloadedFile(requestId);
-        if (apkUri == null) return "";
-        File temporary = null;
-        try (InputStream input = getContentResolver().openInputStream(apkUri)) {
-            if (input == null) return "";
-            temporary = File.createTempFile("mediachafa-" + appId, ".apk", getCacheDir());
-            try (FileOutputStream output = new FileOutputStream(temporary)) {
-                byte[] buffer = new byte[64 * 1024];
-                int read;
-                while ((read = input.read(buffer)) != -1) output.write(buffer, 0, read);
-                output.flush();
-            }
-            PackageInfo info = getPackageManager().getPackageArchiveInfo(temporary.getAbsolutePath(), 0);
-            if (info == null || info.packageName == null || !PACKAGE_PATTERN.matcher(info.packageName).matches()) return "";
-            String packageName = info.packageName;
-            prefs.edit().putString("package." + appId, packageName).apply();
-            return packageName;
-        } catch (Exception ignored) {
-            return "";
-        } finally {
-            if (temporary != null) temporary.delete();
-        }
-    }
-
-    private String sanitizeFileName(String value) {
-        String name = value == null ? "aplicacion" : value.trim();
-        name = name.replaceAll("[^a-zA-Z0-9._ -]", "_").replaceAll("\\s+", "_");
-        if (name.isEmpty()) name = "aplicacion";
-        return name.length() > 60 ? name.substring(0, 60) : name;
-    }
-
-    private String downloadFailure(int reason) {
-        switch (reason) {
-            case DownloadManager.ERROR_CANNOT_RESUME: return "Android no pudo reanudar la descarga.";
-            case DownloadManager.ERROR_DEVICE_NOT_FOUND: return "No se encontró el almacenamiento del teléfono.";
-            case DownloadManager.ERROR_FILE_ALREADY_EXISTS: return "Ya existe un archivo con ese nombre.";
-            case DownloadManager.ERROR_FILE_ERROR: return "Error al guardar el APK.";
-            case DownloadManager.ERROR_HTTP_DATA_ERROR: return "Error de datos durante la descarga.";
-            case DownloadManager.ERROR_INSUFFICIENT_SPACE: return "No hay espacio suficiente en el teléfono.";
-            case DownloadManager.ERROR_TOO_MANY_REDIRECTS: return "El servidor redirigió demasiadas veces.";
-            case DownloadManager.ERROR_UNHANDLED_HTTP_CODE: return "El servidor rechazó la descarga.";
-            case DownloadManager.ERROR_UNKNOWN: return "Error desconocido de Android Download Manager.";
-            default: return "La descarga falló (código " + reason + ").";
-        }
-    }
-
-    private String statusJson(String status, long downloaded, long total, String message, String packageName) {
-        try {
-            JSONObject result = new JSONObject();
-            result.put("status", status);
-            result.put("downloaded", downloaded);
-            result.put("total", total);
-            result.put("message", message);
-            result.put("packageName", packageName == null ? "" : packageName);
-            return result.toString();
-        } catch (Exception ignored) {
-            return "{\"status\":\"error\"}";
-        }
-    }
-
-    private String jsonError(String message) {
-        try {
-            JSONObject result = new JSONObject();
-            result.put("ok", false);
-            result.put("status", "error");
-            result.put("message", message == null ? "Error inesperado." : message);
-            return result.toString();
-        } catch (Exception ignored) {
-            return "{\"ok\":false,\"status\":\"error\"}";
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (pendingInstallerAppId != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                && getPackageManager().canRequestPackageInstalls()) {
-            String appId = pendingInstallerAppId;
-            webView.postDelayed(() -> openInstaller(appId), 350);
-        }
-        if (webView != null) {
-            webView.postDelayed(() ->
-                    webView.evaluateJavascript("window.MediaChafaNativeRefreshInstalled && window.MediaChafaNativeRefreshInstalled()", null),
-                    600);
-        }
-    }
-
-    @Override
-    public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) webView.goBack();
-        else super.onBackPressed();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (webView != null) webView.saveState(outState);
-    }
-
-    @Override
-    protected void onDestroy() {
-        if (webView != null) {
-            webView.stopLoading();
-            webView.loadUrl("about:blank");
-            webView.removeJavascriptInterface("MediaChafaNative");
-            webView.destroy();
-            webView = null;
-        }
-        super.onDestroy();
-    }
+    private String normalize(String value){return value==null?"":value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private void showInfo(AppItem a){String details=(a.description==null||a.description.trim().isEmpty()?"Todavía no hay una descripción.":a.description)+"\n\nApartado: "+categoryName(a.categoryId)+"\nTamaño: "+(a.size/1024/1024>0?(a.size/1024/1024)+" MB":Math.max(1,a.size/1024)+" KB");new AlertDialog.Builder(this).setTitle(a.name).setMessage(details).setPositiveButton("Cerrar",null).show();}
+    private void showPhoto(AppItem a){ImageView img=new ImageView(this);img.setAdjustViewBounds(true);img.setScaleType(ImageView.ScaleType.FIT_CENTER);loadImage(a.id,"icon",img);new AlertDialog.Builder(this).setView(img).setPositiveButton("Cerrar",null).show();}
+    private void loadImage(String id,String kind,ImageView view){BitmapCache cached=imageCache.get(id);if(cached!=null&&cached.bitmap!=null){view.setImageBitmap(cached.bitmap);return;}io.execute(()->{try{android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(new URL(STORAGE+URLEncoder.encode(id,"UTF-8")+"?kind="+kind).openStream());if(bmp!=null){BitmapCache c=new BitmapCache();c.bitmap=bmp;imageCache.put(id,c);runOnUiThread(()->view.setImageBitmap(bmp));}}catch(Exception ignored){}});}
+    private void startDownload(AppItem a,Button button,ProgressBar progress){long old=prefs.getLong("dl."+a.id,-1);if(old>0){DownloadManager.Query q=new DownloadManager.Query().setFilterById(old);android.database.Cursor c=dm.query(q);boolean ready=false;if(c!=null){if(c.moveToFirst()){int s=c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));ready=s==DownloadManager.STATUS_SUCCESSFUL;}c.close();}if(ready){openInstaller(old);return;}}
+        try{Uri uri=Uri.parse(STORAGE+a.id+"?kind=apk");DownloadManager.Request req=new DownloadManager.Request(uri);req.setTitle("Descargando "+a.name);req.setDescription("knmollpy · Catálogo de aplicaciones");req.setMimeType("application/vnd.android.package-archive");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setAllowedOverMetered(true);String file="knmollpy_"+a.name.replaceAll("[^A-Za-z0-9._-]","_")+".apk";if(Build.VERSION.SDK_INT>=29)req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,file);else req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,file);long id=dm.enqueue(req);prefs.edit().putLong("dl."+a.id,id).apply();button.setText("0%");progress.setVisibility(View.VISIBLE);pollDownload(a,id,button,progress);}catch(Exception e){Toast.makeText(this,"No se pudo iniciar la descarga",Toast.LENGTH_LONG).show();}}
+    private void pollDownload(AppItem a,long id,Button button,ProgressBar progress){handler.post(new Runnable(){public void run(){DownloadManager.Query q=new DownloadManager.Query().setFilterById(id);android.database.Cursor c=dm.query(q);if(c==null)return;try{if(!c.moveToFirst())return;int status=c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));long got=c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),total=c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));if(status==DownloadManager.STATUS_SUCCESSFUL){progress.setProgress(100);button.setText("Instalar");openInstaller(id);return;}if(status==DownloadManager.STATUS_FAILED){button.setText("Reintentar");Toast.makeText(MainActivity.this,"Falló la descarga",Toast.LENGTH_SHORT).show();return;}int pct=total>0?(int)(got*100/total):0;progress.setVisibility(View.VISIBLE);progress.setProgress(pct);button.setText(pct+"%");handler.postDelayed(this,650);}finally{c.close();}}});}
+    private void openInstaller(long id){try{Uri uri=dm.getUriForDownloadedFile(id);if(uri==null)return;if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Permití instalar aplicaciones y volvé a tocar Instalar",Toast.LENGTH_LONG).show();return;}Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){Toast.makeText(this,"No se pudo abrir el instalador de Android",Toast.LENGTH_LONG).show();}}
+    private final Runnable refreshLoop=new Runnable(){public void run(){loadCatalog();handler.postDelayed(this,12000);}};
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
 }
