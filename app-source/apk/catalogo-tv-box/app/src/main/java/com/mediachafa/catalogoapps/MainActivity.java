@@ -242,15 +242,22 @@ public class MainActivity extends Activity {
         }
         String[] lines=clean.split("\\r?\\n");
         StringBuilder formatted=new StringBuilder();
-        for(String line:lines){String item=line.trim();if(item.isEmpty())continue;if(formatted.length()>0)formatted.append("\\n\\n");formatted.append("•  ").append(item);}
+        for(String line:lines){String item=line.trim();if(item.isEmpty())continue;if(formatted.length()>0)formatted.append("\n\n");formatted.append("•  ").append(item);}
         bulletinText.setText(formatted.toString());
         bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        bulletinText.post(()->{
-            if(bulletinViewport==null||bulletinText==null||bulletinText.getHeight()<=0)return;
-            float from=bulletinViewport.getHeight();
-            float to=-bulletinText.getHeight();
+        bulletinText.setVisibility(View.INVISIBLE);
+        bulletinViewport.post(()->{
+            if(bulletinViewport==null||bulletinText==null||bulletinViewport.getWidth()<=0||bulletinViewport.getHeight()<=0)return;
+            int availableWidth=Math.max(1,bulletinViewport.getWidth()-bulletinViewport.getPaddingLeft()-bulletinViewport.getPaddingRight());
+            bulletinText.measure(View.MeasureSpec.makeMeasureSpec(availableWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED));
+            int contentHeight=Math.max(dp(28),bulletinText.getMeasuredHeight());
+            FrameLayout.LayoutParams textLp=new FrameLayout.LayoutParams(-1,contentHeight,Gravity.TOP|Gravity.START);
+            bulletinText.setLayoutParams(textLp);
+            bulletinText.setVisibility(View.VISIBLE);
+            float from=bulletinViewport.getHeight()-bulletinViewport.getPaddingTop();
+            float to=-contentHeight;
             bulletinText.setTranslationY(from);
-            long duration=Math.max(26000L,lines.length*14000L);
+            long duration=Math.max(32000L,lines.length*18000L);
             bulletinAnimator=ObjectAnimator.ofFloat(bulletinText,View.TRANSLATION_Y,from,to);
             bulletinAnimator.setDuration(duration);
             bulletinAnimator.setInterpolator(new LinearInterpolator());
