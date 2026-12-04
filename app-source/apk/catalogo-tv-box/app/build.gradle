@@ -6,7 +6,7 @@ android {
     namespace 'com.mediachafa.catalogoapps'
     compileSdk 35
     defaultConfig {
-        applicationId 'com.knmollpy.catalogo'
+        applicationId 'com.mediachafa.catalogoapps'
         minSdk 23
         targetSdk 35
         versionCode 3
