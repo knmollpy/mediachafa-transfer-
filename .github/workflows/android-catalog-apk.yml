@@ -31,22 +31,39 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
-      - name: Restore original catalog wallpaper
+      - name: Restore and verify original catalog wallpaper
         run: |
           set -euo pipefail
-          mkdir -p app-source/apk/catalogo-tv-box/app/src/main/res/drawable
-          cat .github/assets/catalog-wallpaper-parts/part-*.b64 | base64 --decode > app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp
-          test -s app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp
-          file app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp
+          FILE="app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp"
+          mkdir -p "$(dirname "$FILE")"
+          cat .github/assets/catalog-wallpaper-parts/part-*.b64 | base64 --decode > "$FILE"
+          echo "c6075ee900c99cf3d1fdecf3ac3da2b630ae5310b1ac1e4b214d868fa11b498a  $FILE" | sha256sum -c -
+          python -m pip install --quiet Pillow
+          python - <<'PY'
+          from PIL import Image
+          path = "app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp"
+          image = Image.open(path)
+          image.load()
+          assert image.format == "WEBP", image.format
+          assert image.size == (1118, 1536), image.size
+          print(f"Wallpaper OK: {image.format}, {image.width}x{image.height}")
+          PY
       - name: Build native knmollpy APK
         run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
-      - name: Verify and stage APK
+      - name: Verify APK package, version and Android signature
         run: |
           set -euo pipefail
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='8' versionName='2.5-debug'"
+      - name: Stage verified APK without modifying its signature
+        run: |
+          set -euo pipefail
+          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
           mkdir -p "$RUNNER_TEMP/catalog-apk"
           cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy.apk"
+          sha256sum "$RUNNER_TEMP/catalog-apk/knmollpy.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: knmollpy-apk-${{ github.run_number }}
