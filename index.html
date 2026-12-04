@@ -1224,7 +1224,7 @@ async function loadGoogleDriveStatus() {
     const ANDROID_PAGE_SIZE=40;
     async function loadAndroidCatalog(){
       const [appsResult,categoriesResult]=await Promise.all([
-        client.from('android_apps').select('id,name,apk_path,icon_path,apk_size_bytes,description,category_id,created_at').order('created_at',{ascending:false}),
+        client.from('android_apps').select('id,name,apk_path,icon_path,apk_size_bytes,description,category_id,package_name,created_at').order('created_at',{ascending:false}),
         client.from('android_app_categories').select('id,name,sort_order').order('sort_order').order('name')
       ]);
       const error=appsResult.error||categoriesResult.error;
@@ -1263,9 +1263,10 @@ async function loadGoogleDriveStatus() {
     async function addAndroidApp(){
       if(!ownerMode){toast('Solo la cuenta dueña puede agregar aplicaciones.');return;}
       const categoryOptions=androidCategories.map(category=>'<option value="'+esc(category.id)+'">'+esc(category.name)+'</option>').join('');
-      modal('Agregar aplicación Android','<label class="field-label">Nombre de la aplicación</label><input class="field" id="android-name" maxlength="120" placeholder="Ej. Kodi" required><label class="field-label">Explicación de la app</label><textarea class="field" id="android-description" maxlength="2000" rows="3" placeholder="Qué hace, cómo se usa o para qué dispositivo sirve…"></textarea><label class="field-label">Apartado</label><select class="field" id="android-category"><option value="">Sin apartado</option>'+categoryOptions+'</select><label class="field-label">Icono / imagen</label><input class="field" id="android-icon" type="file" accept="image/*" required><label class="field-label">Archivo APK</label><input class="field" id="android-apk" type="file" accept=".apk,application/vnd.android.package-archive" required><div class="notice" id="android-upload-status">La imagen y el APK se guardarán en Cloudflare R2. La explicación se mostrará al tocar el icono.</div><div class="bar hidden" id="android-upload-progress"><div class="bar-fill" id="android-upload-fill"></div></div>','Subir al catálogo',async root=>{
-        const name=root.querySelector('#android-name').value.trim(),description=root.querySelector('#android-description').value.trim(),category_id=root.querySelector('#android-category').value||null,icon=root.querySelector('#android-icon').files[0],apk=root.querySelector('#android-apk').files[0];
+      modal('Agregar aplicación Android','<label class="field-label">Nombre de la aplicación</label><input class="field" id="android-name" maxlength="120" placeholder="Ej. Kodi" required><label class="field-label">Explicación de la app</label><textarea class="field" id="android-description" maxlength="2000" rows="3" placeholder="Qué hace, cómo se usa o para qué dispositivo sirve…"></textarea><label class="field-label">Paquete Android (opcional)</label><input class="field" id="android-package" maxlength="255" placeholder="com.ejemplo.aplicacion"><label class="field-label">Apartado</label><select class="field" id="android-category"><option value="">Sin apartado</option>'+categoryOptions+'</select><label class="field-label">Icono / imagen</label><input class="field" id="android-icon" type="file" accept="image/*" required><label class="field-label">Archivo APK</label><input class="field" id="android-apk" type="file" accept=".apk,application/vnd.android.package-archive" required><div class="notice" id="android-upload-status">La imagen y el APK se guardarán en Cloudflare R2. La explicación se mostrará al tocar el icono.</div><div class="bar hidden" id="android-upload-progress"><div class="bar-fill" id="android-upload-fill"></div></div>','Subir al catálogo',async root=>{
+        const name=root.querySelector('#android-name').value.trim(),description=root.querySelector('#android-description').value.trim(),package_name=root.querySelector('#android-package').value.trim(),category_id=root.querySelector('#android-category').value||null,icon=root.querySelector('#android-icon').files[0],apk=root.querySelector('#android-apk').files[0];
         if(!name||!icon||!apk){toast('Completá el nombre y elegí la imagen y el APK.');return;}
+        if(package_name&&!/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(package_name)){toast('El paquete Android no tiene un formato válido, por ejemplo com.ejemplo.app.');return;}
         if(!icon.type.startsWith('image/')){toast('El icono debe ser una imagen.');return;}if(icon.size<=0||icon.size>20*1024*1024){toast('La imagen no puede superar 20 MB.');return;}
         if(!apk.name.toLowerCase().endsWith('.apk')){toast('El archivo debe tener extensión .apk.');return;}
         if(apk.size<=0||apk.size>MAX_FILE_BYTES){toast('El APK supera el límite permitido.');return;}
@@ -1281,7 +1282,7 @@ async function loadGoogleDriveStatus() {
           const upload=async(file,path,done)=>{status.textContent='Subiendo '+file.name+'…';const update=loaded=>{const pct=Math.floor(loaded/file.size*100);fill.style.width=pct+'%';status.textContent='Subiendo '+file.name+': '+pct+'%';};if(file.size>100*1024*1024)await uploadMultipart(file,path,token,button,update);else await uploadWithProgress(file,path,token,update);done();};
           await upload(icon,iconPath,()=>iconUploaded=true);
           await upload(apk,apkPath,()=>apkUploaded=true);
-          const {error}=await client.from('android_apps').insert({name,description,category_id,apk_path:apkPath,icon_path:iconPath,apk_size_bytes:apk.size,created_by:currentUser.id});
+          const {error}=await client.from('android_apps').insert({name,description,category_id,package_name,apk_path:apkPath,icon_path:iconPath,apk_size_bytes:apk.size,created_by:currentUser.id});
           if(error)throw error;
           root.replaceChildren();await loadAndroidCatalog();toast('Aplicación agregada al catálogo.');
         }catch(error){
@@ -1308,12 +1309,14 @@ async function loadGoogleDriveStatus() {
       if(!ownerMode)return;
       const app=androidApps.find(item=>item.id===id);if(!app)return;
       const categoryOptions=androidCategories.map(category=>'<option value="'+esc(category.id)+'" '+(category.id===app.category_id?'selected':'')+'>'+esc(category.name)+'</option>').join('');
-      modal('Editar '+app.name,'<label class="field-label">Nombre</label><input class="field" id="android-edit-name" maxlength="120" value="'+esc(app.name)+'"><label class="field-label">Explicación de la aplicación</label><textarea class="field" id="android-edit-description" maxlength="2000" rows="5" placeholder="Explicá qué hace y cómo se usa">'+esc(app.description||'')+'</textarea><label class="field-label">Apartado</label><select class="field" id="android-edit-category"><option value="">Sin apartado</option>'+categoryOptions+'</select><div class="notice">Podés modificar los datos de una app que ya estaba en el catálogo. No hace falta volver a subir el APK.</div>','Guardar cambios',async root=>{
+      modal('Editar '+app.name,'<label class="field-label">Nombre</label><input class="field" id="android-edit-name" maxlength="120" value="'+esc(app.name)+'"><label class="field-label">Explicación de la aplicación</label><textarea class="field" id="android-edit-description" maxlength="2000" rows="5" placeholder="Explicá qué hace y cómo se usa">'+esc(app.description||'')+'</textarea><label class="field-label">Paquete Android</label><input class="field" id="android-edit-package" maxlength="255" value="'+esc(app.package_name||'')+'" placeholder="com.ejemplo.aplicacion"><label class="field-label">Apartado</label><select class="field" id="android-edit-category"><option value="">Sin apartado</option>'+categoryOptions+'</select><div class="notice">Podés modificar los datos de una app que ya estaba en el catálogo. No hace falta volver a subir el APK.</div>','Guardar cambios',async root=>{
         const name=root.querySelector('#android-edit-name').value.trim();
         const description=root.querySelector('#android-edit-description').value.trim();
+        const package_name=root.querySelector('#android-edit-package').value.trim();
         const category_id=root.querySelector('#android-edit-category').value||null;
         if(!name){toast('El nombre no puede quedar vacío.');return;}
-        const {error}=await client.from('android_apps').update({name,description,category_id,updated_at:new Date().toISOString()}).eq('id',id);
+        if(package_name&&!/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)+$/.test(package_name)){toast('El paquete Android no tiene un formato válido, por ejemplo com.ejemplo.app.');return;}
+        const {error}=await client.from('android_apps').update({name,description,category_id,package_name,updated_at:new Date().toISOString()}).eq('id',id);
         if(error){toast('No se pudo guardar: '+error.message);return;}
         root.replaceChildren();await loadAndroidCatalog();toast('Información actualizada.');
       });

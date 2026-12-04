@@ -49,12 +49,21 @@
     .category-chip.active{border-color:rgba(88,180,255,.8);background:linear-gradient(110deg,rgba(32,116,223,.45),rgba(37,68,149,.48));color:#fff;box-shadow:0 0 16px rgba(49,135,255,.16)}
     .summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 2px 10px;color:#9bb2d5;font-size:10px}
     .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-    .app-card{min-width:0;min-height:133px;padding:10px 5px 9px;border:1px solid rgba(125,172,239,.2);border-radius:15px;background:linear-gradient(155deg,rgba(15,39,83,.88),rgba(5,17,42,.87));box-shadow:0 9px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.045);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;transition:transform .15s,border-color .15s}
-    .app-card:active{transform:scale(.97);border-color:rgba(91,181,255,.75)}
-    .app-open{width:100%;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px;padding:0;border:0;background:transparent;color:inherit}
-    .app-icon{width:clamp(43px,14vw,58px);height:clamp(43px,14vw,58px);border-radius:13px;object-fit:cover;background:#102d5c;box-shadow:0 4px 14px rgba(0,0,0,.28);border:1px solid rgba(187,218,255,.15)}
+    .app-card{min-width:0;min-height:190px;padding:10px 5px 9px;border:1px solid rgba(125,172,239,.2);border-radius:15px;background:linear-gradient(155deg,rgba(15,39,83,.88),rgba(5,17,42,.87));box-shadow:0 9px 24px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.045);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px}
+    .app-icon{width:clamp(43px,13vw,58px);height:clamp(43px,13vw,58px);border-radius:13px;object-fit:cover;background:#102d5c;box-shadow:0 4px 14px rgba(0,0,0,.28);border:1px solid rgba(187,218,255,.15);cursor:zoom-in;user-select:none;-webkit-user-drag:none}
     .app-name{display:-webkit-box;width:100%;min-height:2.5em;overflow:hidden;color:#f1f6ff;font-size:10px;font-weight:750;line-height:1.25;text-align:center;overflow-wrap:anywhere;-webkit-line-clamp:2;-webkit-box-orient:vertical}
     .app-category{width:100%;overflow:hidden;color:#8eabd4;font-size:8px;text-align:center;text-overflow:ellipsis;white-space:nowrap}
+    .app-state{width:100%;padding:4px 3px;border:1px solid rgba(160,180,215,.18);border-radius:30px;background:rgba(70,89,120,.15);color:#a8bddc;font-size:8px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .app-state.installed{border-color:rgba(69,226,151,.45);background:rgba(20,146,89,.2);color:#70f0b3}
+    .app-state.missing{border-color:rgba(255,91,112,.43);background:rgba(171,34,61,.2);color:#ff8293}
+    .app-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;width:100%;margin-top:auto}
+    .app-actions button{min-width:0;min-height:33px;padding:6px 2px;border:1px solid rgba(103,176,255,.33);border-radius:8px;background:rgba(20,72,143,.5);color:#eaf4ff;font-size:9px;font-weight:800;white-space:nowrap}
+    .app-actions .info{border-color:rgba(153,180,223,.25);background:rgba(61,83,122,.25);color:#c7d8f3}
+    .app-actions button:disabled{opacity:.52;cursor:default}
+    .progress-wrap{width:100%;padding-top:2px}
+    .progress-track{height:7px;width:100%;overflow:hidden;border:1px solid rgba(125,177,244,.22);border-radius:99px;background:rgba(1,9,24,.75)}
+    .progress-fill{width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#278af7,#65c6ff);transition:width .2s}
+    .progress-label{display:block;margin-top:4px;color:#adc7e9;font-size:8px;text-align:center;line-height:1.35}
     .empty,.error{grid-column:1/-1;padding:26px 17px;border:1px solid var(--line);border-radius:16px;background:rgba(6,22,51,.72);color:#a9c0e4;text-align:center;font-size:12px;line-height:1.5}
     .empty strong,.error strong{display:block;margin-bottom:6px;color:#f0f6ff;font-size:14px}
     .retry{margin-top:12px;padding:9px 14px;border:1px solid rgba(103,183,255,.45);border-radius:10px;background:rgba(36,111,215,.25);color:#fff;font-size:11px}
@@ -73,8 +82,11 @@
     .details-head h2{margin:0 0 5px;color:#f5f9ff;font-size:18px;line-height:1.2}
     .details-head p{margin:0;color:#9ab6dc;font-size:10px}
     .description{min-height:56px;padding:13px;border:1px solid rgba(132,179,241,.16);border-radius:13px;background:rgba(3,14,35,.47);color:#d0e0f7;font-size:12px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
-    .download{display:flex;align-items:center;justify-content:center;width:100%;min-height:45px;margin-top:14px;border:1px solid rgba(112,196,255,.5);border-radius:13px;background:linear-gradient(105deg,#1679dc,#3658d8);box-shadow:0 8px 22px rgba(29,102,226,.26);color:white;font-size:12px;font-weight:800;text-decoration:none}
-    @media(min-width:600px){.app-shell{padding-left:20px;padding-right:20px}.grid{gap:12px}.app-card{min-height:148px;padding:13px 8px}.app-name{font-size:11px}.app-category{font-size:9px}}
+    .photo-viewer{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(0,3,12,.98);padding:48px 12px 18px}
+    .photo-viewer.open{display:flex}
+    .photo-viewer img{max-width:100%;max-height:100%;object-fit:contain}
+    .photo-close{position:absolute;top:calc(12px + env(safe-area-inset-top));right:14px;width:42px;height:42px;border:1px solid rgba(190,218,255,.35);border-radius:50%;background:rgba(13,34,70,.9);color:#fff;font-size:27px;line-height:1}
+    @media(min-width:600px){.app-shell{padding-left:20px;padding-right:20px}.grid{gap:12px}.app-card{min-height:205px;padding:13px 8px}.app-name{font-size:11px}.app-category{font-size:9px}.app-state{font-size:9px}.app-actions button{font-size:10px}}
     @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
   </style>
 </head>
@@ -85,7 +97,7 @@
       <div class="live offline" id="live"><span class="live-dot"></span><span id="live-text">Conectando…</span></div>
     </div>
     <h1>Tu catálogo de aplicaciones</h1>
-    <p class="subtitle">Explorá y descargá las apps disponibles para Android y TV Box.</p>
+    <p class="subtitle">Instalá apps de Android y TV Box. El catálogo se sincroniza en vivo con MediaChafa.</p>
     <div class="search-wrap"><span>⌕</span><input id="search" type="search" placeholder="Buscar una aplicación…" autocomplete="off"></div>
     <nav class="categories" id="categories" aria-label="Apartados"></nav>
     <div class="summary"><span id="count">Cargando aplicaciones…</span><span>Sincronización en vivo</span></div>
@@ -98,8 +110,11 @@
       <div class="details-top"><small>Información de la aplicación</small><button class="close" id="close" type="button" aria-label="Cerrar">×</button></div>
       <div class="details-head"><img id="detail-icon" alt=""><div><h2 id="detail-title"></h2><p id="detail-meta"></p></div></div>
       <div class="description" id="detail-description"></div>
-      <a class="download" id="download" href="#" download>↓ Descargar APK</a>
     </section>
+  </div>
+  <div class="photo-viewer" id="photo-viewer" aria-hidden="true">
+    <button class="photo-close" id="photo-close" type="button" aria-label="Cerrar imagen">×</button>
+    <img id="photo-viewer-image" alt="Vista ampliada de la aplicación">
   </div>
   <script>
     (function(){
@@ -125,7 +140,7 @@
       }
       async function loadCatalog(){
         const [appResult,categoryResult]=await Promise.all([
-          client.from('android_apps').select('id,name,apk_path,icon_path,apk_size_bytes,description,category_id,created_at').order('created_at',{ascending:false}),
+          client.from('android_apps').select('id,name,apk_path,icon_path,apk_size_bytes,description,category_id,package_name,created_at').order('created_at',{ascending:false}),
           client.from('android_app_categories').select('id,name,sort_order').order('sort_order').order('name')
         ]);
         const error=appResult.error||categoryResult.error;
@@ -155,8 +170,28 @@
         page=Math.min(page,pages);
         const visible=filtered.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
         $('count').textContent=filtered.length+' '+(filtered.length===1?'aplicación':'aplicaciones');
-        $('grid').innerHTML=visible.length?visible.map(app=>'<article class="app-card"><button class="app-open" type="button" data-open="'+escapeHtml(app.id)+'"><img class="app-icon" loading="lazy" src="'+escapeHtml(fileUrl(app,'icon'))+'" alt=""><span class="app-name">'+escapeHtml(app.name)+'</span></button><span class="app-category">'+escapeHtml(categoryName(app.category_id))+'</span></article>').join(''):'<div class="empty"><strong>No encontramos aplicaciones</strong>Probá con otra búsqueda o apartado.</div>';
-        $('grid').querySelectorAll('[data-open]').forEach(button=>button.addEventListener('click',()=>showDetails(button.dataset.open)));
+        $('grid').innerHTML=visible.length?visible.map(app=>{
+          const state=installedState(app);
+          return '<article class="app-card" data-app-card="'+escapeHtml(app.id)+'">'+
+            '<img class="app-icon" data-app-image="'+escapeHtml(app.id)+'" loading="lazy" src="'+escapeHtml(fileUrl(app,'icon'))+'" alt="'+escapeHtml(app.name)+'">'+
+            '<span class="app-name">'+escapeHtml(app.name)+'</span>'+
+            '<span class="app-category">'+escapeHtml(categoryName(app.category_id))+'</span>'+
+            '<span class="app-state '+state+'" data-state="'+escapeHtml(app.id)+'">'+statusLabel(state)+'</span>'+
+            '<div class="app-actions"><button type="button" data-install="'+escapeHtml(app.id)+'">Instalar</button><button class="info" type="button" data-info="'+escapeHtml(app.id)+'">Info</button></div>'+
+            '<div class="progress-wrap" data-progress-wrap="'+escapeHtml(app.id)+'" hidden><div class="progress-track"><div class="progress-fill" data-progress-fill="'+escapeHtml(app.id)+'"></div></div><span class="progress-label" data-progress-label="'+escapeHtml(app.id)+'">Preparando descarga…</span></div>'+
+            '</article>';
+        }).join(''):'<div class="empty"><strong>No encontramos aplicaciones</strong>Probá con otra búsqueda o apartado.</div>';
+        $('grid').querySelectorAll('[data-info]').forEach(button=>button.addEventListener('click',()=>showDetails(button.dataset.info)));
+        $('grid').querySelectorAll('[data-install]').forEach(button=>button.addEventListener('click',()=>void startInstall(button.dataset.install,button)));
+        $('grid').querySelectorAll('[data-app-image]').forEach(img=>{
+          let lastTap=0;
+          img.addEventListener('click',event=>{
+            const now=Date.now();
+            if(now-lastTap<360){event.preventDefault();openPhoto(img.src,img.alt);lastTap=0;}
+            else lastTap=now;
+          });
+          img.addEventListener('dblclick',event=>{event.preventDefault();openPhoto(img.src,img.alt);});
+        });
         const nav=$('pagination');
         nav.hidden=filtered.length<=PAGE_SIZE;
         nav.innerHTML=nav.hidden?'':'<button type="button" data-page="prev" '+(page<=1?'disabled':'')+'>← Anterior</button><span>Página '+page+' de '+pages+'</span><button type="button" data-page="next" '+(page>=pages?'disabled':'')+'>Siguiente →</button>';
@@ -172,7 +207,6 @@
         $('detail-title').textContent=app.name;
         $('detail-meta').textContent=(category?.name||'Sin apartado')+' · '+formatSize(app.apk_size_bytes);
         $('detail-description').textContent=app.description||'Todavía no hay una explicación para esta aplicación.';
-        $('download').href=fileUrl(app,'apk');
         $('scrim').classList.add('open');
         $('scrim').setAttribute('aria-hidden','false');
       }
@@ -182,8 +216,48 @@
       }
       $('close').addEventListener('click',closeDetails);
       $('scrim').addEventListener('click',event=>{if(event.target===$('scrim'))closeDetails();});
+      $('photo-close').addEventListener('click',closePhoto);
+      $('photo-viewer').addEventListener('click',event=>{if(event.target===$('photo-viewer'))closePhoto();});
+      document.addEventListener('keydown',event=>{if(event.key==='Escape'){closeDetails();closePhoto();}});
+      function openPhoto(src,alt){$('photo-viewer-image').src=src;$('photo-viewer-image').alt=alt||'';$('photo-viewer').classList.add('open');$('photo-viewer').setAttribute('aria-hidden','false');}
+      function closePhoto(){$('photo-viewer').classList.remove('open');$('photo-viewer').setAttribute('aria-hidden','true');$('photo-viewer-image').src='';}
+      const native=window.MediaChafaNative||null;
+      const activePolls=new Map();
+      function packageFor(app){if(app.package_name)return app.package_name;try{return native?.getDetectedPackageName(app.id)||'';}catch{return '';}}
+      function installedState(app){if(!native)return 'unknown';const packageName=packageFor(app);if(!packageName)return 'unknown';try{return native.isPackageInstalled(packageName)==='true'?'installed':'missing';}catch{return 'unknown';}}
+      function statusLabel(state){if(state==='installed')return 'INSTALADA';if(state==='missing')return 'NO INSTALADA';return native?'SIN IDENTIFICAR':'ABRÍ EN EL APK';}
+      function updateOneStatus(id){const app=apps.find(item=>item.id===id);if(!app)return;const state=installedState(app),node=$('grid').querySelector('[data-state="'+CSS.escape(id)+'"]');if(node){node.className='app-state '+state;node.textContent=statusLabel(state);}}
+      function refreshInstalled(){apps.forEach(app=>updateOneStatus(app.id));}
+      function setProgress(id,percent,label){const wrap=$('grid').querySelector('[data-progress-wrap="'+CSS.escape(id)+'"]'),fill=$('grid').querySelector('[data-progress-fill="'+CSS.escape(id)+'"]'),text=$('grid').querySelector('[data-progress-label="'+CSS.escape(id)+'"]');if(!wrap||!fill||!text)return;wrap.hidden=false;fill.style.width=Math.max(0,Math.min(100,percent))+'%';text.textContent=label;}
+      function clearProgress(id){const poll=activePolls.get(id);if(poll){clearInterval(poll);activePolls.delete(id);}}
+      function pollDownload(id,button){
+        const update=()=>{
+          let result;try{result=JSON.parse(native.getDownloadStatus(id));}catch{result={status:'error',message:'No se pudo consultar el progreso.'};}
+          if(result.status==='pending'||result.status==='running'){const pct=result.total>0?Math.floor(result.downloaded/result.total*100):0;setProgress(id,pct,'Descargando… '+pct+'%');return;}
+          if(result.status==='complete'){
+            clearProgress(id);const app=apps.find(item=>item.id===id);if(app&&result.packageName&&!app.package_name)app.package_name=result.packageName;
+            updateOneStatus(id);setProgress(id,100,'Descarga completa · abriendo instalador');button.disabled=false;button.textContent='Instalar';
+            let opened='error';try{opened=native.installApkDownload(id);}catch{}
+            if(opened==='permission_required')setProgress(id,100,'Permití instalar apps desde MediaChafa y volvé aquí.');
+            else if(opened!=='opened')setProgress(id,100,'Descargada. Tocá Instalar para abrir el instalador.');
+            else setProgress(id,100,'Confirmá la instalación en Android.');
+            setTimeout(()=>updateOneStatus(id),1800);return;
+          }
+          if(result.status==='failed'||result.status==='error'){clearProgress(id);button.disabled=false;button.textContent='Instalar';setProgress(id,0,result.message||'Falló la descarga. Probá otra vez.');}
+        };
+        if(!activePolls.has(id)){const poll=setInterval(update,650);activePolls.set(id,poll);}
+        update();
+      }
+      async function startInstall(id,button){
+        const app=apps.find(item=>item.id===id);if(!app)return;
+        if(!native){window.location.href=fileUrl(app,'apk');return;}
+        button.disabled=true;button.textContent='Preparando…';setProgress(id,0,'Preparando descarga…');
+        try{const result=JSON.parse(native.startApkDownload(app.id,fileUrl(app,'apk'),app.name));if(!result.ok)throw new Error(result.message||'No se pudo iniciar la descarga.');button.textContent='Descargando…';pollDownload(id,button);}
+        catch(error){button.disabled=false;button.textContent='Instalar';setProgress(id,0,error.message||'No se pudo iniciar la descarga.');}
+      }
+      window.MediaChafaNativeRefreshInstalled=refreshInstalled;
       $('search').addEventListener('input',()=>{page=1;render();});
-      document.addEventListener('keydown',event=>{if(event.key==='Escape')closeDetails();});
+      setInterval(refreshInstalled,2500);
       function scheduleRefresh(){
         if(refreshQueued)return;
         refreshQueued=true;
@@ -200,7 +274,7 @@
         $('count').textContent='No se pudo iniciar el catálogo';
         $('grid').innerHTML='<div class="error"><strong>Error inesperado</strong>'+escapeHtml(error.message)+'</div>';
       });
-      document.addEventListener('visibilitychange',()=>{if(!document.hidden&&channel)loadCatalog();});
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden&&channel){loadCatalog();refreshInstalled();}});
     })();
   </script>
 </body>
