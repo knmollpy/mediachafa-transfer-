@@ -180,6 +180,76 @@ public class MainActivity extends Activity {
         @Override public boolean setVisible(boolean visible,boolean restart){boolean changed=super.setVisible(visible,restart);if(!visible&&frameScheduled){unscheduleSelf(this);frameScheduled=false;}else if(visible)invalidateSelf();return changed;}
     }
 
+    private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
+        JSONArray appJson=request("android_apps?select=id,name,apk_size_bytes,description,category_id,package_name,created_at&order=created_at.desc");
+        JSONArray catJson=request("android_app_categories?select=id,name,sort_order&order=sort_order.asc,name.asc");
+        List<AppItem> newApps=new ArrayList<>();for(int i=0;i<appJson.length();i++){JSONObject o=appJson.getJSONObject(i);AppItem a=new AppItem();a.id=o.optString("id");a.name=o.optString("name");a.description=o.optString("description");a.categoryId=o.optString("category_id");a.packageName=o.optString("package_name");a.size=o.optLong("apk_size_bytes");newApps.add(a);}
+        List<Category> newCats=new ArrayList<>();for(int i=0;i<catJson.length();i++){JSONObject o=catJson.getJSONObject(i);Category c=new Category();c.id=o.optString("id");c.name=o.optString("name");newCats.add(c);}
+        runOnUiThread(()->{allApps.clear();allApps.addAll(newApps);categories.clear();categories.addAll(newCats);if(!"all".equals(selectedCategory)&&!hasCategory(selectedCategory))selectedCategory="all";live.setText("● En vivo");loading=false;render();});
+    }catch(Exception e){runOnUiThread(()->{loading=false;live.setText("● Sin conexión");count.setText("No se pudo cargar el catálogo · tocá para reintentar");count.setOnClickListener(v->loadCatalog());});}});}
+    private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Accept","application/json");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
+
+    private void render(){if(cardsContainer==null)return;categoryRow.removeAllViews();addCategory("Todas","all");for(Category c:categories)addCategory(c.name,c.id);
+        shownApps.clear();String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);for(AppItem a:allApps){String cat=categoryName(a.categoryId);String hay=(a.name+" "+a.description+" "+cat).toLowerCase(Locale.ROOT);if((selectedCategory.equals("all")||selectedCategory.equals(a.categoryId))&&hay.contains(q))shownApps.add(a);}
+        int pages=Math.max(1,(shownApps.size()+PAGE_SIZE-1)/PAGE_SIZE);page=Math.max(1,Math.min(page,pages));count.setText(shownApps.size()+" aplicaciones");cardsContainer.removeAllViews();
+        int start=(page-1)*PAGE_SIZE,end=Math.min(shownApps.size(),start+PAGE_SIZE);for(int i=start;i<end;i+=4){LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);for(int j=i;j<Math.min(i+4,end);j++){View card=createCard(shownApps.get(j));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(dp(3),dp(4),dp(3),dp(7));row.addView(card,lp);}for(int j=Math.min(i+4,end);j<i+4;j++)row.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));cardsContainer.addView(row);}
+        if(shownApps.isEmpty()){TextView empty=text("No hay aplicaciones para mostrar.",13,0xffffd6d8,false);empty.setGravity(Gravity.CENTER);empty.setPadding(0,dp(32),0,dp(32));cardsContainer.addView(empty);}
+        pageRow.removeAllViews();if(pages>1){Button prev=smallButton("‹ Anterior");prev.setEnabled(page>1);prev.setOnClickListener(v->{page--;render();});pageRow.addView(prev);TextView p=text("  "+page+" / "+pages+"  ",11,Color.WHITE,true);pageRow.addView(p);Button next=smallButton("Siguiente ›");next.setEnabled(page<pages);next.setOnClickListener(v->{page++;render();});pageRow.addView(next);}
+    }
+    private void addCategory(String name,String id){TextView chip=text(name,10,Color.WHITE,true);chip.setGravity(Gravity.CENTER);chip.setPadding(dp(13),dp(9),dp(13),dp(9));chip.setBackground(bg(selectedCategory.equals(id)?0xff185ca3:0xff0c2853,selectedCategory.equals(id)?0xff8bc5ff:0xff355e91,30));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,dp(35));lp.rightMargin=dp(7);categoryRow.addView(chip,lp);chip.setOnClickListener(v->{selectedCategory=id;page=1;render();});}
+    private boolean hasCategory(String id){for(Category c:categories)if(c.id.equals(id))return true;return false;}
+    private String categoryName(String id){for(Category c:categories)if(c.id.equals(id))return c.name;return "Sin apartado";}
+    private Button smallButton(String s){Button b=new Button(this);b.setText(s);b.setTextSize(10);b.setTextColor(Color.WHITE);b.setBackground(bg(0xff164f8f,0xff579ee8,9));return b;}
+    private View createCard(AppItem a){
+        LinearLayout card=new LinearLayout(this);card.setOrientation(LinearLayout.VERTICAL);card.setGravity(Gravity.CENTER_HORIZONTAL);
+        card.setPadding(dp(3),dp(9),dp(3),dp(9));card.setBackground(bg(0xe90d2b55,0xff4a82bd,14));
+        int screenDp=(int)(getResources().getDisplayMetrics().widthPixels/getResources().getDisplayMetrics().density);
+        int iconSize=Math.min(dp(68),Math.max(dp(54),dp((screenDp-28)/4-12)));
+        ImageView icon=new ImageView(this);icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setBackground(bg(0xff102f5c,0xff70a9e9,12));
+        LinearLayout.LayoutParams ip=new LinearLayout.LayoutParams(iconSize,iconSize);ip.bottomMargin=dp(8);card.addView(icon,ip);loadImage(a.id,"icon",icon);
+        TextView name=text(a.name,11,Color.WHITE,true);name.setGravity(Gravity.CENTER);name.setMaxLines(3);name.setMinHeight(dp(42));name.setPadding(dp(1),0,dp(1),0);card.addView(name,new LinearLayout.LayoutParams(-1,-2));
+        TextView cat=text(categoryName(a.categoryId),9,0xffc0dcff,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams catLp=new LinearLayout.LayoutParams(-1,dp(20));catLp.topMargin=dp(3);card.addView(cat,catLp);
+        boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",8,installed?0xff73f0a8:0xffff8294,true);
+        state.setGravity(Gravity.CENTER);state.setPadding(0,dp(5),0,dp(5));state.setBackground(bg(installed?0xff123c2a:0xff481a27,installed?0xff34895e:0xff9b4050,20));
+        LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(25));st.topMargin=dp(4);card.addView(state,st);
+        LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(38));ap.topMargin=dp(8);card.addView(actions,ap);
+        Button install=smallButton("Instalar");install.setTextSize(9);install.setPadding(dp(1),0,dp(1),0);actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));
+        Button info=smallButton("Info");info.setTextSize(9);info.setPadding(dp(1),0,dp(1),0);info.setBackground(bg(0xff173960,0xff5c91c7,8));
+        LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(4);actions.addView(info,inf);
+        ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);
+        LinearLayout.LayoutParams pp=new LinearLayout.LayoutParams(-1,dp(5));pp.topMargin=dp(7);card.addView(progress,pp);progress.setVisibility(View.GONE);
+        install.setOnClickListener(v->startDownload(a,install,progress));info.setOnClickListener(v->showInfo(a));
+        icon.setOnClickListener(v->{long now=System.currentTimeMillis();Object old=icon.getTag();long last=old instanceof Long?(Long)old:0;if(now-last<360)showPhoto(a);icon.setTag(now);});
+        return card;
+    }
+    private boolean isInstalled(AppItem a){
+        if(a.packageName!=null&&!a.packageName.isEmpty()&&installedLabels.contains("pkg:"+a.packageName))return true;
+        String target=normalize(a.name);
+        if(target.length()<4)return false;
+        for(String label:installedLabels){
+            if(label.startsWith("pkg:"))continue;
+            if(target.equals(label)||label.startsWith(target)||target.startsWith(label))return true;
+        }
+        return false;
+    }
+    private void refreshInstalledApps(){
+        io.execute(()->{
+            java.util.Set<String> found=new java.util.HashSet<>();
+            try{
+                for(android.content.pm.ApplicationInfo info:getPackageManager().getInstalledApplications(0)){
+                    String label=normalize(info.loadLabel(getPackageManager()).toString());
+                    if(!label.isEmpty())found.add(label);
+                    found.add("pkg:"+info.packageName);
+                }
+            }catch(Exception ignored){}
+            installedLabels=java.util.Collections.unmodifiableSet(found);
+            runOnUiThread(()->{if(!isFinishing())render();});
+        });
+    }
+    private String normalize(String value){return value==null?"":value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
     private void openGithubProfile(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/knmollpy")));}
         catch(Exception e){Toast.makeText(this,"No se pudo abrir GitHub",Toast.LENGTH_SHORT).show();}
