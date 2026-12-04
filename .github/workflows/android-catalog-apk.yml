@@ -7,6 +7,7 @@ on:
     paths:
       - "app-source/apk/catalogo-tv-box/**"
       - ".github/workflows/android-catalog-apk.yml"
+      - ".github/assets/catalog-wallpaper-parts/**"
 
 permissions:
   contents: read
@@ -30,6 +31,13 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
+      - name: Restore original catalog wallpaper
+        run: |
+          set -euo pipefail
+          mkdir -p app-source/apk/catalogo-tv-box/app/src/main/res/drawable
+          cat .github/assets/catalog-wallpaper-parts/part-*.b64 | base64 --decode > app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp
+          test -s app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp
+          file app-source/apk/catalogo-tv-box/app/src/main/res/drawable/catalog_wallpaper.webp
       - name: Build native knmollpy APK
         run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
       - name: Verify and stage APK
