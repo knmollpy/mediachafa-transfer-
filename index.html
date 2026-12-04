@@ -233,7 +233,22 @@
       .android-app-actions .download,.android-app-actions .share-btn{min-height:38px;font-size:10px;padding:7px 3px}
     }
     @media(max-width:380px){.android-catalog-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}.android-app-icon{width:52px;height:52px}.android-app-card{padding:8px 4px}.android-app-actions .download,.android-app-actions .share-btn{font-size:9px}}
-
+    #android-reports-toggle{flex:0 0 auto;min-height:42px;display:inline-flex;align-items:center;gap:8px}
+    .android-report-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:20px;background:#b93850;color:#fff;font-size:10px;font-weight:850}
+    .android-inbox{margin:8px 0 14px;padding:14px;border:1px solid rgba(93,166,255,.28);border-radius:15px;background:linear-gradient(145deg,rgba(14,39,83,.76),rgba(5,18,44,.84));}
+    .android-inbox-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+    .android-inbox-head h3{margin:0;color:var(--ink);font-size:16px}
+    .android-inbox-head p{margin:4px 0 0;color:var(--muted);font-size:10px}
+    .android-inbox-list{display:grid;gap:9px}
+    .android-report-card{display:grid;gap:7px;padding:12px;border:1px solid rgba(130,170,225,.2);border-radius:12px;background:rgba(3,15,38,.65)}
+    .android-report-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:#f3f7ff;font-size:13px;font-weight:800}
+    .android-report-kind{padding:4px 7px;border:1px solid rgba(95,173,255,.3);border-radius:20px;color:#9ed0ff;font-size:9px;font-weight:750}
+    .android-report-message{margin:0;color:#d1def1;font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+    .android-report-meta{color:#8fa8cc;font-size:10px}
+    .android-report-actions{display:flex;justify-content:flex-end}
+    .android-report-actions button{min-height:32px;padding:6px 10px;font-size:10px}
+    @media(max-width:700px){#android-reports-toggle{width:100%;justify-content:center}.android-inbox{padding:11px}.android-inbox-head{align-items:flex-start;flex-wrap:wrap}}
+    
 </style>
 </head>
 <body>
@@ -319,7 +334,7 @@
           <section class="beta-view" id="beta-browser-view" aria-label="Navegador"><div class="beta-browser"><div class="beta-browser-toolbar"><input id="beta-browser-url" type="url" value="https://github.com/knmollpy/mediachafa-transfer-" placeholder="https://…" aria-label="Dirección web"><button class="secondary" id="beta-browser-go" type="button">Ir</button><button class="secondary" id="beta-browser-open" type="button">Abrir en pestaña</button></div><aside class="beta-activity" aria-live="polite"><strong>Actividad de Beta</strong><ol id="beta-activity-list"><li class="muted">Acá vas a ver el estado real de cada consulta mientras Beta procesa el mensaje.</li></ol></aside><iframe class="beta-browser-frame" id="beta-browser-frame" title="Navegador de Beta" sandbox="allow-forms allow-scripts allow-popups allow-downloads" referrerpolicy="no-referrer" src="about:blank"></iframe><p class="beta-note">La actividad muestra el envío y procesamiento de mensajes. El navegador integrado no puede controlar sitios que bloquean iframes ni simula clics; esos sitios se abren en una pestaña aparte.</p></div></section>
         </div>
       </section>
-      <section class="content hidden" id="ps4-panel"><div class="content-head"><button id="report-game" class="secondary" type="button">⚠ Reportar enlace de juego caído</button><div class="content-title">Juegos PS4</div><div class="ps4-search-area"><input class="search" id="ps4-search" placeholder="⌕ Buscar juegos…"><a class="paypal-donation ps4" href="https://www.paypal.com/donate/?hosted_button_id=SQ8YGTRGUYLGL" target="_blank" rel="noopener noreferrer" aria-label="Una mini donación por PayPal"><span>¿Una mini donación?</span><svg class="paypal-logo" viewBox="0 0 24 24" role="img" aria-label="PayPal"><path fill="#009cde" d="M8.7 3h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8h-2.1l-.9 5.5H6.7L9 4.1c.1-.7.5-1.1 1.2-1.1z"/><path fill="#003087" d="M6.1 5.1h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8H9.5l-.9 5.5H4.1L6.4 6.2c.1-.7.5-1.1 1.2-1.1z"/></svg></a><aside class="homebrew-credits hidden" id="homebrew-credits"><strong>Créditos a quienes correspondan</strong><span>Gracias a los creadores y colaboradores de Homebrew por sus aportes.</span></aside></div><button id="add-ps4-game" class="add-btn hidden" type="button">＋ Agregar juego</button></div><div class="ps4-layout"><aside class="ps4-sidebar"><div class="side-heading">Carpetas <button id="new-ps4-folder" type="button" title="Crear carpeta de juegos">+</button></div><div class="ps4-folder-list" id="ps4-folder-list"></div></aside><div><div class="ps4-game-grid" id="ps4-games-list"></div><nav class="ps4-pagination" id="ps4-pagination" aria-label="Páginas de juegos" hidden></nav></div></div></section><section class="content hidden" id="android-panel"><div class="content-head"><div class="content-title">APK / TV Box / Android</div><input class="search" id="android-search" placeholder="⌕ Buscar aplicaciones…"><button id="manage-android-categories" class="secondary hidden" type="button">Apartados</button><button id="add-android-app" class="add-btn hidden" type="button">＋ Agregar APK</button></div><div class="android-category-toolbar"><div class="android-category-list" id="android-category-list"></div></div><div class="android-catalog-grid" id="android-apps-list"></div><nav class="ps4-pagination" id="android-pagination" aria-label="Páginas de aplicaciones" hidden></nav></section><section class="content hidden" id="dm-panel"><div class="content-head"><div class="content-title">DM · Reportes de enlaces caídos</div><button class="secondary" id="refresh-reports" type="button">Actualizar</button></div><div id="dm-list" class="file-list"></div></section>
+      <section class="content hidden" id="ps4-panel"><div class="content-head"><button id="report-game" class="secondary" type="button">⚠ Reportar enlace de juego caído</button><div class="content-title">Juegos PS4</div><div class="ps4-search-area"><input class="search" id="ps4-search" placeholder="⌕ Buscar juegos…"><a class="paypal-donation ps4" href="https://www.paypal.com/donate/?hosted_button_id=SQ8YGTRGUYLGL" target="_blank" rel="noopener noreferrer" aria-label="Una mini donación por PayPal"><span>¿Una mini donación?</span><svg class="paypal-logo" viewBox="0 0 24 24" role="img" aria-label="PayPal"><path fill="#009cde" d="M8.7 3h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8h-2.1l-.9 5.5H6.7L9 4.1c.1-.7.5-1.1 1.2-1.1z"/><path fill="#003087" d="M6.1 5.1h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8H9.5l-.9 5.5H4.1L6.4 6.2c.1-.7.5-1.1 1.2-1.1z"/></svg></a><aside class="homebrew-credits hidden" id="homebrew-credits"><strong>Créditos a quienes correspondan</strong><span>Gracias a los creadores y colaboradores de Homebrew por sus aportes.</span></aside></div><button id="add-ps4-game" class="add-btn hidden" type="button">＋ Agregar juego</button></div><div class="ps4-layout"><aside class="ps4-sidebar"><div class="side-heading">Carpetas <button id="new-ps4-folder" type="button" title="Crear carpeta de juegos">+</button></div><div class="ps4-folder-list" id="ps4-folder-list"></div></aside><div><div class="ps4-game-grid" id="ps4-games-list"></div><nav class="ps4-pagination" id="ps4-pagination" aria-label="Páginas de juegos" hidden></nav></div></div></section><section class="content hidden" id="android-panel"><div class="content-head"><div class="content-title">APK / TV Box / Android</div><input class="search" id="android-search" placeholder="⌕ Buscar aplicaciones…"><button id="android-reports-toggle" class="secondary hidden" type="button" aria-expanded="false">✉ Buzón <span id="android-reports-count" class="android-report-count">0</span></button><button id="manage-android-categories" class="secondary hidden" type="button">Apartados</button><button id="add-android-app" class="add-btn hidden" type="button">＋ Agregar APK</button></div><section class="android-inbox hidden" id="android-inbox"><div class="android-inbox-head"><div><h3>Mensajes de usuarios</h3><p>Problemas, avisos de actualizaciones y aplicaciones que no funcionan</p></div><button id="android-reports-refresh" class="secondary" type="button">Actualizar</button></div><div id="android-reports-list" class="android-inbox-list"><div class="notice">Cargando mensajes…</div></div></section><div class="android-category-toolbar"><div class="android-category-list" id="android-category-list"></div></div><div class="android-catalog-grid" id="android-apps-list"></div><nav class="ps4-pagination" id="android-pagination" aria-label="Páginas de aplicaciones" hidden></nav></section><section class="content hidden" id="dm-panel"><div class="content-head"><div class="content-title">DM · Reportes de enlaces caídos</div><button class="secondary" id="refresh-reports" type="button">Actualizar</button></div><div id="dm-list" class="file-list"></div></section>
     </div>
   </main>
   <div id="drop-overlay" class="drop-overlay hidden" aria-hidden="true"><div><strong>Soltá los archivos acá</strong><span>Se van a preparar para subir. La transferencia empieza cuando toques “Subir”.</span></div></div>
@@ -777,6 +792,8 @@ async function loadGoogleDriveStatus() {
       $('#android-tab').classList.toggle('hidden',guestOnly);
       $('#add-android-app').classList.toggle('hidden',!ownerMode);
       $('#manage-android-categories').classList.toggle('hidden',!ownerMode);
+      $('#android-reports-toggle').classList.toggle('hidden',!ownerMode);
+      if(!ownerMode){$('#android-inbox').classList.add('hidden');$('#android-reports-toggle').setAttribute('aria-expanded','false');}
       $('#new-ps4-folder').classList.toggle('hidden', !ownerMode && !uploaderMode);
       uploadJobs=[];
       $('#customize-button').classList.toggle('hidden', !ownerMode && !uploaderMode);
@@ -919,6 +936,7 @@ async function loadGoogleDriveStatus() {
         .on('postgres_changes',{event:'*',schema:'public',table:'ps4_game_reports'},()=>{if(ownerMode&&currentView==='dm')void loadGameReports();})
         .on('postgres_changes',{event:'*',schema:'public',table:'android_apps'},refreshAndroid)
         .on('postgres_changes',{event:'*',schema:'public',table:'android_app_categories'},refreshAndroid)
+        .on('postgres_changes',{event:'*',schema:'public',table:'android_app_reports'},()=>{if(ownerMode&&currentView==='android'&&!$('#android-inbox').classList.contains('hidden'))void loadAndroidReports();})
         .subscribe(status=>{if(!isNativeApp)return;if(status==='SUBSCRIBED'){realtimeConnected=true;if(realtimeFallbackTimer)clearTimeout(realtimeFallbackTimer);realtimeFallbackTimer=null;setNativeSyncStatus('Conectada en vivo');renderNativeUI();}else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED')setNativeSyncStatus('Sin vivo · sincronización periódica');else setNativeSyncStatus('Conectando actualizaciones…');});
       if(isNativeApp)realtimeFallbackTimer=setTimeout(()=>{if(!realtimeConnected)setNativeSyncStatus('Sin vivo · sincronización periódica');},12000);
       libraryPollTimer=setInterval(()=>{if((currentUser||guestPs4Mode)&&!document.hidden){if(!guestPs4Mode){if(!memberMode||accountPermissions.can_view_public_files)void loadLibrary();if(!memberMode||accountPermissions.can_view_links)void loadLinks();}if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();if(!guestPs4Mode&&currentView==='android'&&Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();}},isNativeApp?20000:45000);
@@ -1046,7 +1064,7 @@ async function loadGoogleDriveStatus() {
     $('#links-tab').onclick=()=>switchView('links');
     $('#ps4-tab').onclick=()=>{switchView('ps4');if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();};
     $('#downloader-tab').onclick=()=>switchView('downloader');
-    $('#android-tab').onclick=()=>{switchView('android');if(Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();};
+    $('#android-tab').onclick=()=>{switchView('android');if(Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();if(ownerMode)void loadAndroidReports();};
     const downloaderForm=$('#downloader-form');
     const downloaderCode=$('#downloader-code');
     const downloaderStatus=$('#downloader-status');
@@ -1221,6 +1239,7 @@ async function loadGoogleDriveStatus() {
     async function loadGameReports(){if(!ownerMode)return;const {data,error}=await client.from('ps4_game_reports').select('*').order('created_at',{ascending:false});if(error){toast('No se pudieron cargar los reportes: '+error.message);return;}const list=isNativeApp&&nativeActiveView==='dm'?$('#native-dm-list'):$('#dm-list');list.innerHTML=data?.length?data.map(report=>`<article class="file-card" style="grid-template-columns:1fr auto"><div><div class="file-name">${esc(report.game_title)}</div><div class="file-meta">${esc(new Intl.DateTimeFormat('es-AR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(report.created_at)))} · ${report.status==='open'?'Pendiente':'Resuelto'}</div><div class="file-desc">${esc(report.details||'Sin detalle adicional.')}</div></div>${report.status==='open'?`<button class="secondary" data-report-resolve="${esc(report.id)}" type="button">Marcar resuelto</button>`:''}</article>`).join(''):'<div class="notice">No hay reportes todavía.</div>';list.querySelectorAll('[data-report-resolve]').forEach(button=>button.onclick=async()=>{const {error}=await client.from('ps4_game_reports').update({status:'resolved'}).eq('id',button.dataset.reportResolve);if(error)toast('No se pudo actualizar el reporte: '+error.message);else void loadGameReports();});}
 
     let androidApps=[],androidCategories=[],androidLoadedAt=0,androidPage=1,selectedAndroidCategory='all';
+    let androidAppReports=[];
     const ANDROID_PAGE_SIZE=40;
     async function loadAndroidCatalog(){
       const [appsResult,categoriesResult]=await Promise.all([
@@ -1260,6 +1279,40 @@ async function loadGoogleDriveStatus() {
       grid.querySelectorAll('[data-android-delete]').forEach(button=>button.onclick=()=>void deleteAndroidApp(button.dataset.androidDelete));
     }
     $('#android-search').addEventListener('input',()=>{androidPage=1;renderAndroidCatalog();});
+    function androidReportTypeLabel(type){
+      return type==='missing_update'?'Falta una actualización':(type==='not_working'?'No funciona / no deja usarla':'Otro problema');
+    }
+    async function loadAndroidReports(){
+      if(!ownerMode)return;
+      const list=$('#android-reports-list');
+      if(!list)return;
+      const {data,error}=await client.from('android_app_reports').select('id,app_name,report_type,message,app_version,client_platform,status,created_at,resolved_at').order('created_at',{ascending:false}).limit(150);
+      if(error){list.innerHTML='<div class="notice">No se pudieron cargar los mensajes: '+esc(error.message)+'</div>';toast('No se pudo abrir el buzón: '+error.message);return;}
+      androidAppReports=data||[];
+      const pending=androidAppReports.filter(report=>report.status==='open').length;
+      $('#android-reports-count').textContent=String(pending);
+      $('#android-reports-count').classList.toggle('hidden',pending===0);
+      list.innerHTML=androidAppReports.length?androidAppReports.map(report=>{
+        const date=new Intl.DateTimeFormat('es-AR',{dateStyle:'medium',timeStyle:'short'}).format(new Date(report.created_at));
+        const meta=[date,report.client_platform||'Android',report.app_version?'Versión '+report.app_version:''].filter(Boolean).join(' · ');
+        return '<article class="android-report-card"><div class="android-report-title">'+esc(report.app_name)+' <span class="android-report-kind">'+esc(androidReportTypeLabel(report.report_type))+'</span></div><p class="android-report-message">'+esc(report.message)+'</p><div class="android-report-meta">'+esc(meta)+' · '+(report.status==='open'?'Pendiente':'Atendido')+'</div>'+(report.status==='open'?'<div class="android-report-actions"><button class="secondary" type="button" data-android-report-resolve="'+esc(report.id)+'">Marcar como atendido</button></div>':'')+'</article>';
+      }).join(''):'<div class="notice">Todavía no llegaron mensajes sobre las aplicaciones.</div>';
+      list.querySelectorAll('[data-android-report-resolve]').forEach(button=>button.onclick=async()=>{
+        button.disabled=true;
+        const {error}=await client.from('android_app_reports').update({status:'resolved',resolved_at:new Date().toISOString()}).eq('id',button.dataset.androidReportResolve);
+        if(error){button.disabled=false;toast('No se pudo actualizar el mensaje: '+error.message);return;}
+        await loadAndroidReports();
+      });
+    }
+    $('#android-reports-toggle').onclick=()=>{
+      if(!ownerMode)return;
+      const panel=$('#android-inbox'),opening=panel.classList.contains('hidden');
+      panel.classList.toggle('hidden',!opening);
+      $('#android-reports-toggle').setAttribute('aria-expanded',String(opening));
+      if(opening)void loadAndroidReports();
+    };
+    $('#android-reports-refresh').onclick=()=>void loadAndroidReports();
+
     async function addAndroidApp(){
       if(!ownerMode){toast('Solo la cuenta dueña puede agregar aplicaciones.');return;}
       const categoryOptions=androidCategories.map(category=>'<option value="'+esc(category.id)+'">'+esc(category.name)+'</option>').join('');
