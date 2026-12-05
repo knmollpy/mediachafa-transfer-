@@ -107,10 +107,10 @@ public class ApkInstallerPlugin extends Plugin {
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     ContentValues values = new ContentValues();
-                    values.put(MediaStore.Downloads.DISPLAY_NAME, fileName);
-                    values.put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive");
-                    values.put(MediaStore.Downloads.RELATIVE_PATH, relativePath);
-                    values.put(MediaStore.Downloads.IS_PENDING, 1);
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/vnd.android.package-archive");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
                     mediaUri = getContext().getContentResolver().insert(
                             MediaStore.Downloads.EXTERNAL_CONTENT_URI, values
                     );
@@ -123,7 +123,7 @@ public class ApkInstallerPlugin extends Plugin {
                         output.flush();
                     }
                     ContentValues ready = new ContentValues();
-                    ready.put(MediaStore.Downloads.IS_PENDING, 0);
+                    ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
                     getContext().getContentResolver().update(mediaUri, ready, null, null);
                 } else {
                     File base = getContext().getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
@@ -202,7 +202,7 @@ public class ApkInstallerPlugin extends Plugin {
 
     private long querySize(Uri uri) {
         try (android.database.Cursor cursor = getContext().getContentResolver()
-                .query(uri, new String[]{MediaStore.Downloads.SIZE}, null, null, null)) {
+                .query(uri, new String[]{MediaStore.MediaColumns.SIZE}, null, null, null)) {
             if (cursor != null && cursor.moveToFirst()) return cursor.getLong(0);
         } catch (Exception ignored) { }
         return 0;
