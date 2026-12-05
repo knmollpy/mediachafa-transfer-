@@ -230,7 +230,8 @@ public class MainActivity extends Activity {
         LinearLayout panel=new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setPadding(dp(14),dp(14),dp(14),dp(12));
-        panel.setBackground(bg(0xff071a2d,0xff52738f,18));
+        panel.setBackground(bg(0xff260b12,0xffa84459,18));
+        panel.setMinimumHeight(dp(300));
 
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -238,22 +239,24 @@ public class MainActivity extends Activity {
         LinearLayout titleBox=new LinearLayout(this);
         titleBox.setOrientation(LinearLayout.VERTICAL);
         titleBox.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
-        TextView title=text("KNMOLLPY IA",16,0xfff4f8fc,true);
+        TextView title=text("KNMOLLPY IA",16,0xfffff4f6,true);
         title.setLetterSpacing(.06f);
         titleBox.addView(title);
-        TextView subtitle=text("Asistente del catálogo Android / TV Box",10,0xffa9c0d5,false);
+        TextView subtitle=text("Asistente del catálogo Android / TV Box",10,0xffffc0cb,false);
         LinearLayout.LayoutParams subtitleLp=new LinearLayout.LayoutParams(-1,-2);
         subtitleLp.topMargin=dp(3);
         titleBox.addView(subtitle,subtitleLp);
         header.addView(titleBox);
         Button close=smallButton("Cerrar");
         close.setTextSize(10);
+        close.setBackground(bg(0xff8f293f,0xffff9bad,10));
         header.addView(close,new LinearLayout.LayoutParams(-2,dp(36)));
         panel.addView(header);
 
         ScrollView chatScroll=new ScrollView(this);
         chatScroll.setFillViewport(false);
-        chatScroll.setBackground(bg(0xe8092036,0xff294865,12));
+        chatScroll.setVerticalScrollBarEnabled(true);
+        chatScroll.setBackground(bg(0xff1b080e,0xff8f3045,12));
         LinearLayout messages=new LinearLayout(this);
         messages.setOrientation(LinearLayout.VERTICAL);
         messages.setPadding(dp(10),dp(10),dp(10),dp(10));
@@ -262,28 +265,33 @@ public class MainActivity extends Activity {
         chatLp.bottomMargin=dp(10);
         panel.addView(chatScroll,chatLp);
 
-        TextView welcome=text("¡Hola! Puedo consultar las aplicaciones que están cargadas en este catálogo. Preguntame qué hace una APK, qué opciones hay para Android TV o compará varias aplicaciones.",13,0xffeaf3fc,false);
+        TextView welcome=text("¡Hola! Primero reviso las aplicaciones y sus datos en el catálogo. Si falta información, también puedo buscarla en fuentes externas y aclararte de dónde sale.",13,0xfffff0f2,false);
         welcome.setPadding(dp(12),dp(11),dp(12),dp(11));
-        welcome.setBackground(bg(0xe61a3550,0xff456887,13));
+        welcome.setBackground(bg(0xff4a1724,0xffbd5269,13));
         messages.addView(welcome,new LinearLayout.LayoutParams(-1,-2));
 
         LinearLayout composer=new LinearLayout(this);
         composer.setGravity(Gravity.CENTER_VERTICAL);
         EditText input=new EditText(this);
-        input.setTextSize(13);
+        input.setTextSize(14);
         input.setTextColor(Color.WHITE);
-        input.setHintTextColor(0xff8aa9c3);
-        input.setHint("Preguntá sobre las APK…");
+        input.setHintTextColor(0xffffb3c0);
+        input.setHint("Escribí tu pregunta acá…");
         input.setSingleLine(false);
-        input.setMaxLines(3);
-        input.setMinHeight(dp(48));
-        input.setPadding(dp(12),dp(8),dp(12),dp(8));
+        input.setMaxLines(4);
+        input.setMaxHeight(dp(112));
+        input.setMinHeight(dp(52));
+        input.setGravity(Gravity.TOP|Gravity.START);
+        input.setHorizontallyScrolling(false);
+        input.setPadding(dp(12),dp(10),dp(12),dp(10));
         input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        input.setBackground(bg(0xff102a43,0xff456887,11));
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEND|android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setBackground(bg(0xff4b1623,0xffd45d74,11));
         composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
         Button send=smallButton("Enviar");
         send.setTextSize(11);
-        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(dp(76),dp(48));
+        send.setBackground(bg(0xffa02d46,0xffff9aaa,10));
+        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(dp(76),dp(52));
         sendLp.leftMargin=dp(7);
         composer.addView(send,sendLp);
         panel.addView(composer);
@@ -312,15 +320,15 @@ public class MainActivity extends Activity {
         Window window=dialog.getWindow();
         if(window!=null){
             window.setBackgroundDrawableResource(android.R.color.transparent);
-            window.setLayout((int)(getResources().getDisplayMetrics().widthPixels*.96f),(int)(getResources().getDisplayMetrics().heightPixels*.86f));
-            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            window.setLayout((int)(getResources().getDisplayMetrics().widthPixels*.96f),(int)(getResources().getDisplayMetrics().heightPixels*.90f));
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE|android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN);
         }
     }
 
     private void sendCatalogAiMessage(String question,ArrayList<JSONObject> history,LinearLayout messages,ScrollView scroll,Button send,Dialog dialog){
         TextView userBubble=text(question,13,0xfff7fbff,false);
         userBubble.setPadding(dp(12),dp(10),dp(12),dp(10));
-        userBubble.setBackground(bg(0xff1b5a87,0xff72aede,13));
+        userBubble.setBackground(bg(0xffa12d48,0xffff91a5,13));
         LinearLayout userRow=new LinearLayout(this);
         userRow.setGravity(Gravity.END);
         userRow.addView(userBubble,new LinearLayout.LayoutParams(-2,-2));
@@ -369,7 +377,7 @@ public class MainActivity extends Activity {
         connection.setRequestMethod("POST");
         connection.setDoOutput(true);
         connection.setConnectTimeout(15000);
-        connection.setReadTimeout(35000);
+        connection.setReadTimeout(70000);
         connection.setRequestProperty("Origin","https://mediachafa-transfer.pages.dev");
         connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
         connection.setRequestProperty("Accept","application/json");
@@ -391,9 +399,12 @@ public class MainActivity extends Activity {
     }
 
     private void addCatalogAiBubble(String value,boolean error,LinearLayout messages,ScrollView scroll){
-        TextView bubble=text(value,13,error?0xffffc5c8:0xffeaf3fc,false);
+        TextView bubble=text(value,13,error?0xffffc5c8:0xfffff0f2,false);
         bubble.setPadding(dp(12),dp(10),dp(12),dp(10));
-        bubble.setBackground(bg(error?0xff4a252c:0xe61a3550,error?0xff9e4c58:0xff456887,13));
+        bubble.setBackground(bg(error?0xff4a252c:0xff4a1724,error?0xff9e4c58:0xffbd5269,13));
+        bubble.setAutoLinkMask(android.text.util.Linkify.WEB_URLS);
+        bubble.setLinkTextColor(0xffff9bad);
+        bubble.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
         LinearLayout row=new LinearLayout(this);
         row.setGravity(Gravity.START);
         row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
