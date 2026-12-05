@@ -106,7 +106,7 @@ jobs:
             APK="$APK_DIR/app-release-unsigned.apk"
           fi
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='18' versionName='2.15'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='19' versionName='2.16'"
           if [[ "$SIGNING_READY" == "true" ]]; then
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
             ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {gsub(/:/, "", $2); print tolower($2)}' "$RUNNER_TEMP/apk-signature.txt")"
