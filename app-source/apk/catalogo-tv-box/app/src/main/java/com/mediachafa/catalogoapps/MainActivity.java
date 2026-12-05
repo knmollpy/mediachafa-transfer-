@@ -299,7 +299,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(25));st.topMargin=dp(4);card.addView(state,st);
         LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
         LinearLayout.LayoutParams ap=new LinearLayout.LayoutParams(-1,dp(35));ap.topMargin=dp(8);card.addView(actions,ap);
-        Button install=smallButton("Instalar");install.setTextSize(9);install.setPadding(dp(1),0,dp(1),0);install.setBackground(bg(0xff2c658c,0xff6796b5,8));actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));
+        Button install=smallButton(installed?"Actualizar":"Instalar");install.setTextSize(9);install.setPadding(dp(1),0,dp(1),0);install.setBackground(bg(0xff2c658c,0xff6796b5,8));actions.addView(install,new LinearLayout.LayoutParams(0,-1,1));
         Button info=smallButton("Info");info.setTextSize(9);info.setPadding(dp(1),0,dp(1),0);info.setBackground(bg(0xff142b40,0xff52718b,8));
         LinearLayout.LayoutParams inf=new LinearLayout.LayoutParams(0,-1,1);inf.leftMargin=dp(4);actions.addView(info,inf);
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);progress.setMax(100);progress.setProgress(0);
