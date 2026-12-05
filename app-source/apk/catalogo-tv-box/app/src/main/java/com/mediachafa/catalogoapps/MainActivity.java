@@ -2,14 +2,13 @@ package com.mediachafa.catalogoapps;
 
 import android.app.Activity;
 import android.app.DownloadManager;
-import android.animation.ObjectAnimator;
-import android.view.animation.LinearInterpolator;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.graphics.Bitmap;
 import android.graphics.Matrix;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -50,6 +49,12 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.WriterException;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -77,10 +82,6 @@ public class MainActivity extends Activity {
     private final java.util.Map<String,BitmapCache> imageCache=new java.util.HashMap<>();
     private SharedPreferences prefs;
     private LinearLayout categoryRow, cardsContainer, pageRow;
-    private FrameLayout bulletinViewport;
-    private TextView bulletinText;
-    private ObjectAnimator bulletinAnimator;
-    private String lastBulletinMessage;
     private EditText search;
     private TextView count, live;
     private String selectedCategory="all";
@@ -98,7 +99,7 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle state){super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(5,18,48)); getWindow().setNavigationBarColor(Color.rgb(2,8,24));
         prefs=getSharedPreferences("knmollpy_downloads",MODE_PRIVATE); dm=(DownloadManager)getSystemService(DOWNLOAD_SERVICE);
-        buildUi(); refreshInstalledApps(); loadCatalog(); refreshBulletin(); handler.postDelayed(refreshLoop,12000); handler.postDelayed(installedLoop,30000); handler.postDelayed(bulletinRefreshLoop,60000);
+        buildUi(); refreshInstalledApps(); loadCatalog(); handler.postDelayed(refreshLoop,12000); handler.postDelayed(installedLoop,30000);
     }
 
     private int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
@@ -179,37 +180,29 @@ public class MainActivity extends Activity {
         count=text("Cargando catálogo…",10,0xffb6d2f4,false);LinearLayout.LayoutParams cp=new LinearLayout.LayoutParams(-1,-2);cp.bottomMargin=dp(10);root.addView(count,cp);
         cardsContainer=new LinearLayout(this);cardsContainer.setOrientation(LinearLayout.VERTICAL);root.addView(cardsContainer);
         pageRow=new LinearLayout(this);pageRow.setGravity(Gravity.CENTER);pageRow.setPadding(0,dp(16),0,0);root.addView(pageRow);
-
-        LinearLayout bulletin=new LinearLayout(this);
-        bulletin.setOrientation(LinearLayout.VERTICAL);
-        bulletin.setPadding(dp(12),dp(10),dp(12),dp(12));
-        bulletin.setBackground(bg(0xe6091b32,0xff52738f,15));
-        bulletin.setElevation(dp(3));
-        LinearLayout.LayoutParams bulletinLp=new LinearLayout.LayoutParams(-1,dp(205));
-        bulletinLp.topMargin=dp(44);
-        root.addView(bulletin,bulletinLp);
-        LinearLayout bulletinHead=new LinearLayout(this);
-        bulletinHead.setGravity(Gravity.CENTER_VERTICAL);
-        TextView bulletinTitle=text("NOVEDADES",10,0xfff0f6fc,true);
-        bulletinTitle.setLetterSpacing(.12f);
-        bulletinHead.addView(bulletinTitle,new LinearLayout.LayoutParams(0,dp(26),1));
-        TextView bulletinHint=text("ACTUALIZACIONES",8,0xff83a9c7,true);
-        bulletinHint.setLetterSpacing(.07f);
-        bulletinHead.addView(bulletinHint);
-        bulletin.addView(bulletinHead);
-        bulletinViewport=new FrameLayout(this);
-        bulletinViewport.setClipChildren(true);
-        bulletinViewport.setClipToPadding(true);
-        bulletinViewport.setPadding(dp(10),dp(8),dp(10),dp(8));
-        bulletinViewport.setBackground(bg(0x8c06152a,0xff355875,10));
-        LinearLayout.LayoutParams viewportLp=new LinearLayout.LayoutParams(-1,0,1);
-        viewportLp.topMargin=dp(5);
-        bulletin.addView(bulletinViewport,viewportLp);
-        bulletinText=text("Cargando novedades…",13,0xffe0ebf5,false);
-        bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        bulletinText.setLineSpacing(dp(7),1f);
-        bulletinText.setPadding(dp(4),0,dp(4),0);
-        bulletinViewport.addView(bulletinText,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
+        LinearLayout qrCard=new LinearLayout(this);
+        qrCard.setOrientation(LinearLayout.VERTICAL);
+        qrCard.setPadding(dp(15),dp(14),dp(15),dp(14));
+        qrCard.setBackground(bg(0xe6091b32,0xff52738f,15));
+        qrCard.setElevation(dp(3));
+        LinearLayout.LayoutParams qrCardLp=new LinearLayout.LayoutParams(-1,-2);
+        qrCardLp.topMargin=dp(38);
+        root.addView(qrCard,qrCardLp);
+        TextView qrTitle=text("COMPARTIR APLICACIONES",10,0xfff0f6fc,true);
+        qrTitle.setLetterSpacing(.12f);
+        qrCard.addView(qrTitle);
+        TextView qrSubtitle=text("Creá un código QR para descargar una APK desde otro celular.",11,0xffa9c0d5,false);
+        LinearLayout.LayoutParams qrSubtitleLp=new LinearLayout.LayoutParams(-1,-2);
+        qrSubtitleLp.topMargin=dp(5);
+        qrSubtitleLp.bottomMargin=dp(12);
+        qrCard.addView(qrSubtitle,qrSubtitleLp);
+        Button createQr=smallButton("▦   Crear QR de descarga");
+        createQr.setTextSize(12);
+        createQr.setMinHeight(dp(46));
+        createQr.setMinimumHeight(dp(46));
+        createQr.setBackground(bg(0xff245f89,0xff77afd4,10));
+        qrCard.addView(createQr,new LinearLayout.LayoutParams(-1,dp(46)));
+        createQr.setOnClickListener(v->showQrAppPicker());
     }
 
     private void loadCatalog(){if(loading)return;loading=true;live.setText("● Sincronizando");io.execute(()->{try{
@@ -219,107 +212,61 @@ public class MainActivity extends Activity {
         List<Category> newCats=new ArrayList<>();for(int i=0;i<catJson.length();i++){JSONObject o=catJson.getJSONObject(i);Category c=new Category();c.id=o.optString("id");c.name=o.optString("name");newCats.add(c);}
         runOnUiThread(()->{allApps.clear();allApps.addAll(newApps);categories.clear();categories.addAll(newCats);if(!"all".equals(selectedCategory)&&!hasCategory(selectedCategory))selectedCategory="all";live.setText("● En vivo");loading=false;render();refreshInstalledApps();});
     }catch(Exception e){runOnUiThread(()->{loading=false;live.setText("● Sin conexión");count.setText("No se pudo cargar el catálogo · tocá para reintentar");count.setOnClickListener(v->loadCatalog());});}});}
-    private void refreshBulletin(){
-        io.execute(()->{
-            try{
-                JSONArray rows=request("android_bulletin?select=message&id=eq.1");
-                String message=rows.length()>0?rows.getJSONObject(0).optString("message",""):"";
-                runOnUiThread(()->{if(!isFinishing())showBulletin(message);});
-            }catch(Exception error){
-                runOnUiThread(()->{
-                    if(!isFinishing()&&bulletinText!=null&&lastBulletinMessage==null){
-                        bulletinText.setText("No se pudieron cargar las novedades. Reintentando…");
-                        bulletinText.setGravity(Gravity.CENTER);
-                        bulletinText.setVisibility(View.VISIBLE);
-                    }
-                });
-            }
-        });
+    private void showQrAppPicker(){
+        if(allApps.isEmpty()){
+            Toast.makeText(this,"Todavía no hay aplicaciones disponibles.",Toast.LENGTH_SHORT).show();
+            loadCatalog();
+            return;
+        }
+        List<AppItem> choices=new ArrayList<>(allApps);
+        String[] names=new String[choices.size()];
+        for(int i=0;i<choices.size();i++)names[i]=choices.get(i).name;
+        new AlertDialog.Builder(this).setTitle("Elegí una aplicación")
+            .setItems(names,(dialog,which)->{if(which>=0&&which<choices.size())showDownloadQr(choices.get(which));})
+            .setNegativeButton("Cancelar",null).show();
     }
-    private void showBulletin(String message){
-        if(bulletinText==null||bulletinViewport==null)return;
-        String clean=message==null?"":message.trim();
-        if(clean.equals(lastBulletinMessage)){
-            // Never leave the ticker invisible: show the saved text even if animation setup retries.
-            if(!clean.isEmpty()&&(bulletinAnimator==null||!bulletinAnimator.isRunning())){
-                bulletinText.setVisibility(View.VISIBLE);
-                bulletinText.setTranslationY(0);
-                startBulletinAnimation();
-            }
-            return;
-        }
-        lastBulletinMessage=clean;
-        if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
-        bulletinText.setVisibility(View.VISIBLE);
-        bulletinText.setAlpha(1f);
-        bulletinText.setTranslationY(0);
-        if(clean.isEmpty()){
-            bulletinText.setText("Todavía no hay novedades.\\nVolvé pronto para ver las próximas actualizaciones.");
-            bulletinText.setGravity(Gravity.CENTER);
-            return;
-        }
-        String[] lines=clean.split("\\r?\\n");
-        StringBuilder formatted=new StringBuilder();
-        for(String line:lines){
-            String item=line.trim();
-            if(item.isEmpty())continue;
-            if(formatted.length()>0)formatted.append("\\n\\n");
-            formatted.append("•  ").append(item);
-        }
-        bulletinText.setText(formatted.toString());
-        bulletinText.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
-        // The message is already visible here. Animation is an enhancement, not a visibility gate.
-        startBulletinAnimation();
+
+    private void showDownloadQr(AppItem app){
+        String downloadUrl=STORAGE+Uri.encode(app.id)+"?kind=apk";
+        try{
+            Bitmap qrBitmap=createQrBitmap(downloadUrl,720);
+            LinearLayout panel=new LinearLayout(this);
+            panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setGravity(Gravity.CENTER_HORIZONTAL);
+            panel.setPadding(dp(18),dp(18),dp(18),dp(14));
+            panel.setBackground(bg(0xff0b2036,0xff52738f,16));
+            TextView title=text("QR DE DESCARGA",11,0xfff1f6fb,true);
+            title.setLetterSpacing(.12f);panel.addView(title);
+            TextView appName=text(app.name,16,Color.WHITE,true);
+            appName.setGravity(Gravity.CENTER);appName.setMaxLines(2);appName.setPadding(0,dp(8),0,dp(4));panel.addView(appName);
+            TextView hint=text("Escaneá este código con la cámara del otro celular.",11,0xffafc5d9,false);
+            hint.setGravity(Gravity.CENTER);panel.addView(hint);
+            ImageView qrImage=new ImageView(this);
+            qrImage.setImageBitmap(qrBitmap);qrImage.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            qrImage.setBackground(bg(Color.WHITE,0xffd8e4ee,12));qrImage.setPadding(dp(10),dp(10),dp(10),dp(10));
+            LinearLayout.LayoutParams imageLp=new LinearLayout.LayoutParams(dp(264),dp(264));
+            imageLp.topMargin=dp(14);imageLp.bottomMargin=dp(12);panel.addView(qrImage,imageLp);
+            TextView footer=text("El enlace abre la descarga directa del APK.",10,0xffa5bdd2,false);
+            footer.setGravity(Gravity.CENTER);panel.addView(footer);
+            AlertDialog dialog=new AlertDialog.Builder(this).setView(panel).setPositiveButton("Cerrar",null)
+                .setNeutralButton("Abrir descarga",(d,which)->{
+                    try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(downloadUrl)));}
+                    catch(Exception e){Toast.makeText(this,"No se pudo abrir el enlace de descarga.",Toast.LENGTH_LONG).show();}
+                }).create();
+            dialog.show();
+        }catch(Exception e){Toast.makeText(this,"No se pudo crear el QR. "+e.getMessage(),Toast.LENGTH_LONG).show();}
     }
-    private void startBulletinAnimation(){
-        if(bulletinViewport==null||bulletinText==null||isFinishing())return;
-        bulletinText.setVisibility(View.VISIBLE);
-        if(bulletinViewport.getWidth()<=0||bulletinViewport.getHeight()<=0){
-            bulletinText.setTranslationY(0);
-            bulletinViewport.postDelayed(this::startBulletinAnimation,200);
-            return;
-        }
-        int availableWidth=Math.max(1,bulletinViewport.getWidth()-bulletinViewport.getPaddingLeft()-bulletinViewport.getPaddingRight());
-        bulletinText.measure(
-            View.MeasureSpec.makeMeasureSpec(availableWidth,View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED)
-        );
-        int contentHeight=Math.max(dp(32),bulletinText.getMeasuredHeight());
-        if(contentHeight<=0){
-            bulletinText.setTranslationY(0);
-            bulletinViewport.postDelayed(this::startBulletinAnimation,200);
-            return;
-        }
-        FrameLayout.LayoutParams textLp=new FrameLayout.LayoutParams(-1,contentHeight,Gravity.TOP|Gravity.START);
-        bulletinText.setLayoutParams(textLp);
-        bulletinText.requestLayout();
-        final int measuredContentHeight=contentHeight;
-        // Start only after the parent has applied the new LayoutParams. Use measured height
-        // as a fallback; getHeight() can still be zero during the first layout pass.
-        bulletinViewport.postDelayed(()->{
-            if(bulletinViewport==null||bulletinText==null||isFinishing())return;
-            int actualHeight=bulletinText.getHeight()>0?bulletinText.getHeight():measuredContentHeight;
-            if(actualHeight<=0){
-                bulletinText.setTranslationY(0);
-                bulletinViewport.postDelayed(this::startBulletinAnimation,200);
-                return;
-            }
-            if(bulletinAnimator!=null){bulletinAnimator.cancel();bulletinAnimator=null;}
-            float from=bulletinViewport.getHeight()-bulletinViewport.getPaddingTop();
-            float to=-actualHeight;
-            bulletinText.setTranslationY(from);
-            bulletinText.setVisibility(View.VISIBLE);
-            int lineCount=Math.max(1,bulletinText.getLineCount());
-            long duration=Math.max(42000L,lineCount*20000L);
-            bulletinAnimator=ObjectAnimator.ofFloat(bulletinText,View.TRANSLATION_Y,from,to);
-            bulletinAnimator.setDuration(duration);
-            bulletinAnimator.setInterpolator(new LinearInterpolator());
-            bulletinAnimator.setRepeatCount(ObjectAnimator.INFINITE);
-            bulletinAnimator.setRepeatMode(ObjectAnimator.RESTART);
-            bulletinAnimator.start();
-        },80);
+
+    private Bitmap createQrBitmap(String value,int size)throws WriterException{
+        java.util.Map<EncodeHintType,Object> hints=new java.util.EnumMap<>(EncodeHintType.class);
+        hints.put(EncodeHintType.MARGIN,2);hints.put(EncodeHintType.ERROR_CORRECTION,ErrorCorrectionLevel.M);
+        com.google.zxing.common.BitMatrix matrix=new QRCodeWriter().encode(value,BarcodeFormat.QR_CODE,size,size,hints);
+        Bitmap bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);
+        int[] pixels=new int[size*size];
+        for(int y=0;y<size;y++)for(int x=0;x<size;x++)pixels[y*size+x]=matrix.get(x,y)?Color.BLACK:Color.WHITE;
+        bitmap.setPixels(pixels,0,size,0,0,size,size);return bitmap;
     }
-    private final Runnable bulletinRefreshLoop=new Runnable(){public void run(){refreshBulletin();handler.postDelayed(this,60000);}};
+
     private JSONArray request(String path)throws Exception{HttpURLConnection c=(HttpURLConnection)new URL(API+path).openConnection();c.setRequestMethod("GET");c.setConnectTimeout(15000);c.setReadTimeout(20000);c.setRequestProperty("apikey",KEY);c.setRequestProperty("Accept","application/json");c.setRequestProperty("Cache-Control","no-cache");c.setRequestProperty("Pragma","no-cache");int code=c.getResponseCode();InputStream in=code>=200&&code<300?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1)out.write(b,0,n);in.close();c.disconnect();if(code<200||code>=300)throw new Exception("HTTP "+code+": "+out.toString("UTF-8"));return new JSONArray(out.toString("UTF-8"));}
 
     private void render(){if(cardsContainer==null)return;categoryRow.removeAllViews();addCategory("Todas","all");for(Category c:categories)addCategory(c.name,c.id);
@@ -518,5 +465,5 @@ public class MainActivity extends Activity {
     private final Runnable refreshLoop=new Runnable(){public void run(){loadCatalog();handler.postDelayed(this,12000);}};
     private final Runnable installedLoop=new Runnable(){public void run(){refreshInstalledApps();handler.postDelayed(this,30000);}};
     @Override protected void onResume(){super.onResume();if(cardsContainer!=null)refreshInstalledApps();}
-    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);if(bulletinAnimator!=null)bulletinAnimator.cancel();io.shutdownNow();super.onDestroy();}
+    @Override public void onDestroy(){handler.removeCallbacksAndMessages(null);io.shutdownNow();super.onDestroy();}
 }
