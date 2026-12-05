@@ -176,6 +176,16 @@ public class MainActivity extends Activity {
         live=text("●  CONECTANDO",9,0xffadc4d9,true);live.setLetterSpacing(.06f);LinearLayout.LayoutParams liveLp=new LinearLayout.LayoutParams(-1,-2);liveLp.bottomMargin=dp(12);root.addView(live,liveLp);
         TextView title=text("Catálogo de aplicaciones",22,0xfff4f7fb,true);root.addView(title);
         TextView subtitle=text("Android  /  TV Box",11,0xffbbcad8,false);LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(-1,-2);sp.bottomMargin=dp(16);root.addView(subtitle,sp);
+
+        Button aiCatalogButton=smallButton("✦   Preguntale a la IA del catálogo");
+        aiCatalogButton.setTextSize(12);
+        aiCatalogButton.setMinHeight(dp(46));
+        aiCatalogButton.setMinimumHeight(dp(46));
+        aiCatalogButton.setBackground(bg(0xff174d78,0xff70aee0,11));
+        LinearLayout.LayoutParams aiCatalogLp=new LinearLayout.LayoutParams(-1,dp(46));
+        aiCatalogLp.bottomMargin=dp(12);
+        root.addView(aiCatalogButton,aiCatalogLp);
+        aiCatalogButton.setOnClickListener(v->showCatalogAiDialog());
         search=new EditText(this);search.setSingleLine(true);search.setTextSize(13);search.setHint("Buscar una aplicación…");search.setHintTextColor(0xff8aa9d1);search.setTextColor(Color.WHITE);search.setPadding(dp(14),0,dp(14),0);search.setBackground(bg(0xe60b2036,0xff4d6f8c,11));search.setElevation(dp(1));root.addView(search,new LinearLayout.LayoutParams(-1,dp(46)));
         search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){page=1;render();}public void afterTextChanged(android.text.Editable e){}});
         HorizontalScrollView catsScroll=new HorizontalScrollView(this);catsScroll.setHorizontalScrollBarEnabled(false);categoryRow=new LinearLayout(this);categoryRow.setOrientation(LinearLayout.HORIZONTAL);categoryRow.setPadding(0,dp(12),0,dp(12));catsScroll.addView(categoryRow);root.addView(catsScroll);
@@ -214,6 +224,185 @@ public class MainActivity extends Activity {
         List<Category> newCats=new ArrayList<>();for(int i=0;i<catJson.length();i++){JSONObject o=catJson.getJSONObject(i);Category c=new Category();c.id=o.optString("id");c.name=o.optString("name");newCats.add(c);}
         runOnUiThread(()->{allApps.clear();allApps.addAll(newApps);categories.clear();categories.addAll(newCats);if(!"all".equals(selectedCategory)&&!hasCategory(selectedCategory))selectedCategory="all";live.setText("● En vivo");loading=false;render();refreshInstalledApps();});
     }catch(Exception e){runOnUiThread(()->{loading=false;live.setText("● Sin conexión");count.setText("No se pudo cargar el catálogo · tocá para reintentar");count.setOnClickListener(v->loadCatalog());});}});}
+
+    private void showCatalogAiDialog(){
+        Dialog dialog=new Dialog(this);
+        LinearLayout panel=new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        panel.setPadding(dp(14),dp(14),dp(14),dp(12));
+        panel.setBackground(bg(0xff071a2d,0xff52738f,18));
+
+        LinearLayout header=new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(2),dp(2),dp(2),dp(10));
+        LinearLayout titleBox=new LinearLayout(this);
+        titleBox.setOrientation(LinearLayout.VERTICAL);
+        titleBox.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        TextView title=text("KNMOLLPY IA",16,0xfff4f8fc,true);
+        title.setLetterSpacing(.06f);
+        titleBox.addView(title);
+        TextView subtitle=text("Asistente del catálogo Android / TV Box",10,0xffa9c0d5,false);
+        LinearLayout.LayoutParams subtitleLp=new LinearLayout.LayoutParams(-1,-2);
+        subtitleLp.topMargin=dp(3);
+        titleBox.addView(subtitle,subtitleLp);
+        header.addView(titleBox);
+        Button close=smallButton("Cerrar");
+        close.setTextSize(10);
+        header.addView(close,new LinearLayout.LayoutParams(-2,dp(36)));
+        panel.addView(header);
+
+        ScrollView chatScroll=new ScrollView(this);
+        chatScroll.setFillViewport(false);
+        chatScroll.setBackground(bg(0xe8092036,0xff294865,12));
+        LinearLayout messages=new LinearLayout(this);
+        messages.setOrientation(LinearLayout.VERTICAL);
+        messages.setPadding(dp(10),dp(10),dp(10),dp(10));
+        chatScroll.addView(messages);
+        LinearLayout.LayoutParams chatLp=new LinearLayout.LayoutParams(-1,0,1);
+        chatLp.bottomMargin=dp(10);
+        panel.addView(chatScroll,chatLp);
+
+        TextView welcome=text("¡Hola! Puedo consultar las aplicaciones que están cargadas en este catálogo. Preguntame qué hace una APK, qué opciones hay para Android TV o compará varias aplicaciones.",13,0xffeaf3fc,false);
+        welcome.setPadding(dp(12),dp(11),dp(12),dp(11));
+        welcome.setBackground(bg(0xe61a3550,0xff456887,13));
+        messages.addView(welcome,new LinearLayout.LayoutParams(-1,-2));
+
+        LinearLayout composer=new LinearLayout(this);
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        EditText input=new EditText(this);
+        input.setTextSize(13);
+        input.setTextColor(Color.WHITE);
+        input.setHintTextColor(0xff8aa9c3);
+        input.setHint("Preguntá sobre las APK…");
+        input.setSingleLine(false);
+        input.setMaxLines(3);
+        input.setMinHeight(dp(48));
+        input.setPadding(dp(12),dp(8),dp(12),dp(8));
+        input.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        input.setBackground(bg(0xff102a43,0xff456887,11));
+        composer.addView(input,new LinearLayout.LayoutParams(0,-2,1));
+        Button send=smallButton("Enviar");
+        send.setTextSize(11);
+        LinearLayout.LayoutParams sendLp=new LinearLayout.LayoutParams(dp(76),dp(48));
+        sendLp.leftMargin=dp(7);
+        composer.addView(send,sendLp);
+        panel.addView(composer);
+
+        ArrayList<JSONObject> chatHistory=new ArrayList<>();
+        Runnable sendAction=()->{
+            String question=input.getText().toString().trim();
+            if(question.isEmpty()||!send.isEnabled())return;
+            input.setText("");
+            sendCatalogAiMessage(question,chatHistory,messages,chatScroll,send,dialog);
+        };
+        send.setOnClickListener(v->sendAction.run());
+        input.setOnEditorActionListener((v,actionId,event)->{
+            if(actionId==android.view.inputmethod.EditorInfo.IME_ACTION_SEND ||
+               (event!=null&&event.getKeyCode()==android.view.KeyEvent.KEYCODE_ENTER&&event.getAction()==android.view.KeyEvent.ACTION_DOWN)){
+                sendAction.run();return true;
+            }
+            return false;
+        });
+        close.setOnClickListener(v->dialog.dismiss());
+
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(panel);
+        dialog.setCancelable(true);
+        dialog.show();
+        Window window=dialog.getWindow();
+        if(window!=null){
+            window.setBackgroundDrawableResource(android.R.color.transparent);
+            window.setLayout((int)(getResources().getDisplayMetrics().widthPixels*.96f),(int)(getResources().getDisplayMetrics().heightPixels*.86f));
+            window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+    }
+
+    private void sendCatalogAiMessage(String question,ArrayList<JSONObject> history,LinearLayout messages,ScrollView scroll,Button send,Dialog dialog){
+        TextView userBubble=text(question,13,0xfff7fbff,false);
+        userBubble.setPadding(dp(12),dp(10),dp(12),dp(10));
+        userBubble.setBackground(bg(0xff1b5a87,0xff72aede,13));
+        LinearLayout userRow=new LinearLayout(this);
+        userRow.setGravity(Gravity.END);
+        userRow.addView(userBubble,new LinearLayout.LayoutParams(-2,-2));
+        LinearLayout.LayoutParams userRowLp=new LinearLayout.LayoutParams(-1,-2);
+        userRowLp.bottomMargin=dp(8);
+        messages.addView(userRow,userRowLp);
+        scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+
+        JSONArray previous=new JSONArray();
+        int start=Math.max(0,history.size()-8);
+        for(int i=start;i<history.size();i++)previous.put(history.get(i));
+        send.setEnabled(false);
+        send.setText("...");
+        io.execute(()->{
+            String answer=null,error=null;
+            try{
+                JSONObject payload=new JSONObject();
+                payload.put("question",question);
+                payload.put("history",previous);
+                JSONObject response=postCatalogAi(payload);
+                answer=response.optString("answer","");
+                if(answer.trim().isEmpty())throw new Exception("Gemini no devolvió una respuesta.");
+            }catch(Exception e){error=e.getMessage()==null?"No se pudo conectar con la IA.":e.getMessage();}
+            final String finalAnswer=answer;
+            final String finalError=error;
+            runOnUiThread(()->{
+                if(isFinishing()||!dialog.isShowing())return;
+                if(finalAnswer!=null){
+                    try{
+                        JSONObject userTurn=new JSONObject();userTurn.put("role","user");userTurn.put("content",question);history.add(userTurn);
+                        JSONObject assistantTurn=new JSONObject();assistantTurn.put("role","assistant");assistantTurn.put("content",finalAnswer);history.add(assistantTurn);
+                        while(history.size()>8)history.remove(0);
+                    }catch(Exception ignored){}
+                    addCatalogAiBubble(finalAnswer,false,messages,scroll);
+                }else{
+                    addCatalogAiBubble(finalError,true,messages,scroll);
+                }
+                send.setEnabled(true);
+                send.setText("Enviar");
+            });
+        });
+    }
+
+    private JSONObject postCatalogAi(JSONObject payload)throws Exception{
+        HttpURLConnection connection=(HttpURLConnection)new URL("https://mediachafa-beta-ai.nxmollpy.workers.dev/android-catalog-chat").openConnection();
+        connection.setRequestMethod("POST");
+        connection.setDoOutput(true);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(35000);
+        connection.setRequestProperty("Origin","https://mediachafa-transfer.pages.dev");
+        connection.setRequestProperty("Content-Type","application/json; charset=utf-8");
+        connection.setRequestProperty("Accept","application/json");
+        try(OutputStream out=connection.getOutputStream()){
+            out.write(payload.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        int code=connection.getResponseCode();
+        InputStream stream=code>=200&&code<300?connection.getInputStream():connection.getErrorStream();
+        ByteArrayOutputStream buffer=new ByteArrayOutputStream();
+        if(stream!=null){
+            byte[] bytes=new byte[4096];int length;
+            while((length=stream.read(bytes))!=-1)buffer.write(bytes,0,length);
+            stream.close();
+        }
+        connection.disconnect();
+        JSONObject result=new JSONObject(buffer.toString("UTF-8"));
+        if(code<200||code>=300)throw new Exception(result.optString("error","La IA no pudo responder (HTTP "+code+")."));
+        return result;
+    }
+
+    private void addCatalogAiBubble(String value,boolean error,LinearLayout messages,ScrollView scroll){
+        TextView bubble=text(value,13,error?0xffffc5c8:0xffeaf3fc,false);
+        bubble.setPadding(dp(12),dp(10),dp(12),dp(10));
+        bubble.setBackground(bg(error?0xff4a252c:0xe61a3550,error?0xff9e4c58:0xff456887,13));
+        LinearLayout row=new LinearLayout(this);
+        row.setGravity(Gravity.START);
+        row.addView(bubble,new LinearLayout.LayoutParams(-2,-2));
+        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);
+        rowLp.bottomMargin=dp(8);
+        messages.addView(row,rowLp);
+        scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
     private void showQrAppPicker(){
         if(allApps.isEmpty()){
             Toast.makeText(this,"Todavía no hay aplicaciones disponibles.",Toast.LENGTH_SHORT).show();
