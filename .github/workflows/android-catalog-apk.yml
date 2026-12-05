@@ -32,6 +32,35 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
+
+      - name: Prepare permanent release signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" || -z "${ANDROID_KEYSTORE_PASSWORD:-}" || -z "${ANDROID_KEY_ALIAS:-}" || -z "${ANDROID_KEY_PASSWORD:-}" ]]; then
+            echo "SIGNING_READY=false" >> "$GITHUB_ENV"
+            echo "::warning::Release signing secrets are not configured. This run will publish an explicitly unsigned build."
+            exit 0
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/knmollpy-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          test -s "$KEYSTORE_PATH"
+          echo "::add-mask::$ANDROID_KEYSTORE_BASE64"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "::add-mask::$ANDROID_KEY_PASSWORD"
+          {
+            echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ANDROID_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+            echo "ANDROID_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+            echo "ANDROID_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+            echo "SIGNING_READY=true"
+          } >> "$GITHUB_ENV"
+          echo "Permanent release signing key loaded."
+
       - name: Restore and verify original catalog wallpaper
         run: |
           set -euo pipefail
@@ -49,6 +78,7 @@ jobs:
           assert image.size == (1118, 1536), image.size
           print(f"Wallpaper OK: {image.format}, {image.width}x{image.height}")
           PY
+
       - name: Restore supplied knmollpy logo
         run: |
           set -euo pipefail
@@ -62,25 +92,49 @@ jobs:
           assert im.format == "WEBP" and im.size == (256, 256), (im.format, im.size)
           print("New knmollpy logo OK", im.size)
           PY
+
       - name: Build release knmollpy APK
         run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleRelease
-      - name: Verify APK package and version before private signing
+
+      - name: Verify package, version and permanent signature
         run: |
           set -euo pipefail
-          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/release/app-release-unsigned.apk"
+          APK_DIR="app-source/apk/catalogo-tv-box/app/build/outputs/apk/release"
+          if [[ "$SIGNING_READY" == "true" ]]; then
+            APK="$APK_DIR/app-release.apk"
+          else
+            APK="$APK_DIR/app-release-unsigned.apk"
+          fi
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='18' versionName='2.15'"
-      - name: Stage APK and Android signer for private final signing
+          if [[ "$SIGNING_READY" == "true" ]]; then
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
+            ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {gsub(/:/, "", $2); print tolower($2)}' "$RUNNER_TEMP/apk-signature.txt")"
+            EXPECTED_CERT="0ba53d90b68486b8d6ccde88fa150a00c0dbb336bede6f7a42fc14d4e5f49cfb"
+            test "$ACTUAL_CERT" = "$EXPECTED_CERT"
+            echo "APK verified with the permanent KNMOLLPY signing certificate."
+          else
+            echo "::warning::The APK is unsigned. Add the four repository Actions secrets to enable permanent signing."
+          fi
+
+      - name: Stage APK artifact
         run: |
           set -euo pipefail
-          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/release/app-release-unsigned.apk"
-          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          mkdir -p "$RUNNER_TEMP/catalog-apk/lib"
-          cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
-          cp "$TOOLS/apksigner" "$RUNNER_TEMP/catalog-apk/apksigner"
-          cp "$TOOLS/lib/apksigner.jar" "$RUNNER_TEMP/catalog-apk/lib/apksigner.jar"
-          chmod +x "$RUNNER_TEMP/catalog-apk/apksigner"
-          sha256sum "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
+          APK_DIR="app-source/apk/catalogo-tv-box/app/build/outputs/apk/release"
+          mkdir -p "$RUNNER_TEMP/catalog-apk"
+          if [[ "$SIGNING_READY" == "true" ]]; then
+            cp "$APK_DIR/app-release.apk" "$RUNNER_TEMP/catalog-apk/knmollpy.apk"
+            rm -f "$ANDROID_KEYSTORE_PATH"
+          else
+            cp "$APK_DIR/app-release-unsigned.apk" "$RUNNER_TEMP/catalog-apk/knmollpy-UNSIGNED.apk"
+            TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+            mkdir -p "$RUNNER_TEMP/catalog-apk/lib"
+            cp "$TOOLS/apksigner" "$RUNNER_TEMP/catalog-apk/apksigner"
+            cp "$TOOLS/lib/apksigner.jar" "$RUNNER_TEMP/catalog-apk/lib/apksigner.jar"
+            chmod +x "$RUNNER_TEMP/catalog-apk/apksigner"
+          fi
+          sha256sum "$RUNNER_TEMP/catalog-apk/"*.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: knmollpy-apk-${{ github.run_number }}
