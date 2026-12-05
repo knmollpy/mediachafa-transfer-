@@ -62,19 +62,19 @@ jobs:
           assert im.format == "WEBP" and im.size == (256, 256), (im.format, im.size)
           print("New knmollpy logo OK", im.size)
           PY
-      - name: Build native knmollpy APK
-        run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
+      - name: Build release knmollpy APK
+        run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleRelease
       - name: Verify APK package, version and build signature
         run: |
           set -euo pipefail
-          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
+          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/release/app-release-unsigned.apk"
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='16' versionName='2.13-debug'"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='16' versionName='2.13'"
       - name: Stage APK and Android signer for private final signing
         run: |
           set -euo pipefail
-          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
+          APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/release/app-release-unsigned.apk"
           TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           mkdir -p "$RUNNER_TEMP/catalog-apk/lib"
           cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
