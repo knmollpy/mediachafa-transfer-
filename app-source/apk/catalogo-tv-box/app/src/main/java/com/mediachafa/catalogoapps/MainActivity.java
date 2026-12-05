@@ -59,6 +59,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -88,7 +90,7 @@ public class MainActivity extends Activity {
     private int page=1;
     private DownloadManager dm;
     private boolean loading=false;
-    private volatile java.util.Set<String> installedLabels=java.util.Collections.emptySet();
+    private volatile java.util.Set<String> installedPackages=java.util.Collections.emptySet();
     private volatile boolean installedScanRunning=false;
     private volatile boolean installedRescanRequested=false;
 
@@ -292,7 +294,7 @@ public class MainActivity extends Activity {
         TextView name=text(a.name,11,0xfff5f7fa,true);name.setGravity(Gravity.CENTER);name.setMaxLines(3);name.setMinHeight(dp(42));name.setPadding(dp(1),0,dp(1),0);card.addView(name,new LinearLayout.LayoutParams(-1,-2));
         TextView cat=text(categoryName(a.categoryId),9,0xffaebfd0,false);cat.setGravity(Gravity.CENTER);cat.setSingleLine(true);cat.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams catLp=new LinearLayout.LayoutParams(-1,dp(20));catLp.topMargin=dp(3);card.addView(cat,catLp);
-        boolean installed=isInstalled(a);TextView state=text(installed?"INSTALADA":"NO INSTALADA",8,installed?0xff73f0a8:0xffff8294,true);
+        boolean installed=isInstalled(a);boolean known=!packageNameFor(a).isEmpty();TextView state=text(installed?"INSTALADA":(known?"NO INSTALADA":"SIN VERIFICAR"),8,installed?0xff73f0a8:(known?0xffff8294:0xffffcc83),true);
         state.setGravity(Gravity.CENTER);state.setPadding(0,dp(5),0,dp(5));state.setBackground(bg(installed?0xff163d32:0xff402a31,installed?0xff477b68:0xff8b5b64,7));
         LinearLayout.LayoutParams st=new LinearLayout.LayoutParams(-1,dp(25));st.topMargin=dp(4);card.addView(state,st);
         LinearLayout actions=new LinearLayout(this);actions.setOrientation(LinearLayout.HORIZONTAL);
@@ -306,24 +308,23 @@ public class MainActivity extends Activity {
         icon.setOnClickListener(v->{long now=System.currentTimeMillis();Object old=icon.getTag();long last=old instanceof Long?(Long)old:0;if(now-last<360)showPhoto(a);icon.setTag(now);});
         return card;
     }
-    private boolean isInstalled(AppItem a){
-        if(a.packageName!=null&&!a.packageName.trim().isEmpty()
-                &&installedLabels.contains("pkg:"+normalize(a.packageName)))return true;
-        String target=normalize(a.name);
-        if(target.length()<3)return false;
-        for(String value:installedLabels){
-            if(value.startsWith("pkg:"))continue;
-            if(target.equals(value)||target.startsWith(value)||value.startsWith(target))return true;
-            String rawName=a.name==null?"":a.name.trim();
-            int split=rawName.indexOf(' ');
-            if(split>2){
-                String brand=normalize(rawName.substring(0,split));
-                if(brand.length()>=4&&(value.equals(brand)||value.startsWith(brand)||brand.startsWith(value)))return true;
-            }
-        }
-        return false;
+    private String downloadSource(AppItem app){
+        String url=app.downloadUrl!=null&&!app.downloadUrl.trim().isEmpty()
+            ?app.downloadUrl.trim():STORAGE+app.id+"?kind=apk";
+        return url+"|"+app.size;
     }
-
+    private String packageNameFor(AppItem app){
+        String source=downloadSource(app);
+        String detected=prefs.getString("pkgactual."+app.id,"");
+        String detectedSource=prefs.getString("pkgsrc."+app.id,"");
+        if(!detected.trim().isEmpty()&&source.equals(detectedSource))return detected.trim();
+        return app.packageName==null?"":app.packageName.trim();
+    }
+    private boolean isInstalled(AppItem app){
+        String packageName=packageNameFor(app);
+        return !packageName.isEmpty()
+            &&installedPackages.contains(packageName.toLowerCase(Locale.ROOT));
+    }
     private void refreshInstalledApps(){
         if(isFinishing())return;
         if(installedScanRunning){installedRescanRequested=true;return;}
@@ -334,36 +335,33 @@ public class MainActivity extends Activity {
             android.content.pm.PackageManager pm=getPackageManager();
             try{
                 for(android.content.pm.PackageInfo info:pm.getInstalledPackages(0)){
-                    if(info.packageName!=null)found.add("pkg:"+normalize(info.packageName));
-                    if(info.applicationInfo!=null){
-                        try{String label=normalize(info.applicationInfo.loadLabel(pm).toString());if(!label.isEmpty())found.add(label);}
-                        catch(Exception ignored){}
-                    }
-                }
-            }catch(Exception ignored){}
-            try{
-                for(android.content.pm.ApplicationInfo info:pm.getInstalledApplications(0)){
-                    if(info.packageName!=null)found.add("pkg:"+normalize(info.packageName));
-                    try{String label=normalize(info.loadLabel(pm).toString());if(!label.isEmpty())found.add(label);}
-                    catch(Exception ignored){}
+                    if(info.packageName!=null)found.add(info.packageName.toLowerCase(Locale.ROOT));
                 }
             }catch(Exception ignored){}
             for(AppItem app:catalogSnapshot){
-                if(app.packageName==null||app.packageName.trim().isEmpty())continue;
-                try{pm.getPackageInfo(app.packageName.trim(),0);found.add("pkg:"+normalize(app.packageName));}
-                catch(Exception ignored){}
+                String packageName=packageNameFor(app);
+                if(packageName.isEmpty())continue;
+                try{
+                    pm.getPackageInfo(packageName,0);
+                    found.add(packageName.toLowerCase(Locale.ROOT));
+                }catch(Exception ignored){}
             }
-            installedLabels=java.util.Collections.unmodifiableSet(found);
+            installedPackages=java.util.Collections.unmodifiableSet(found);
             runOnUiThread(()->{
                 installedScanRunning=false;
                 if(!isFinishing()){
                     render();
-                    if(installedRescanRequested){installedRescanRequested=false;refreshInstalledApps();}
+                    if(installedRescanRequested){
+                        installedRescanRequested=false;
+                        refreshInstalledApps();
+                    }
                 }
             });
         });
     }
-    private String normalize(String value){return value==null?"":value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");}
+    private String normalize(String value){
+        return value==null?"":value.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]","");
+    }
     private void openGithubProfile(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse("https://github.com/knmollpy")));}
         catch(Exception e){Toast.makeText(this,"No se pudo abrir GitHub",Toast.LENGTH_SHORT).show();}
@@ -458,9 +456,171 @@ public class MainActivity extends Activity {
         private void fitImage(){if(getDrawable()!=null&&getWidth()>0&&getHeight()>0){float sx=(float)getWidth()/getDrawable().getIntrinsicWidth(),sy=(float)getHeight()/getDrawable().getIntrinsicHeight();float fit=Math.min(sx,sy);matrix.setScale(fit,fit);matrix.postTranslate((getWidth()-getDrawable().getIntrinsicWidth()*fit)/2f,(getHeight()-getDrawable().getIntrinsicHeight()*fit)/2f);setImageMatrix(matrix);scale=1f;}}
     }
     private void loadImage(String id,String kind,ImageView view){BitmapCache cached=imageCache.get(id);if(cached!=null&&cached.bitmap!=null){view.setImageBitmap(cached.bitmap);return;}io.execute(()->{try{android.graphics.Bitmap bmp=android.graphics.BitmapFactory.decodeStream(new URL(STORAGE+URLEncoder.encode(id,"UTF-8")+"?kind="+kind).openStream());if(bmp!=null){BitmapCache c=new BitmapCache();c.bitmap=bmp;imageCache.put(id,c);runOnUiThread(()->view.setImageBitmap(bmp));}}catch(Exception ignored){}});}
-    private void startDownload(AppItem a,Button button,ProgressBar progress){long old=prefs.getLong("dl."+a.id,-1);if(old>0){DownloadManager.Query q=new DownloadManager.Query().setFilterById(old);android.database.Cursor c=dm.query(q);boolean ready=false;if(c!=null){if(c.moveToFirst()){int s=c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));ready=s==DownloadManager.STATUS_SUCCESSFUL;}c.close();}if(ready){openInstaller(old);return;}}
-        try{String downloadUrl=a.downloadUrl!=null&&!a.downloadUrl.trim().isEmpty()?a.downloadUrl:STORAGE+a.id+"?kind=apk";Uri uri=Uri.parse(downloadUrl);if(!"https".equalsIgnoreCase(uri.getScheme()))throw new IllegalArgumentException("El enlace debe usar HTTPS");DownloadManager.Request req=new DownloadManager.Request(uri);req.setTitle("Descargando "+a.name);req.setDescription("knmollpy · Catálogo de aplicaciones");String path=uri.getPath()==null?"":uri.getPath();String ext=path.contains(".")?path.substring(path.lastIndexOf(".")).toLowerCase(Locale.ROOT):".apk";if(!ext.matches("\\.(apk|zip|7z|rar|tar|gz)$"))ext=".apk";req.setMimeType(ext.equals(".apk")?"application/vnd.android.package-archive":"application/octet-stream");req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);req.setAllowedOverMetered(true);String file="knmollpy_"+a.name.replaceAll("[^A-Za-z0-9._-]","_")+ext;if(Build.VERSION.SDK_INT>=29)req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,file);else req.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,file);long id=dm.enqueue(req);prefs.edit().putLong("dl."+a.id,id).apply();button.setText("0%");progress.setVisibility(View.VISIBLE);boolean archive=downloadUrl.toLowerCase(Locale.ROOT).matches(".*\\.(zip|7z|rar|tar|gz)(?:[?#].*)?$");pollDownload(id,button,progress,archive);}catch(Exception e){Toast.makeText(this,"No se pudo iniciar la descarga",Toast.LENGTH_LONG).show();}}
-    private void pollDownload(long id,Button button,ProgressBar progress,boolean archive){handler.post(new Runnable(){public void run(){DownloadManager.Query q=new DownloadManager.Query().setFilterById(id);android.database.Cursor c=dm.query(q);if(c==null)return;try{if(!c.moveToFirst())return;int status=c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));long got=c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),total=c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));if(status==DownloadManager.STATUS_SUCCESSFUL){progress.setProgress(100);if(archive){button.setText("Descargado");Toast.makeText(MainActivity.this,"Archivo descargado. Está en la carpeta Descargas.",Toast.LENGTH_LONG).show();}else{button.setText("Instalar");openInstaller(id);}return;}if(status==DownloadManager.STATUS_FAILED){button.setText("Reintentar");Toast.makeText(MainActivity.this,"Falló la descarga",Toast.LENGTH_SHORT).show();return;}int pct=total>0?(int)(got*100/total):0;progress.setVisibility(View.VISIBLE);progress.setProgress(pct);button.setText(pct+"%");handler.postDelayed(this,650);}finally{c.close();}}});}
+    private void startDownload(AppItem app,Button button,ProgressBar progress){
+        String downloadUrl=app.downloadUrl!=null&&!app.downloadUrl.trim().isEmpty()
+            ?app.downloadUrl.trim():STORAGE+app.id+"?kind=apk";
+        String lowerUrl=downloadUrl.toLowerCase(Locale.ROOT);
+        boolean archive=lowerUrl.matches(".*\\.(zip|7z|rar|tar|gz)(?:[?#].*)?$");
+        String source=downloadSource(app);
+        long old=prefs.getLong("dl."+app.id,-1);
+        String oldSource=prefs.getString("dl-src."+app.id,"");
+        if(old>0&&source.equals(oldSource)){
+            DownloadManager.Query query=new DownloadManager.Query().setFilterById(old);
+            android.database.Cursor cursor=dm.query(query);
+            boolean ready=false;
+            if(cursor!=null){
+                try{
+                    if(cursor.moveToFirst()){
+                        int status=cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                        ready=status==DownloadManager.STATUS_SUCCESSFUL;
+                        if(status==DownloadManager.STATUS_FAILED){
+                            prefs.edit().remove("dl."+app.id).remove("dl-src."+app.id).apply();
+                        }
+                    }
+                }catch(Exception ignored){}
+                finally{cursor.close();}
+            }
+            if(ready){
+                if(archive){
+                    button.setText("Descargado");
+                    Toast.makeText(this,"Archivo descargado. Está en la carpeta Descargas.",Toast.LENGTH_LONG).show();
+                }else{
+                    openDownloadedApk(app,old,button);
+                }
+                return;
+            }
+        }else if(old>0){
+            prefs.edit().remove("dl."+app.id).remove("dl-src."+app.id).apply();
+        }
+        try{
+            Uri uri=Uri.parse(downloadUrl);
+            if(!"https".equalsIgnoreCase(uri.getScheme()))
+                throw new IllegalArgumentException("El enlace debe usar HTTPS");
+            DownloadManager.Request request=new DownloadManager.Request(uri);
+            request.setTitle("Descargando "+app.name);
+            request.setDescription("knmollpy · Catálogo de aplicaciones");
+            String path=uri.getPath()==null?"":uri.getPath();
+            String extension=path.contains(".")?path.substring(path.lastIndexOf(".")).toLowerCase(Locale.ROOT):".apk";
+            if(!extension.matches("\\.(apk|zip|7z|rar|tar|gz)$"))extension=".apk";
+            request.setMimeType(extension.equals(".apk")
+                ?"application/vnd.android.package-archive":"application/octet-stream");
+            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+            request.setAllowedOverMetered(true);
+            String file="knmollpy_"+app.name.replaceAll("[^A-Za-z0-9._-]","_")+extension;
+            if(Build.VERSION.SDK_INT>=29)
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS,file);
+            else
+                request.setDestinationInExternalFilesDir(this,Environment.DIRECTORY_DOWNLOADS,file);
+            long id=dm.enqueue(request);
+            prefs.edit().putLong("dl."+app.id,id).putString("dl-src."+app.id,source).apply();
+            button.setText("0%");
+            progress.setProgress(0);
+            progress.setVisibility(View.VISIBLE);
+            pollDownload(id,app,button,progress,archive);
+        }catch(Exception error){
+            Toast.makeText(this,"No se pudo iniciar la descarga. Revisá el enlace.",Toast.LENGTH_LONG).show();
+        }
+    }
+    private void pollDownload(long id,AppItem app,Button button,ProgressBar progress,boolean archive){
+        handler.post(new Runnable(){
+            public void run(){
+                DownloadManager.Query query=new DownloadManager.Query().setFilterById(id);
+                android.database.Cursor cursor=dm.query(query);
+                if(cursor==null){
+                    handler.postDelayed(this,1000);
+                    return;
+                }
+                try{
+                    if(!cursor.moveToFirst())return;
+                    int status=cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+                    long downloaded=cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                    long total=cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                    if(status==DownloadManager.STATUS_SUCCESSFUL){
+                        progress.setProgress(100);
+                        if(archive){
+                            button.setText("Descargado");
+                            Toast.makeText(MainActivity.this,"Archivo descargado. Está en la carpeta Descargas.",Toast.LENGTH_LONG).show();
+                        }else{
+                            openDownloadedApk(app,id,button);
+                        }
+                        return;
+                    }
+                    if(status==DownloadManager.STATUS_FAILED){
+                        prefs.edit().remove("dl."+app.id).remove("dl-src."+app.id).apply();
+                        button.setText("Reintentar");
+                        int reason=cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+                        Toast.makeText(MainActivity.this,"Falló la descarga (código "+reason+"). Revisá el enlace e intentá otra vez.",Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    int percent=total>0?(int)(downloaded*100/total):0;
+                    progress.setVisibility(View.VISIBLE);
+                    progress.setProgress(percent);
+                    button.setText(percent+"%");
+                    handler.postDelayed(this,650);
+                }finally{
+                    cursor.close();
+                }
+            }
+        });
+    }
+    private String readPackageNameFromDownload(long id){
+        DownloadManager.Query query=new DownloadManager.Query().setFilterById(id);
+        android.database.Cursor cursor=dm.query(query);
+        String localPath=null;
+        if(cursor!=null){
+            try{
+                if(cursor.moveToFirst()){
+                    int column=cursor.getColumnIndex(DownloadManager.COLUMN_LOCAL_FILENAME);
+                    if(column>=0)localPath=cursor.getString(column);
+                }
+            }catch(Exception ignored){}
+            finally{cursor.close();}
+        }
+        if(localPath!=null&&!localPath.trim().isEmpty()){
+            try{
+                android.content.pm.PackageInfo info=getPackageManager().getPackageArchiveInfo(localPath,0);
+                return info==null||info.packageName==null?"":info.packageName;
+            }catch(Exception ignored){}
+        }
+        Uri uri=dm.getUriForDownloadedFile(id);
+        if(uri==null)return null;
+        File temporary=null;
+        try(InputStream input=getContentResolver().openInputStream(uri)){
+            if(input==null)return null;
+            temporary=File.createTempFile("knmollpy-package-",".apk",getCacheDir());
+            try(OutputStream output=new FileOutputStream(temporary)){
+                byte[] buffer=new byte[16384];
+                int length;
+                while((length=input.read(buffer))!=-1)output.write(buffer,0,length);
+                output.flush();
+            }
+            android.content.pm.PackageInfo info=getPackageManager().getPackageArchiveInfo(temporary.getAbsolutePath(),0);
+            return info==null||info.packageName==null?"":info.packageName;
+        }catch(Exception ignored){
+            return null;
+        }finally{
+            if(temporary!=null)temporary.delete();
+        }
+    }
+    private void openDownloadedApk(AppItem app,long id,Button button){
+        String detectedPackage=readPackageNameFromDownload(id);
+        if(detectedPackage!=null&&detectedPackage.trim().isEmpty()){
+            prefs.edit().remove("dl."+app.id).remove("dl-src."+app.id).apply();
+            button.setText("Reintentar");
+            Toast.makeText(this,"El archivo descargado no es un APK válido o está incompleto. No se abrió el instalador.",Toast.LENGTH_LONG).show();
+            return;
+        }
+        if(detectedPackage!=null){
+            prefs.edit()
+                .putString("pkgactual."+app.id,detectedPackage)
+                .putString("pkgsrc."+app.id,downloadSource(app))
+                .apply();
+            refreshInstalledApps();
+        }else{
+            Toast.makeText(this,"No se pudo leer el identificador del APK; Android comprobará el archivo al instalarlo.",Toast.LENGTH_LONG).show();
+        }
+        openInstaller(id);
+    }
     private void openInstaller(long id){try{Uri uri=dm.getUriForDownloadedFile(id);if(uri==null)return;if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Permití instalar aplicaciones y volvé a tocar Instalar",Toast.LENGTH_LONG).show();return;}Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){Toast.makeText(this,"No se pudo abrir el instalador de Android",Toast.LENGTH_LONG).show();}}
     private final Runnable refreshLoop=new Runnable(){public void run(){loadCatalog();handler.postDelayed(this,12000);}};
     private final Runnable installedLoop=new Runnable(){public void run(){refreshInstalledApps();handler.postDelayed(this,30000);}};
