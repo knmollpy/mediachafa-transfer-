@@ -579,7 +579,7 @@ public class MainActivity extends Activity {
         if(localPath!=null&&!localPath.trim().isEmpty()){
             try{
                 android.content.pm.PackageInfo info=getPackageManager().getPackageArchiveInfo(localPath,0);
-                return info==null||info.packageName==null?"":info.packageName;
+                if(info!=null&&info.packageName!=null&&!info.packageName.trim().isEmpty())return info.packageName;
             }catch(Exception ignored){}
         }
         Uri uri=dm.getUriForDownloadedFile(id);
