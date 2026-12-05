@@ -1588,9 +1588,6 @@ async function openRouterQuota(token) {
 
 const ANDROID_CATALOG_OWNER_ID = "3da2624d-d1cc-49e9-a536-ed8c0c480779";
 const ANDROID_CATALOG_MODEL = "gemini-3.1-flash-lite";
-const ANDROID_CATALOG_DAILY_LIMIT = 50;
-const ANDROID_CATALOG_Cconst ANDROID_CATALOG_OWNER_ID = "3da2624d-d1cc-49e9-a536-ed8c0c480779";
-const ANDROID_CATALOG_MODEL = "gemini-3.1-flash-lite";
 const ANDROID_CATALOG_SEARCH_MODEL = "gemini-2.5-flash-lite";
 const ANDROID_CATALOG_DAILY_LIMIT = 50;
 const ANDROID_CATALOG_CLIENT_DAILY_LIMIT = 10;
@@ -1599,21 +1596,21 @@ function geminiText(data) {
   return (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("\n").trim();
 }
 function parseCatalogDecision(raw) {
-  const text = String(raw || "").trim();
+  const value = String(raw || "").trim();
   try {
-    const first = text.indexOf("{");
-    const last = text.lastIndexOf("}");
+    const first = value.indexOf("{");
+    const last = value.lastIndexOf("}");
     if (first >= 0 && last > first) {
-      const parsed = JSON.parse(text.slice(first, last + 1));
+      const parsed = JSON.parse(value.slice(first, last + 1));
       return {
         answer: String(parsed.answer || "").trim(),
         needsWebResearch: parsed.needsWebResearch === true,
-        searchQueries: Array.isArray(parsed.searchQueries) ? parsed.searchQueries.map(value => String(value).trim()).filter(Boolean).slice(0, 3) : []
+        searchQueries: Array.isArray(parsed.searchQueries) ? parsed.searchQueries.map(item => String(item).trim()).filter(Boolean).slice(0, 3) : []
       };
     }
   } catch {}
-  const needsWebResearch = /NECESITA_BUSQUEDA|BUSCAR_EN_WEB|no (?:figura|aparece|informa)|no tengo (?:datos|informaci[oó]n) suficiente/i.test(text);
-  return { answer: text, needsWebResearch, searchQueries: [] };
+  const needsWebResearch = /NECESITA_BUSQUEDA|BUSCAR_EN_WEB|no (?:figura|aparece|informa)|no tengo (?:datos|informaci[oó]n) suficiente/i.test(value);
+  return { answer: value, needsWebResearch, searchQueries: [] };
 }
 function geminiGroundingSources(candidate) {
   const chunks = candidate?.groundingMetadata?.groundingChunks || candidate?.grounding_metadata?.grounding_chunks || [];
@@ -1816,7 +1813,6 @@ async function androidCatalogChat(request, env, origin) {
     sources,
     remainingSharedToday: Math.max(0, ANDROID_CATALOG_DAILY_LIMIT - globalUsed - 1)
   }, 200, origin);
-}d - 1) }, 200, origin);
 }
 
 export default {
