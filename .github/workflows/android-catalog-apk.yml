@@ -25,7 +25,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -63,44 +62,29 @@ jobs:
           assert im.format == "WEBP" and im.size == (256, 256), (im.format, im.size)
           print("New knmollpy logo OK", im.size)
           PY
-      - name: Restore the original permanent signing identity
-        run: |
-          set -euo pipefail
-          LEGACY_COMMIT="f04e8578d9febd4b2d9b185384aa59eabf03e100"
-          KEYSTORE="$RUNNER_TEMP/knmollpy-release.keystore"
-          CONFIG="$RUNNER_TEMP/legacy-signing-config.gradle"
-          git show "$LEGACY_COMMIT:app-source/apk/catalogo-tv-box/app/knmollpy.keystore" > "$KEYSTORE"
-          git show "$LEGACY_COMMIT:app-source/apk/catalogo-tv-box/app/build.gradle" > "$CONFIG"
-          test -s "$KEYSTORE"
-          STORE_PASSWORD="$(sed -nE 's/^[[:space:]]*storePassword "([^"]+)".*/\1/p' "$CONFIG" | head -n1)"
-          KEY_ALIAS="$(sed -nE 's/^[[:space:]]*keyAlias "([^"]+)".*/\1/p' "$CONFIG" | head -n1)"
-          KEY_PASSWORD="$(sed -nE 's/^[[:space:]]*keyPassword "([^"]+)".*/\1/p' "$CONFIG" | head -n1)"
-          test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
-          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE" >> "$GITHUB_ENV"
-          echo "ANDROID_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "ANDROID_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
-      - name: Build native knmollpy APK with permanent signature
+      - name: Build native knmollpy APK
         run: gradle --no-daemon -p app-source/apk/catalogo-tv-box assembleDebug
-      - name: Verify APK package, version and permanent signature
+      - name: Verify APK package, version and build signature
         run: |
           set -euo pipefail
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
-          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          "$TOOLS/apksigner" verify --verbose --print-certs "$APK"
-          "$TOOLS/aapt" dump badging "$APK" | grep -F "package: name='com.mediachafa.catalogoapps' versionCode='15' versionName='2.12-debug'"
-          "$TOOLS/apksigner" verify --print-certs "$APK" | grep -i "50970c27732805df9e7bf8c7e8e6789b07aa5b81420365175d0937b29f6e559f"
-      - name: Stage signed APK
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -E "^package: name='com.mediachafa.catalogoapps' versionCode='15' versionName='2.12-debug'"
+      - name: Stage APK and Android signer for private final signing
         run: |
           set -euo pipefail
           APK="app-source/apk/catalogo-tv-box/app/build/outputs/apk/debug/app-debug.apk"
-          mkdir -p "$RUNNER_TEMP/catalog-apk"
-          cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy-2.12.apk"
-          sha256sum "$RUNNER_TEMP/catalog-apk/knmollpy-2.12.apk"
+          TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          mkdir -p "$RUNNER_TEMP/catalog-apk/lib"
+          cp "$APK" "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
+          cp "$TOOLS/apksigner" "$RUNNER_TEMP/catalog-apk/apksigner"
+          cp "$TOOLS/lib/apksigner.jar" "$RUNNER_TEMP/catalog-apk/lib/apksigner.jar"
+          chmod +x "$RUNNER_TEMP/catalog-apk/apksigner"
+          sha256sum "$RUNNER_TEMP/catalog-apk/knmollpy-unsigned.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: knmollpy-apk-${{ github.run_number }}
-          path: ${{ runner.temp }}/catalog-apk/knmollpy-2.12.apk
+          path: ${{ runner.temp }}/catalog-apk/
           if-no-files-found: error
           retention-days: 30
