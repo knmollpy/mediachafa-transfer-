@@ -603,23 +603,31 @@ public class MainActivity extends Activity {
         }
     }
     private void openDownloadedApk(AppItem app,long id,Button button){
-        String detectedPackage=readPackageNameFromDownload(id);
-        if(detectedPackage!=null&&detectedPackage.trim().isEmpty()){
-            prefs.edit().remove("dl."+app.id).remove("dl-src."+app.id).apply();
-            button.setText("Reintentar");
-            Toast.makeText(this,"El archivo descargado no es un APK válido o está incompleto. No se abrió el instalador.",Toast.LENGTH_LONG).show();
-            return;
-        }
-        if(detectedPackage!=null){
-            prefs.edit()
-                .putString("pkgactual."+app.id,detectedPackage)
-                .putString("pkgsrc."+app.id,downloadSource(app))
-                .apply();
-            refreshInstalledApps();
-        }else{
-            Toast.makeText(this,"No se pudo leer el identificador del APK; Android comprobará el archivo al instalarlo.",Toast.LENGTH_LONG).show();
-        }
-        openInstaller(id);
+        button.setEnabled(false);
+        button.setText("Verificando…");
+        io.execute(()->{
+            String detectedPackage=readPackageNameFromDownload(id);
+            runOnUiThread(()->{
+                if(isFinishing())return;
+                button.setEnabled(true);
+                if(detectedPackage!=null&&detectedPackage.trim().isEmpty()){
+                    prefs.edit().remove("dl."+app.id).remove("dl-src."+app.id).apply();
+                    button.setText("Reintentar");
+                    Toast.makeText(this,"El archivo descargado no es un APK válido o está incompleto. No se abrió el instalador.",Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if(detectedPackage!=null){
+                    prefs.edit()
+                        .putString("pkgactual."+app.id,detectedPackage)
+                        .putString("pkgsrc."+app.id,downloadSource(app))
+                        .apply();
+                    refreshInstalledApps();
+                }else{
+                    Toast.makeText(this,"No se pudo leer el identificador del APK; Android comprobará el archivo al instalarlo.",Toast.LENGTH_LONG).show();
+                }
+                openInstaller(id);
+            });
+        });
     }
     private void openInstaller(long id){try{Uri uri=dm.getUriForDownloadedFile(id);if(uri==null)return;if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));Toast.makeText(this,"Permití instalar aplicaciones y volvé a tocar Instalar",Toast.LENGTH_LONG).show();return;}Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(uri,"application/vnd.android.package-archive");i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(i);}catch(Exception e){Toast.makeText(this,"No se pudo abrir el instalador de Android",Toast.LENGTH_LONG).show();}}
     private final Runnable refreshLoop=new Runnable(){public void run(){loadCatalog();handler.postDelayed(this,12000);}};
