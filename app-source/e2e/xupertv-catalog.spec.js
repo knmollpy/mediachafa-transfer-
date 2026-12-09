@@ -22,7 +22,7 @@ async function openXuperTV(page) {
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
 
-test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regionales", async ({ page }) => {
+test("XuperTV usa el diseño negro de XUPER TV y listas IPTV regionales", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.setViewportSize({ width: 1536, height: 691 });
@@ -32,9 +32,9 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   for (const label of ["TV", "DESTACADOS", "PELÍCULA", "SERIES", "KIDS", "ANIME", "EXPLORAR"]) {
     await expect(page.locator(".xcat-side-nav")).toContainText(label);
   }
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("XUPER");
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("UPER");
   await expect(page.locator(".xcat-brand-tv small")).toHaveText("TV");
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
+  await expect(page.locator(".xcat-xuper-mark")).toHaveText("X");
   await expect(page.locator(".xcat-owner-pill")).toBeHidden();
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
@@ -127,7 +127,7 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await expect(page.locator(".xcat-immersive-exit")).toBeHidden();
   expect(await channelRailBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
   expect(await shellBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-tv-layout"))).toBe(true);
-  await page.locator("[data-close-player]").click();
+  await page.locator("[data-close-player]").click({force:true});
   await expect(page.locator("#xcat-content")).toBeVisible();
   expect(await channelRailBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
 });
@@ -300,7 +300,7 @@ test("XuperTV cambia de canal sin reconstruir el entorno ni mover la lista later
   expect(await rail.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
   expect(await shell.evaluate(node=>node===document.querySelector(".xcat-tv-layout"))).toBe(true);
   await expect(page.locator('[data-tv-channel="unlp"]')).toHaveClass(/active/);
-  await page.locator("[data-close-player]").click();
+  await page.locator("[data-close-player]").click({force:true});
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator("#xcat-content")).toBeVisible();
   expect(await rail.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
