@@ -1157,3 +1157,5 @@
 
 /* Let the full-width system bar anchor to the three-column TV canvas. */
 #xupertv-root .xcat-main-column{position:static!important}
+
+#xupertv-root .xcat-rotate-action{min-height:42px;margin-top:7px;padding:10px 18px;font-size:11px}
