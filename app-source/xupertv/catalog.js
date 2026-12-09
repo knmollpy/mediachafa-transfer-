@@ -1558,7 +1558,7 @@
       }
       if(button.dataset.userMediaPlay) {
         const item=state.userMedia.find(entry=>entry.id===button.dataset.userMediaPlay);
-        if(item){enterPlaybackFullscreen();void playUserMedia(item);}
+        if(item)void playUserMedia(item);
         return;
       }
       if(button.dataset.userMediaRemove) {
