@@ -69,6 +69,16 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await page.locator('[data-load-argentina="country"]').click();
   await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal de prueba comunitario" })).toHaveCount(1);
 
+  await page.route("https://iptv-org.github.io/iptv/cities/arlpg.m3u", route =>
+    route.fulfill({
+      status: 200,
+      contentType: "audio/x-mpegurl",
+      body: '#EXTM3U\\n#EXTINF:-1 group-title="La Plata",Canal local de prueba\\nhttps://streams.example.test/laplata.m3u8\\n'
+    })
+  );
+  await page.locator('[data-load-argentina="laplata"]').click();
+  await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal local de prueba" })).toHaveCount(1);
+
   await page.locator(".xcat-sidebar-connect").click();
   await expect(page.locator("#xcat-source-sheet")).toBeVisible();
   await expect(page.locator("#xcat-xtream-form")).toBeAttached();
