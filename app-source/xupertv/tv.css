@@ -1707,3 +1707,13 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-channel-copy strong{font-size:7px!important}
   #xupertv-root .xcat-channel-copy small{font-size:6px!important}
 }
+
+
+/* Quiet playback UI: hide routine action toasts and duplicate now-playing labels. */
+#xupertv-root .xcat-system-toast,
+#xupertv-root .xcat-status-top,
+#xupertv-root .xt-status,
+#xupertv-root .xt-now-playing,
+#xupertv-root .xcat-rotate-hint {
+  display: none !important;
+}
