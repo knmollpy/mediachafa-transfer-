@@ -410,7 +410,7 @@
       url.searchParams.set("action","resolve");
       url.searchParams.set("id",id);
       const data=await fetchJson(url.href);
-      if(!data.streamUrl||!/^https:\/\/i.test(data.streamUrl))throw new Error("No encontramos un video directo compatible para esta película.");
+      if(!data.streamUrl||!/^https:\/\//i.test(data.streamUrl))throw new Error("No encontramos un video directo compatible para esta película.");
       state.sourceLabel="Internet Archive";
       await startPlayback(data.streamUrl,item.title||data.title,"Internet Archive · "+(data.licenseLabel||"Licencia abierta"),{
         minimumDurationSeconds:180
