@@ -897,7 +897,7 @@
     state.immersiveHistoryGuard=false;state.playbackImmersive=false;
     state.playerVisible=false;state.livePlaying=null;
     state.detail=null;state.detailBusy=false;state.detailError="";
-    root.classList.remove("is-video-fullscreen");
+    root.classList.remove("is-video-fullscreen","is-fullscreen","is-landscape-fallback");
     document.documentElement.classList.remove("xcat-video-lock");
     document.body.classList.remove("xcat-video-lock");
     if(document.fullscreenElement===root){try{await document.exitFullscreen();}catch{}}
