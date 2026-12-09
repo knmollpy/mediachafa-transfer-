@@ -832,7 +832,7 @@
     return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player">'+
       '<div class="xcat-player-frame"><video id="xt-video" controls playsinline webkit-playsinline preload="metadata" controlslist="nodownload"></video>'+idle+'</div>'+
       '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"KNMOLLPY")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
-      '<div class="xcat-player-controls">'+officialLink+'<button class="xcat-secondary xcat-player-landscape" type="button" data-toggle-fullscreen aria-label="Cambiar a modo horizontal" title="Ver en horizontal">↻ Horizontal</button><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa" title="Pantalla completa">⛶</button>'+
+      '<div class="xcat-player-controls">'+officialLink+'<button class="xcat-secondary xcat-player-landscape" type="button" data-toggle-landscape aria-label="Cambiar a modo horizontal" title="Ver en horizontal">↻ Horizontal</button><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa" title="Pantalla completa">⛶</button>'+
       '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+' aria-label="Detener reproducción" title="Detener">×</button></div></div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
       '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
@@ -1237,9 +1237,19 @@
     if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
     void stopPlaybackInPlace();
   }
-  async function toggleXuperFullscreen() {
+  async function toggleXuperFullscreen(requestLandscape=false) {
     const active=root.classList.contains("is-fullscreen")||document.fullscreenElement===root;
     if(active){
+      // Si el usuario eligió expresamente horizontal, no salir del modo
+      // completo: intentar únicamente girar el dispositivo.
+      if(requestLandscape){
+        try{
+          if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
+            await window.screen.orientation.lock("landscape");
+        }catch(_error){}
+        syncFullscreenButton();
+        return;
+      }
       root.classList.remove("is-fullscreen");
       if(document.fullscreenElement===root){
         try{await document.exitFullscreen();}catch(_error){}
@@ -1249,8 +1259,8 @@
       return;
     }
 
-    // Activar el diseño de pantalla completa inmediatamente, sin esperar el
-    // cambio de orientación ni la Fullscreen API del navegador.
+    // Pantalla completa conserva la orientación actual; el giro solo se pide
+    // cuando se pulsa el botón específico "Horizontal".
     root.classList.add("is-fullscreen");
     syncFullscreenButton();
 
@@ -1263,10 +1273,12 @@
         // el modo de pantalla completa CSS dentro de Xuper TV como alternativa.
       }
     }
-    try{
-      if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
-        await window.screen.orientation.lock("landscape");
-    }catch(_error){}
+    if(requestLandscape){
+      try{
+        if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
+          await window.screen.orientation.lock("landscape");
+      }catch(_error){}
+    }
     syncFullscreenButton();
   }
   async function playDetail(item) {
@@ -1361,6 +1373,7 @@
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
       if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
+      if(button.hasAttribute("data-toggle-landscape")){void toggleXuperFullscreen(true);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
@@ -1692,6 +1705,7 @@
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
       if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
+      if(button.hasAttribute("data-toggle-landscape")){void toggleXuperFullscreen(true);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
