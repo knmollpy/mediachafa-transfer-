@@ -70,8 +70,7 @@
       year:"2006",runtime:"24 min",genres:["Anime","Acción","Comedia"],
       synopsis:"Kenichi conoce a Miu y a los maestros de Ryozanpaku, dando comienzo a su entrenamiento. Episodio completo de TMS Anime Latino.",
       language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"YC0ZguDO6gg"
-    }
-,
+    },
     {
       id:"free-filmix-final-exam",type:"movie",category:"movie",title:"Examen Final (1981)",
       year:"1981",runtime:"1 h 29 min",genres:["Terror","Suspenso"],
@@ -116,13 +115,13 @@
     },
     {
       id:"free-rplay-vengar-punos",type:"movie",category:"movie",title:"Vengar Puños Errantes",
-      year:"2026",runtime:"1 h 37 min",genres:["Acción","Artes marciales"],
+      runtime:"1 h 37 min",genres:["Acción","Artes marciales"],
       synopsis:"Película completa de Jackie Chan en español latino publicada por RPLAY, canal del grupo V Channels.",
       language:"Español latino",sourceName:"RPLAY (V Channels)",freeVideoId:"8i977gTZVI0"
     },
     {
       id:"free-rplay-reventar-tapadera",type:"movie",category:"movie",title:"Reventar la Tapadera",
-      year:"2026",runtime:"1 h 44 min",genres:["Acción","Crimen","Suspenso"],
+      runtime:"1 h 44 min",genres:["Acción","Crimen","Suspenso"],
       synopsis:"Película completa de acción con Jet Li, doblada al español latino y publicada por RPLAY.",
       language:"Español latino",sourceName:"RPLAY (V Channels)",freeVideoId:"pZU278lgFng"
     },
