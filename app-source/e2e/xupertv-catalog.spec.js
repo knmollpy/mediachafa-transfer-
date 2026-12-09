@@ -22,7 +22,7 @@ async function openXuperTV(page) {
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
 
-test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regionales", async ({ page }) => {
+test("XuperTV usa el diseño negro de XUPER TV y listas IPTV regionales", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.setViewportSize({ width: 1536, height: 691 });
@@ -32,10 +32,10 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   for (const label of ["TV", "DESTACADOS", "PELÍCULA", "SERIES", "KIDS", "ANIME", "EXPLORAR"]) {
     await expect(page.locator(".xcat-side-nav")).toContainText(label);
   }
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
-  await expect(page.locator(".xcat-brand-tv small")).toHaveCount(0);
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
-  await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("UPER");
+  await expect(page.locator(".xcat-brand-tv small")).toHaveText("TV");
+  await expect(page.locator(".xcat-xuper-mark")).toHaveText("X");
+  await expect(page.locator(".xcat-owner-pill")).toBeHidden();
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-system-status")).toBeVisible();
@@ -46,7 +46,8 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   await expect(page.locator(".xcat-system-exit")).toBeVisible();
   expect(await page.locator(".xcat-topbar").evaluate(node => getComputedStyle(node).position)).toBe("absolute");
   expect(await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).display)).toBe("grid");
-  await expect(page.locator(".xcat-channel-item")).toHaveCount(4);
+  await expect(page.locator(".xcat-channel-item")).toHaveCount(5);
+  await expect(page.locator('[data-tv-channel="canal10cordoba"]')).toBeVisible();
   for (const id of ["canal26", "deportv", "unlp"]) {
     await expect(page.locator('[data-tv-channel="' + id + '"]')).toBeVisible();
   }
@@ -79,7 +80,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   await expect(page.locator("#xcat-source-sheet")).toBeAttached();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".xcat-rotate-hint")).toBeVisible();
+  await expect(page.locator(".xcat-rotate-hint")).toBeHidden();
   const width = await page.locator(".xcat-tv-layout").evaluate(node => node.scrollWidth);
   const viewport = await page.evaluate(() => document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(viewport + 2);
@@ -113,14 +114,22 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await page.locator("#xcat-detail-subtitles").selectOption("es");
   await page.locator("#xcat-detail-buffer").selectOption("compatibility");
   await page.locator("#xcat-detail [data-play-detail]").click();
-  await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toBeAttached();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
-  expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).toBe("none");
-  expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).toBe("none");
-  await page.locator(".xcat-immersive-exit").click();
-  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
+  const channelRailBeforeMovie = await page.locator(".xcat-channel-rail").elementHandle();
+  const shellBeforeMovie = await page.locator(".xcat-tv-layout").elementHandle();
+  const officialEmbed = page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  await expect(officialEmbed).toBeAttached();
+  await expect(officialEmbed).toHaveAttribute("src", /controls=0/);
+  await expect(page.locator("#xcat-player-controls")).toBeVisible();
+  await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
+  expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).not.toBe("none");
+  expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).not.toBe("none");
+  await expect(page.locator(".xcat-immersive-exit")).toBeHidden();
+  expect(await channelRailBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
+  expect(await shellBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-tv-layout"))).toBe(true);
+  await page.locator("[data-close-player]").click({force:true});
+  await expect(page.locator("#xcat-content")).toBeVisible();
+  expect(await channelRailBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
 });
 test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a MediaChafa", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -136,11 +145,11 @@ test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a Med
   await page.waitForFunction(() => Boolean(window.__livePlayback));
   const playback = await page.evaluate(() => window.__livePlayback);
   expect(playback.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
-  await expect(page.locator("#xupertv-root")).toHaveClass(/is-video-fullscreen/);
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
+  await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
-  await page.locator(".xcat-immersive-exit").click();
+  await page.locator(".xcat-system-exit").click();
   await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   await expect(page.locator("#files-tab")).toHaveClass(/active/);
 });
@@ -167,15 +176,16 @@ test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", as
     "https://www.mp4upload.com/embed-test123.html"
   );
   await expect(page.locator("#xt-now-subtitle")).toContainText("Español subtitulado");
+  await page.locator("[data-close-player]").click({force:true});
+  await expect(page.locator("#xcat-user-media-form")).toBeVisible();
 
-  await page.locator('[data-go-screen="cloudstream"]').click();
   await page.locator("#xcat-user-media-title").fill("Video doblado");
   await page.locator("#xcat-user-media-server").selectOption("UPnShare");
   await page.locator("#xcat-user-media-language").selectOption("Español doblado");
   await page.locator("#xcat-user-media-url").fill("https://upnshare.com/embed/authorized-video");
   await page.locator("#xcat-user-media-form button[type=submit]").click();
-  await expect(page.locator(".xcs-user-card")).toContainText("Video doblado");
-  await expect(page.locator(".xcs-user-card")).toContainText("UPnShare");
+  await expect(page.locator("#xcat-user-media-error")).toBeEmpty();
+  await expect(page.locator(".xcs-user-card").filter({hasText:"Video doblado"})).toContainText("UPnShare");
 
   await page.locator('[data-user-media-remove]').first().click();
   await expect(page.locator(".xcs-user-card")).toHaveCount(1);
@@ -223,7 +233,7 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
   await expect(page.locator(".xcs-media-card").filter({ hasText: "Película de prueba" })).toHaveCount(1);
   await expect(page.locator(".xcs-media-card").filter({ hasText: "Quién Mató a Bruce Lee" })).toHaveCount(1);
   await expect(page.locator(".xcs-provider-card")).toHaveCount(3);
-  await expect(page.locator(".xcs-provider-card")).not.toContainText("InternetArchiveProvider");
+  await expect(page.locator(".xcs-provider-card").filter({hasText:"InternetArchiveProvider"})).toHaveCount(0);
 
   await page.locator("#xcat-user-media-title").fill("Video propio de prueba");
   await page.locator("#xcat-user-media-server").selectOption("MP4Upload");
@@ -237,6 +247,8 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
     "https://www.mp4upload.com/embed-test123.html"
   );
   await expect(page.locator("#xt-now-subtitle")).toContainText("Español subtitulado");
+  await page.locator("[data-close-player]").click({force:true});
+  await expect(page.locator(".xcs-unified")).toBeVisible();
   await page.locator("[data-user-media-remove]").click();
   await expect(page.locator(".xcs-user-card")).toHaveCount(0);
 
@@ -258,6 +270,45 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
   expect(pageErrors).toEqual([]);
 });
 
+
+
+test("XuperTV inicia Canal 10 Córdoba dentro de MediaChafa y conserva el catálogo lateral", async ({ page }) => {
+  await page.setViewportSize({ width: 1365, height: 768 });
+  await openXuperTV(page);
+  await page.evaluate(() => window.mediaChafaXuperTV.setActive(true));
+  const iframe = page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  await expect(iframe).toBeAttached();
+  await expect(iframe).toHaveAttribute("src", /live_stream.*channel=UCUzonpa3XKurQVycdMY70XQ/);
+  await expect(iframe).toHaveAttribute("src", /controls=0/);
+  await expect(page.locator('[data-tv-channel="canal10cordoba"]')).toHaveClass(/active/);
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(page.locator("#xcat-player-controls")).toBeVisible();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
+  await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
+  expect(await page.locator("#xt-video").count()).toBe(0);
+});
+
+
+test("XuperTV cambia de canal sin reconstruir el entorno ni mover la lista lateral", async ({ page }) => {
+  await page.setViewportSize({width:1536,height:691});
+  await openXuperTV(page);
+  await page.evaluate(() => {
+    window.mediaChafaTV.stop = async () => {};
+    window.mediaChafaTV.playUrl = async (url,title,group) => { window.__lastXuperPlay={url,title,group}; };
+    window.mediaChafaXuperTV.setActive(true);
+  });
+  const rail=await page.locator(".xcat-channel-rail").elementHandle();
+  const shell=await page.locator(".xcat-tv-layout").elementHandle();
+  await page.locator('[data-tv-channel="unlp"]').click();
+  await expect.poll(()=>page.evaluate(()=>window.__lastXuperPlay&&window.__lastXuperPlay.title)).toBe("TV Universidad · UNLP");
+  expect(await rail.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
+  expect(await shell.evaluate(node=>node===document.querySelector(".xcat-tv-layout"))).toBe(true);
+  await expect(page.locator('[data-tv-channel="unlp"]')).toHaveClass(/active/);
+  await page.locator("[data-close-player]").click({force:true});
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(page.locator("#xcat-content")).toBeVisible();
+  expect(await rail.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
+});
 
 test("XuperTV usa MPEG-TS para señales Xtream .ts en lugar de reproducir sólo audio", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });

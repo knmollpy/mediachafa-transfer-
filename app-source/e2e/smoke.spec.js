@@ -75,7 +75,7 @@ test("Beta coloca el interruptor del equipo dentro de Ajustes, fuera del composi
   await expect(page.locator("#beta-form .beta-mode-select")).toHaveCount(0);
   await expect(settings.locator("#beta-team-enabled")).toBeAttached();
   const modelSelect = settings.locator("#beta-image-editor-model");
-  await expect(modelSelect.locator("option")).toHaveCount(2);
+  await expect(modelSelect.locator("option")).toHaveCount(4);
   await expect(modelSelect.locator('option[value="mossImage"]')).toHaveCount(1);
   await expect(modelSelect.locator('option[value="qwen21alt"], option[value="aioQwen"]')).toHaveCount(0);
 

@@ -251,7 +251,7 @@
     @media(max-width:700px){#android-reports-toggle{width:100%;justify-content:center}.android-inbox{padding:11px}.android-inbox-head{align-items:flex-start;flex-wrap:wrap}}
     
 </style>
-  <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=15">
+  <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=17">
 </head>
 <body>
   <section id="login" class="login-screen">
@@ -1067,6 +1067,7 @@ async function loadGoogleDriveStatus() {
       $('#downloader-tab').classList.toggle('active',downloaderActive);
       $('#tv-tab').classList.toggle('active',tvActive);
       if(window.mediaChafaTV)window.mediaChafaTV.setActive(tvActive);
+      if(window.mediaChafaXuperTV)window.mediaChafaXuperTV.setActive(tvActive);
       $('#beta-tab').classList.toggle('active',betaActive);
       $('#dm-panel').classList.toggle('hidden',view!=='dm'); $('#dm-tab').classList.toggle('active',view==='dm'); $('#dm-top-button').classList.toggle('active',view==='dm');
     }
@@ -2085,7 +2086,7 @@ async function loadGoogleDriveStatus() {
 <script src="/app-source/beta-visual-check.js?v=20261107-fotos" defer></script>
   <script src="/app-source/beta.js?v=20261121-multi-vision-final" defer></script>
   <script src="/app-source/xupertv/tv.js?v=8" defer></script>
-  <script src="/app-source/xupertv/catalog.js?v=24" defer></script>
+  <script src="/app-source/xupertv/catalog.js?v=26" defer></script>
   <style id="mobile-fit">
     /* Ajuste para celulares y tablets: nada debe ser más ancho que la pantalla. */
     @media(max-width:860px){
