@@ -638,7 +638,7 @@
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · XuperTV · Señales de emisoras y fuentes públicas.</footer></main></section>'+
-      renderArgentinaChannels()+'<div class="xcat-rotate-hint" aria-hidden="true"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>XuperTV est&aacute; diseñado para verse en horizontal.</small></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>XuperTV est&aacute; diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
