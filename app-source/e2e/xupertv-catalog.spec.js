@@ -16,6 +16,8 @@ async function openXuperTV(page) {
     document.querySelector("#login")?.classList.add("hidden");
     document.querySelector("#app")?.classList.remove("hidden");
     document.querySelector("#tv-panel")?.classList.remove("hidden");
+    document.querySelector("#files-tab")?.classList.remove("active");
+    document.querySelector("#tv-tab")?.classList.add("active");
   });
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
