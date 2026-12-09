@@ -139,6 +139,21 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
   await expect(page.locator(".xcs-provider-card")).toHaveCount(3);
   await expect(page.locator(".xcs-provider-card")).not.toContainText("InternetArchiveProvider");
 
+  await page.locator("#xcat-user-media-title").fill("Video propio de prueba");
+  await page.locator("#xcat-user-media-server").selectOption("MP4Upload");
+  await page.locator("#xcat-user-media-language").selectOption("Español subtitulado");
+  await page.locator("#xcat-user-media-url").fill("https://www.mp4upload.com/embed-test123.html");
+  await page.locator("#xcat-user-media-form button[type=submit]").click();
+  await expect(page.locator(".xcs-user-card")).toContainText("Video propio de prueba");
+  await page.locator("[data-user-media-play]").click();
+  await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toHaveAttribute(
+    "src",
+    "https://www.mp4upload.com/embed-test123.html"
+  );
+  await expect(page.locator("#xt-now-subtitle")).toContainText("Español subtitulado");
+  await page.locator("[data-user-media-remove]").click();
+  await expect(page.locator(".xcs-user-card")).toHaveCount(0);
+
   await page.evaluate(() => {
     window.__xuperPlay = null;
     window.mediaChafaTV.playUrl = async (url, title, group) => {
