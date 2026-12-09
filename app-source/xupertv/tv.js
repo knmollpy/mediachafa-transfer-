@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { channels: [], current: null, hls: null, shaka: null, favorites: new Set(), category: "all", query: "", lowResource: false, active: false, sourceName: "" };
+  const state = { channels: [], current: null, hls: null, shaka: null, favorites: new Set(), category: "all", query: "", lowResource: false, active: false, sourceName: "", trackHandler: null };
 
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
@@ -136,6 +136,85 @@
     const path = new URL(url).pathname.toLowerCase();
     return path.endsWith(".m3u8") ? "hls" : path.endsWith(".mpd") ? "dash" : "file";
   }
+  function trackLabel(track, index, kind) {
+    const language = String(track && (track.lang || track.language || track.languageCode) || "").trim();
+    const name = String(track && (track.name || track.label || track.roles && track.roles[0]) || "").trim();
+    const code = language ? " (" + language + ")" : "";
+    return (name || language || ((kind === "audio" ? "Audio " : "Subtítulos ") + (index + 1))) + (name && language && !name.toLowerCase().includes(language.toLowerCase()) ? code : "");
+  }
+  function getTracks() {
+    const video = $("xt-video");
+    let audio = [], subtitles = [];
+    if (state.hls) {
+      audio = (state.hls.audioTracks || []).map((track, index) => ({
+        index, label: trackLabel(track, index, "audio"), selected: index === state.hls.audioTrack
+      }));
+      subtitles = (state.hls.subtitleTracks || []).map((track, index) => ({
+        index, label: trackLabel(track, index, "subtitle"), selected: index === state.hls.subtitleTrack
+      }));
+    } else if (state.shaka) {
+      const variants = state.shaka.getVariantTracks ? state.shaka.getVariantTracks() : [];
+      const seen = new Set();
+      audio = variants.map((track, index) => ({ track, index })).filter(({track}) => {
+        const key = String(track.audioId || track.language || track.label || "audio");
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      }).map(({track,index}) => ({
+        index, label: trackLabel(track,index,"audio") + (track.height ? " · " + track.height + "p" : ""),
+        selected: Boolean(track.active)
+      }));
+      subtitles = (state.shaka.getTextTracks ? state.shaka.getTextTracks() : []).map((track,index) => ({
+        index, label: trackLabel(track,index,"subtitle"), selected: Boolean(track.active)
+      }));
+    } else if (video) {
+      const nativeAudio = video.audioTracks;
+      if (nativeAudio) for (let i = 0; i < nativeAudio.length; i++) {
+        const track = nativeAudio[i];
+        audio.push({ index:i, label:trackLabel(track,i,"audio"), selected:Boolean(track.enabled) });
+      }
+      const nativeText = video.textTracks;
+      if (nativeText) for (let i = 0; i < nativeText.length; i++) {
+        const track = nativeText[i];
+        if (track.kind === "subtitles" || track.kind === "captions") {
+          subtitles.push({ index:i, label:trackLabel(track,i,"subtitle"), selected:track.mode === "showing" });
+        }
+      }
+    }
+    return { audio, subtitles };
+  }
+  function notifyTracks() {
+    if (typeof state.trackHandler === "function") {
+      try { state.trackHandler(getTracks()); } catch {}
+    }
+  }
+  function selectAudioTrack(index) {
+    const n = Number(index);
+    if (!Number.isInteger(n) || n < 0) return;
+    if (state.hls) { state.hls.audioTrack = n; return; }
+    if (state.shaka) {
+      const tracks = state.shaka.getVariantTracks ? state.shaka.getVariantTracks() : [];
+      if (tracks[n]) state.shaka.selectVariantTrack(tracks[n], true);
+      return;
+    }
+    const tracks = $("xt-video") && $("xt-video").audioTracks;
+    if (tracks && tracks[n]) for (let i=0;i<tracks.length;i++) tracks[i].enabled = i === n;
+    notifyTracks();
+  }
+  function selectSubtitleTrack(index) {
+    const n = Number(index);
+    if (state.hls) { state.hls.subtitleTrack = Number.isInteger(n) ? n : -1; return; }
+    if (state.shaka) {
+      if (n < 0) { state.shaka.setTextTrackVisibility(false); return; }
+      const tracks = state.shaka.getTextTracks ? state.shaka.getTextTracks() : [];
+      if (tracks[n]) { state.shaka.selectTextTrack(tracks[n]); state.shaka.setTextTrackVisibility(true); }
+      return;
+    }
+    const tracks = $("xt-video") && $("xt-video").textTracks;
+    if (tracks) for (let i=0;i<tracks.length;i++) {
+      if (tracks[i].kind === "subtitles" || tracks[i].kind === "captions") tracks[i].mode = i === n ? "showing" : "disabled";
+    }
+    notifyTracks();
+  }
   async function playChannel(channel) {
     if (!channel) return;
     const video = $("xt-video");
@@ -159,6 +238,8 @@
             maxBufferLength: state.lowResource ? 10 : 30,
             maxMaxBufferLength: state.lowResource ? 18 : 60
           });
+          state.hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, notifyTracks);
+          state.hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, notifyTracks);
           state.hls.on(Hls.Events.ERROR, (_event, data) => {
             if (data && data.fatal) status("Error al reproducir este canal. Revisá la fuente o probá otro.", "error");
           });
@@ -175,11 +256,16 @@
           retryParameters: { maxAttempts: 2, baseDelay: 500, maxDelay: 1800 }
         }});
         state.shaka.addEventListener("error", () => status("Shaka Player no pudo reproducir esta fuente DASH.", "error"));
+        state.shaka.addEventListener("trackschanged", notifyTracks);
+        state.shaka.addEventListener("texttrackschanged", notifyTracks);
         await state.shaka.load(channel.url);
       } else {
         video.src = channel.url;
       }
       if (kind !== "dash") video.load();
+      video.onloadedmetadata = notifyTracks;
+      video.onaddtrack = notifyTracks;
+      notifyTracks();
       try {
         await video.play();
         status("Reproduciendo · " + channel.name, "success");
@@ -311,7 +397,11 @@
         return playChannel({ id: "external-" + Date.now(), name: name || "Contenido", group: group || "Catálogo", url: safe });
       },
       loadPlaylist,
-      getChannels() { return state.channels.slice(); }
+      getChannels() { return state.channels.slice(); },
+      getTracks,
+      selectAudioTrack,
+      selectSubtitleTrack,
+      onTracksChanged(handler) { state.trackHandler = typeof handler === "function" ? handler : null; notifyTracks(); }
     };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
