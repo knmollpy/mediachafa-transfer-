@@ -249,6 +249,67 @@
       check();
     });
   }
+  function preferenceMatchesTrack(track, preference) {
+    const value=String(track&&(track.lang||track.language||track.languageCode||track.name||track.label)||"").toLowerCase();
+    if(!value)return false;
+    if(preference==="es-419")return /es[-_ ]?(419|mx|ar|lat)|latin|latino|espanol latino/.test(value);
+    if(preference==="es")return /(^|[^a-z])(es|spa|spanish|espanol|castellano)([^a-z]|$)/.test(value)||/es[-_]/.test(value);
+    if(preference==="original")return !/(^|[^a-z])(es|spa|spanish|espanol|castellano)([^a-z]|$)/.test(value);
+    return false;
+  }
+  function applyPlaybackPreferences(channel) {
+    const audioPref=channel&&channel.preferredAudio||"auto";
+    const subtitlePref=channel&&channel.preferredSubtitles||"auto";
+    if(state.hls) {
+      if(audioPref!=="auto"&&audioPref!=="original") {
+        const audio=state.hls.audioTracks||[];
+        const index=audio.findIndex(track=>preferenceMatchesTrack(track,audioPref));
+        if(index>=0)state.hls.audioTrack=index;
+      } else if(audioPref==="original") {
+        const audio=state.hls.audioTracks||[];
+        const index=audio.findIndex(track=>!preferenceMatchesTrack(track,"es"));
+        if(index>=0)state.hls.audioTrack=index;
+      }
+      if(subtitlePref==="off")state.hls.subtitleTrack=-1;
+      else if(subtitlePref==="es") {
+        const subtitles=state.hls.subtitleTracks||[];
+        const index=subtitles.findIndex(track=>preferenceMatchesTrack(track,"es"));
+        if(index>=0)state.hls.subtitleTrack=index;
+      }
+      notifyTracks();return;
+    }
+    if(state.shaka) {
+      const variants=state.shaka.getVariantTracks?state.shaka.getVariantTracks():[];
+      if(audioPref!=="auto") {
+        const track=variants.find(t=>preferenceMatchesTrack(t,audioPref));
+        if(track)state.shaka.selectVariantTrack(track,true);
+      }
+      const text=state.shaka.getTextTracks?state.shaka.getTextTracks():[];
+      if(subtitlePref==="off")state.shaka.setTextTrackVisibility(false);
+      else if(subtitlePref==="es") {
+        const track=text.find(t=>preferenceMatchesTrack(t,"es"));
+        if(track){state.shaka.selectTextTrack(track);state.shaka.setTextTrackVisibility(true);}
+      }
+      notifyTracks();return;
+    }
+    const video=$("xt-video");if(!video)return;
+    const audio=video.audioTracks;
+    if(audio&&audioPref!=="auto") {
+      let selected=-1;
+      for(let i=0;i<audio.length;i++)if(preferenceMatchesTrack(audio[i],audioPref)){selected=i;break;}
+      if(selected>=0)for(let i=0;i<audio.length;i++)audio[i].enabled=i===selected;
+    }
+    const subtitles=video.textTracks;
+    if(subtitles) {
+      if(subtitlePref==="off")for(let i=0;i<subtitles.length;i++)subtitles[i].mode="disabled";
+      else if(subtitlePref==="es") {
+        let selected=-1;
+        for(let i=0;i<subtitles.length;i++)if(preferenceMatchesTrack(subtitles[i],"es")){selected=i;break;}
+        if(selected>=0)for(let i=0;i<subtitles.length;i++)subtitles[i].mode=i===selected?"showing":"disabled";
+      }
+    }
+    notifyTracks();
+  }
   async function playChannel(channel) {
     if (!channel) return;
     const video = $("xt-video");
@@ -258,11 +319,18 @@
     renderChannels();
     status("Preparando " + channel.name + "…", "loading");
     await releasePlayers(true);
-    video.onloadedmetadata=notifyTracks;
-    video.onaddtrack=notifyTracks;
+    video.onloadedmetadata=()=>{notifyTracks();applyPlaybackPreferences(channel);};
+    video.onloadeddata=()=>{
+      if(video.videoWidth>0&&video.videoHeight>0)status("Imagen lista · "+channel.name,"success");
+      else if(video.readyState>=2)status("La fuente está entregando audio, pero no informó una pista de imagen.","error");
+      notifyTracks();
+    };
+    video.onaddtrack=()=>{notifyTracks();applyPlaybackPreferences(channel);};
     video.onplaying=()=>{
       if(video.parentElement)video.parentElement.classList.add("is-playing");
-      status("Reproduciendo · "+channel.name,"success");
+      if(video.videoWidth>0&&video.videoHeight>0)status("Reproduciendo · "+channel.name,"success");
+      else if(video.readyState>=2)status("La fuente comenzó a reproducir, pero no está entregando imagen.","error");
+      else status("Reproduciendo · "+channel.name,"success");
     };
     video.onwaiting=()=>{if(state.current)status("Esperando datos de "+channel.name+"…","loading");};
     video.onerror=()=>{if(state.current)status("El navegador no pudo decodificar esta señal. Probá otra fuente o canal.","error");};
@@ -274,14 +342,21 @@
         } else {
           const Hls = await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "Hls");
           if (!Hls || !Hls.isSupported()) throw new Error("Este navegador no ofrece soporte HLS compatible.");
+          const profile=channel.bufferProfile||"balanced";
+          const light=state.lowResource||profile==="light";
+          const stable=profile==="compatibility";
           state.hls = new Hls({
-            enableWorker: !state.lowResource, lowLatencyMode: false, capLevelToPlayerSize: true,
-            backBufferLength: state.lowResource ? 8 : 30,
-            maxBufferLength: state.lowResource ? 10 : 30,
-            maxMaxBufferLength: state.lowResource ? 18 : 60
+            enableWorker: !light, lowLatencyMode: false, capLevelToPlayerSize: true,
+            backBufferLength: light ? 8 : stable ? 60 : 30,
+            maxBufferLength: light ? 10 : stable ? 50 : 30,
+            maxMaxBufferLength: light ? 18 : stable ? 90 : 60,
+            maxBufferHole: 0.5,
+            manifestLoadingMaxRetry: 3,
+            levelLoadingMaxRetry: 3,
+            fragLoadingMaxRetry: 4
           });
-          state.hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, notifyTracks);
-          state.hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, notifyTracks);
+          state.hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
+          state.hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
           state.hls.on(Hls.Events.ERROR, (_event, data) => {
             if (data && data.fatal) status("Error al reproducir este canal. Revisá la fuente o probá otro.", "error");
           });
@@ -293,14 +368,19 @@
         if (!shaka || !shaka.Player) throw new Error("No se pudo iniciar Shaka Player.");
         state.shaka = new shaka.Player();
         await state.shaka.attach(video);
+        const profile=channel.bufferProfile||"balanced";
+        const light=state.lowResource||profile==="light";
+        const stable=profile==="compatibility";
         state.shaka.configure({ streaming: {
-          bufferingGoal: state.lowResource ? 12 : 30, rebufferingGoal: 2,
-          retryParameters: { maxAttempts: 2, baseDelay: 500, maxDelay: 1800 }
+          bufferingGoal: light ? 12 : stable ? 50 : 30,
+          rebufferingGoal: light ? 2 : stable ? 5 : 2,
+          retryParameters: { maxAttempts: stable ? 4 : 2, baseDelay: 500, maxDelay: 2500 }
         }});
         state.shaka.addEventListener("error", () => status("Shaka Player no pudo reproducir esta fuente DASH.", "error"));
         state.shaka.addEventListener("trackschanged", notifyTracks);
         state.shaka.addEventListener("texttrackschanged", notifyTracks);
         await state.shaka.load(channel.url);
+        applyPlaybackPreferences(channel);
       } else {
         video.src = channel.url;
       }
@@ -442,8 +522,14 @@
       playUrl(url, name, group, options) {
         const safe = safeUrl(url);
         if (!safe) return Promise.reject(new Error("La dirección del contenido no es válida."));
-        const minimumDurationSeconds=Number(options&&options.minimumDurationSeconds)||0;
-        return playChannel({ id: "external-" + Date.now(), name: name || "Contenido", group: group || "Catálogo", url: safe, minimumDurationSeconds });
+        options=options||{};
+        const minimumDurationSeconds=Number(options.minimumDurationSeconds)||0;
+        return playChannel({
+          id:"external-"+Date.now(),name:name||"Contenido",group:group||"Catálogo",url:safe,minimumDurationSeconds,
+          preferredAudio:options.preferredAudio||"auto",
+          preferredSubtitles:options.preferredSubtitles||"auto",
+          bufferProfile:options.bufferProfile||"balanced"
+        });
       },
       loadPlaylist,
       getChannels() { return state.channels.slice(); },
