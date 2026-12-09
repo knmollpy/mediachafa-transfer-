@@ -114,6 +114,31 @@
       synopsis:"Continúa la aventura de Sonic en el mundo humano. Episodio completo publicado por TMS Anime Latino.",
       language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"lrt5wk34UGg"
     },
+,
+    {
+      id:"free-rplay-vengar-punos",type:"movie",category:"movie",title:"Vengar Puños Errantes",
+      year:"2026",runtime:"1 h 37 min",genres:["Acción","Artes marciales"],
+      synopsis:"Película completa de Jackie Chan en español latino publicada por RPLAY, canal del grupo V Channels.",
+      language:"Español latino",sourceName:"RPLAY (V Channels)",freeVideoId:"8i977gTZVI0"
+    },
+    {
+      id:"free-rplay-reventar-tapadera",type:"movie",category:"movie",title:"Reventar la Tapadera",
+      year:"2026",runtime:"1 h 44 min",genres:["Acción","Crimen","Suspenso"],
+      synopsis:"Película completa de acción con Jet Li, doblada al español latino y publicada por RPLAY.",
+      language:"Español latino",sourceName:"RPLAY (V Channels)",freeVideoId:"pZU278lgFng"
+    },
+    {
+      id:"free-tms-rayearth-ep3",type:"series",category:"anime",title:"Las Guerreras Mágicas · Episodio 3",
+      year:"1994",runtime:"23 min",genres:["Anime","Aventura","Fantasía"],
+      synopsis:"Las guerreras atraviesan el Bosque del Silencio y conocen a un misterioso espadachín. Episodio oficial de TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"o2Xd9pin9oo"
+    },
+    {
+      id:"free-tms-catseye-ep2",type:"series",category:"anime",title:"Ojos de Gato · Episodio 2",
+      year:"1983",runtime:"24 min",genres:["Anime","Misterio","Acción"],
+      synopsis:"Nami y Hitomi investigan una pintura en un museo. Episodio oficial de TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"Hv8I7MPLCw4"
+    },
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
   const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId));
   const state = {
