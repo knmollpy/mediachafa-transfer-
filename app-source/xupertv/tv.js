@@ -313,6 +313,10 @@
           : "No se pudo iniciar automáticamente. Probá el botón reproducir o revisá la compatibilidad de la fuente.", "info");
       }
     } catch (error) {
+      if(channel.minimumDurationSeconds){
+        await releasePlayers(true);
+        state.current=null;
+      }
       status(error && error.message ? error.message : "No se pudo iniciar este canal.", "error");
     }
   }
