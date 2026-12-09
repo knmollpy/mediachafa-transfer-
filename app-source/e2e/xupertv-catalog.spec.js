@@ -46,7 +46,8 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   await expect(page.locator(".xcat-system-exit")).toBeVisible();
   expect(await page.locator(".xcat-topbar").evaluate(node => getComputedStyle(node).position)).toBe("absolute");
   expect(await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).display)).toBe("grid");
-  await expect(page.locator(".xcat-channel-item")).toHaveCount(4);
+  await expect(page.locator(".xcat-channel-item")).toHaveCount(5);
+  await expect(page.locator('[data-tv-channel="canal10cordoba"]')).toBeVisible();
   for (const id of ["canal26", "deportv", "unlp"]) {
     await expect(page.locator('[data-tv-channel="' + id + '"]')).toBeVisible();
   }
@@ -79,7 +80,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   await expect(page.locator("#xcat-source-sheet")).toBeAttached();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".xcat-rotate-hint")).toBeVisible();
+  await expect(page.locator(".xcat-rotate-hint")).toBeHidden();
   const width = await page.locator(".xcat-tv-layout").evaluate(node => node.scrollWidth);
   const viewport = await page.evaluate(() => document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(viewport + 2);
@@ -113,14 +114,15 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await page.locator("#xcat-detail-subtitles").selectOption("es");
   await page.locator("#xcat-detail-buffer").selectOption("compatibility");
   await page.locator("#xcat-detail [data-play-detail]").click();
-  await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toBeAttached();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
-  expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).toBe("none");
-  expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).toBe("none");
-  await page.locator(".xcat-immersive-exit").click();
-  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
+  const officialEmbed = page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  await expect(officialEmbed).toBeAttached();
+  await expect(officialEmbed).toHaveAttribute("src", /controls=0/);
+  await expect(page.locator("#xcat-player-controls")).toBeVisible();
+  await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
+  expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).not.toBe("none");
+  expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).not.toBe("none");
+  await expect(page.locator(".xcat-immersive-exit")).toBeHidden();
 });
 test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a MediaChafa", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -136,11 +138,10 @@ test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a Med
   await page.waitForFunction(() => Boolean(window.__livePlayback));
   const playback = await page.evaluate(() => window.__livePlayback);
   expect(playback.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
-  await expect(page.locator("#xupertv-root")).toHaveClass(/is-video-fullscreen/);
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
+  await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
-  await page.locator(".xcat-immersive-exit").click();
   await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   await expect(page.locator("#files-tab")).toHaveClass(/active/);
 });
@@ -258,6 +259,23 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
   expect(pageErrors).toEqual([]);
 });
 
+
+
+test("XuperTV inicia Canal 10 Córdoba dentro de MediaChafa y conserva el catálogo lateral", async ({ page }) => {
+  await page.setViewportSize({ width: 1365, height: 768 });
+  await openXuperTV(page);
+  await page.evaluate(() => window.mediaChafaXuperTV.setActive(true));
+  const iframe = page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  await expect(iframe).toBeAttached();
+  await expect(iframe).toHaveAttribute("src", /live_stream.*channel=UCUzonpa3XKurQVycdMY70XQ/);
+  await expect(iframe).toHaveAttribute("src", /controls=0/);
+  await expect(page.locator('[data-tv-channel="canal10cordoba"]')).toHaveClass(/active/);
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(page.locator("#xcat-player-controls")).toBeVisible();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
+  await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
+  expect(await page.locator("#xt-video").count()).toBe(0);
+});
 
 test("XuperTV usa MPEG-TS para señales Xtream .ts en lugar de reproducir sólo audio", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
