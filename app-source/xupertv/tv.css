@@ -1769,3 +1769,17 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root.is-fullscreen .xcat-main-column{height:100dvh!important;padding-top:43px!important}
   #xupertv-root.is-fullscreen .xcat-player-frame{max-height:calc(100dvh - 88px)!important}
 }
+
+/* El único control fullscreen de YouTube debe ser el botón integrado de Xuper TV. */
+#xupertv-root .xcat-player-frame{position:relative!important;isolation:isolate!important}
+#xupertv-root .xcat-player-frame>.xcat-official-embed{
+  position:relative!important;z-index:1!important;
+}
+#xupertv-root .xcat-player-frame>.xcat-player-fullscreen{
+  position:absolute!important;z-index:100!important;top:10px!important;right:10px!important;
+  pointer-events:auto!important;touch-action:manipulation!important;
+}
+#xupertv-root.is-fullscreen .xcat-player-frame>.xcat-player-fullscreen{
+  top:max(10px,env(safe-area-inset-top))!important;
+  right:max(10px,env(safe-area-inset-right))!important;
+}

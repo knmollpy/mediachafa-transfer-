@@ -552,7 +552,7 @@
     updatePlayerPresentation(item.title,item.server+" · "+item.language,false);
     const frame=root.querySelector(".xcat-player-frame");if(!frame)return setStatus("No se pudo abrir el reproductor.");
     const iframe=document.createElement("iframe");iframe.title=item.title+" · "+item.server;iframe.src=url;
-    iframe.allow="autoplay; fullscreen; picture-in-picture; encrypted-media";iframe.allowFullscreen=true;
+    iframe.allow="autoplay; picture-in-picture; encrypted-media";iframe.removeAttribute("allowfullscreen");
     iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
     frame.replaceChildren(iframe);
     setStatus("Abriendo el reproductor de "+item.server+" dentro de Xuper TV.");
@@ -1191,9 +1191,11 @@
     embed.searchParams.set("autoplay","1");embed.searchParams.set("playsinline","1");embed.searchParams.set("controls","1");
     embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");embed.searchParams.set("cc_lang_pref","es");
     embed.searchParams.set("enablejsapi","1");embed.searchParams.set("origin",location.origin);
+    // Desactivar el fullscreen nativo de YouTube: abre su propio reproductor vertical fuera de Xuper TV.
+    embed.searchParams.set("fs","0");
     iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-    iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
+    iframe.removeAttribute("allowfullscreen");iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
     iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
     const controls=$("xcat-track-controls");
     if(controls){controls.hidden=false;controls.innerHTML='<span class="xcat-track-label">Audio: '+esc(item.language||"Español")+'. Si ofrece otros audios o subtítulos, elegilos desde ⚙ / CC dentro del reproductor.</span>';}
@@ -1323,9 +1325,11 @@
     const embed=new URL("https://www.youtube.com/embed/live_stream");
     embed.searchParams.set("channel",channel.channelId);embed.searchParams.set("autoplay","1");
     embed.searchParams.set("playsinline","1");embed.searchParams.set("controls","1");
-    embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");iframe.src=embed.href;
+    embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");
+    // YouTube no debe poder abrir su fullscreen independiente.
+    embed.searchParams.set("fs","0");iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
-    iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";
+    iframe.removeAttribute("allowfullscreen");iframe.referrerPolicy="strict-origin-when-cross-origin";
     iframe.loading="eager";iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
     setStatus("Abriendo el directo oficial de "+channel.title+". Si YouTube indica que no está disponible, el canal no tiene un vivo público en este momento.");
   }
