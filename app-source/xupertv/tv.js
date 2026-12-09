@@ -165,6 +165,21 @@
       if (video.parentElement) video.parentElement.classList.remove("is-playing");
     }
   }
+
+  // Cambiar entre señales HLS no debe esperar una promesa: el navegador conserva
+  // así la activación del toque que permite iniciar el audio/video automáticamente.
+  function releaseHlsForSwitch(clearVideo) {
+    const video = $("xt-video");
+    if (state.hls) { try { state.hls.destroy(); } catch {} state.hls = null; }
+    state.hlsRecoveryAttempts = 0;
+    if (!video) return;
+    try { video.pause(); } catch {}
+    if (clearVideo) {
+      video.removeAttribute("src");
+      try { video.load(); } catch {}
+    }
+    if (video.parentElement) video.parentElement.classList.remove("is-playing");
+  }
   function kindOf(value) {
     const url = new URL(value);
     let path = url.pathname.toLowerCase();
@@ -360,7 +375,12 @@
     $("xt-now-subtitle").textContent = channel.group + " · Lista: " + state.sourceName;
     renderChannels();
     status("Preparando " + channel.name + "…", "loading");
-    await releasePlayers(true);
+    const kind = kindOf(channel.url);
+    if (kind === "hls" && !state.shaka && !state.mpegts) {
+      releaseHlsForSwitch(true);
+    } else {
+      await releasePlayers(true);
+    }
     video.onloadedmetadata=()=>{notifyTracks();applyPlaybackPreferences(channel);};
     video.onloadeddata=()=>{
       if(video.videoWidth>0&&video.videoHeight>0)status("Imagen lista · "+channel.name,"success");
@@ -377,7 +397,6 @@
     video.onwaiting=()=>{if(state.current)status("Esperando datos de "+channel.name+"…","loading");};
     video.onerror=()=>{if(state.current)status("El navegador no pudo decodificar esta señal. Probá otra fuente o canal.","error");};
     try {
-      const kind = kindOf(channel.url);
       if (kind === "hls") {
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
           video.src = channel.url;
@@ -482,9 +501,11 @@
         await video.play();
         status("Reproduciendo · " + channel.name, "success");
       } catch (error) {
-        status(error && error.name === "NotAllowedError"
-          ? "La fuente está preparada. Tocá reproducir en el control del video."
-          : "No se pudo iniciar automáticamente. Probá el botón reproducir o revisá la compatibilidad de la fuente.", "info");
+        const errorName = error && error.name ? error.name : "Error";
+        const detail = error && error.message ? " · " + error.message : "";
+        status(errorName === "NotAllowedError"
+          ? "El navegador bloqueó el inicio automático. Tocá ▶ en el video para habilitar la señal con sonido."
+          : "No se pudo iniciar la señal (" + errorName + "). Revisá la conexión o probá otro canal." + detail, "error");
       }
     } catch (error) {
       if(channel.minimumDurationSeconds){
@@ -627,6 +648,12 @@
       selectSubtitleTrack,
       onTracksChanged(handler) { state.trackHandler = typeof handler === "function" ? handler : null; notifyTracks(); }
     };
+    // HLS.js se descarga mientras se arma Xuper TV, no al tocar un canal.
+    // Esto evita perder la activación del usuario durante la carga del reproductor.
+    void loadScript([
+      "https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js",
+      "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"
+    ], "Hls").catch(() => {});
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
   else init();
