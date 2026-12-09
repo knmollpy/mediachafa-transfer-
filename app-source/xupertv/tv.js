@@ -260,6 +260,12 @@
     await releasePlayers(true);
     video.onloadedmetadata=notifyTracks;
     video.onaddtrack=notifyTracks;
+    video.onplaying=()=>{
+      if(video.parentElement)video.parentElement.classList.add("is-playing");
+      status("Reproduciendo · "+channel.name,"success");
+    };
+    video.onwaiting=()=>{if(state.current)status("Esperando datos de "+channel.name+"…","loading");};
+    video.onerror=()=>{if(state.current)status("El navegador no pudo decodificar esta señal. Probá otra fuente o canal.","error");};
     try {
       const kind = kindOf(channel.url);
       if (kind === "hls") {
