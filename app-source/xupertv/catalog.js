@@ -381,6 +381,27 @@
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
+  const STREAM_PROXY_HOSTS = new Set((
+    "138.121.113.175|138.121.15.230|138.59.227.20|15.204.246.24|158.172.155.130|158.172.217.18|181.78.79.131|183.giatvcdn.com|190.128.214.97|190.93.224.42|200.115.120.1|204.199.3.2|38.187.7.252|38.252.238.18|38.87.224.19|45.134.141.161|45.171.64.30|45.173.231.22|45.184.109.10|45.185.163.75|45.226.205.96|45.70.168.162|5cd577a3dd8ec.streamlock.net|5f700d5b2c46f.streamlock.net|617c5175c970b.streamlock.net|6c849fb3.wurl.com|amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv|arcast.net|bantel-cdn1.iptvperu.tv|ca.centaurychile.com|canadaremar2.todostreaming.es|canal11saltatv.unpocodeawita.workers.dev|canal8mdq.unpocodeawita.workers.dev|canaletaplus.com|canalsantaferts.argtelemax.workers.dev|cdn.40mediagroup.com|cdn.mycloudstream.io|cdn1.tvlin.net|cloud.tvomix.com|coninfo.net|edge.enhdtv.com|edgectc.com|envivo.cespalarroyito.coop|g1.mc-hor.transport.edge-access.net|g2.mc-hor.transport.edge-access.net|g4.vxral-hor.transport.edge-access.net|genexservicios.com|intelincloud01.com.ar|iptv.bitred.cl|iptv.ixfo.com.ar|lbgo.bozztv.com|live.enhdtv.com|live2.tensila.com|live20.bozztv.com|livestream.lumpentv.com.ar|livetrx01.vodgc.net|mdstrm.com|media.cdnvid.com|media.neuquen.gov.ar|micanal.ovh|mistserver.telpin.com.ar|mp.panelchs.com|nd106.republicaservers.com|ntvcanal7.com.ar|online.coopmorteros.coop|op-group1-swiftservehd-1.dens.tv|panel.host-live.com|player.videohost.click|prepublish.f.qaotic.net|proxystream.iteltv.com.ar|radiomaria.inovanex.stream|redirector.rudo.video|smt-usr-edge01.sensa.com.ar|srs.unsj.edu.ar|srv2.zcast.com.br|srv4.zcast.com.br|stmv1.voxtvhd.com.br|stmv4.voxtvhd.com.br|stmv6.voxtvhd.com.br|stmvideo3.livecastv.com|stmvideo6.livecastv.com|stratus.stream.cespi.unlp.edu.ar|stream-gtlc.telecentro.net.ar|stream.arcast.com.ar|stream.arcast.live|stream.arcast.net|stream.radiosmundiales.com|stream.t5satelital.blog|stream1.sersat.com|streamconex.com|streaming.telered.com.ar|streaming01.mikrolive.tv|streamlov.alsolnet.com|streamtv12.ddns.net|streamyes.alsolnet.com|tdcserver.com|tuvideoonline.com.ar|tv.alterna.ar|tv.mediacp.eu|tv.streamcasthd.com|unlimited1-us.dps.live|videohd.live|videostream.shockmedia.com.ar|vivo.canal3tacural.com.ar|vivo.solumedia.com|vs20.live.opencaster.com|vtm2.msinteractiva.com|w2.manasat.com|www.coninfo.net"
+  ).split("|"));
+  function streamProxyUrl(value, headers) {
+    const safe = safeHttp(value);
+    if (!safe) return "";
+    try {
+      const source = new URL(safe);
+      if (!STREAM_PROXY_HOSTS.has(source.hostname.toLowerCase())) return safe;
+      const proxy = new URL("/api/xupertv/stream", location.origin);
+      proxy.searchParams.set("url", safe);
+      const userAgent = String(headers && headers.userAgent || "").slice(0, 300);
+      const referrer = String(headers && headers.referrer || "").slice(0, 500);
+      if (userAgent && !/[\\r\\n]/.test(userAgent)) proxy.searchParams.set("ua", userAgent);
+      if (referrer && !/[\\r\\n]/.test(referrer)) proxy.searchParams.set("ref", referrer);
+      return proxy.href;
+    } catch {
+      return safe;
+    }
+  }
+
   const IPTV_PLAYLISTS = {
     argentina: { label:"Argentina", url:"https://iptv-org.github.io/iptv/countries/ar.m3u" },
     laplata: { label:"La Plata", url:"https://iptv-org.github.io/iptv/cities/arlpg.m3u" },
@@ -636,12 +657,15 @@
   async function loadArgentinaPlaylist(kind) {
     const playlist=IPTV_PLAYLISTS[kind]||IPTV_PLAYLISTS.argentina;
     state.iptvPlaylist=kind in IPTV_PLAYLISTS?kind:"argentina";
+    if(state.playerVisible)await stopPlaybackInPlace();
     state.iptvLoading=true;state.m3uLive=[];state.livePlaying=null;state.playerVisible=false;
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     updateChannelRail();renderContentOnly();
     setStatus("Cargando lista IPTV: "+playlist.label+"…");
     try{
-      const response=await fetch(playlist.url,{mode:"cors",credentials:"omit",cache:"no-store"});
+      const playlistUrl=new URL("/api/xupertv/playlist",location.origin);
+      playlistUrl.searchParams.set("source",kind);
+      const response=await fetch(playlistUrl.href,{mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("La lista respondió HTTP "+response.status+".");
       const text=await response.text();
       if(text.length>12*1024*1024)throw new Error("La lista IPTV supera el límite de 12 MB.");
@@ -651,7 +675,8 @@
       state.m3uLive=parsedChannels.map((channel,index)=>({
         id:"iptv-"+index,code:"TV",title:channel.name,
         poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
-        providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label},
+        userAgent:channel.userAgent||"",referrer:channel.referrer||"",
+        providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label,userAgent:channel.userAgent||"",referrer:channel.referrer||""},
         sourceType:"m3u",sourceLabel:"IPTV · "+playlist.label
       }));
       state.m3uMovies=[];state.m3uSeries=[];
@@ -984,7 +1009,12 @@
       const item=fromM3u(channel,/series|serie|episodio|temporada/.test(group)?"series":"movie");
       if(/series|serie|episodio|temporada/.test(group))series.push(item);
       else if(/movie|movies|pelicula|peliculas|cine|film/.test(group))movies.push(item);
-      else live.push({title:channel.name,poster:safeHttp(channel.logo),group:channel.group,providerData:{url:channel.url,sourceName:name},sourceType:"m3u"});
+      else live.push({
+        title:channel.name,poster:safeHttp(channel.logo),group:channel.group,
+        userAgent:channel.userAgent||"",referrer:channel.referrer||"",
+        providerData:{url:channel.url,sourceName:name,userAgent:channel.userAgent||"",referrer:channel.referrer||""},
+        sourceType:"m3u"
+      });
     });
     state.m3uMovies=movies;state.m3uSeries=series;state.m3uLive=live;
     updateChannelRail();
@@ -1492,7 +1522,12 @@
       state.livePlaying=channel;state.playerVisible=true;
       state.sourceLabel=channel.sourceLabel||channel.providerData&&channel.providerData.sourceName||"TV Argentina";
       updatePlayerPresentation(channel.title,channel.group||"TV en vivo",true);
-      return startPlayback(direct,channel.title,channel.group||"TV en vivo");
+      return startPlayback(direct,channel.title,channel.group||"TV en vivo",{
+        headers:{
+          userAgent:channel.userAgent||channel.providerData&&channel.providerData.userAgent||"",
+          referrer:channel.referrer||channel.providerData&&channel.providerData.referrer||""
+        }
+      });
     }
     setStatus("Esta señal no tiene una dirección de reproducción disponible.");
   }
@@ -1503,7 +1538,9 @@
     if(!window.mediaChafaTV||!window.mediaChafaTV.playUrl)return setStatus("El reproductor todavía no está disponible.");
     try{
       if(window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
-      await window.mediaChafaTV.playUrl(url,title,group,playerOptions);
+      const streamHeaders=playerOptions&&playerOptions.headers||{};
+      const playbackUrl=streamProxyUrl(url,streamHeaders);
+      await window.mediaChafaTV.playUrl(playbackUrl,title,group,playerOptions);
       renderTrackControls();
     }catch(error){setStatus(error.message||"No se pudo iniciar la reproducción.");}
   }
