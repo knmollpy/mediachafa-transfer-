@@ -1154,17 +1154,24 @@ async function loadGoogleDriveStatus() {
           const user=await getAccount();
           if(!user){notes=[];render();setStatus('Iniciá sesión con tu cuenta para ver y sincronizar tus notas.');return;}
           storageKey=keyForAccount();
-          const local=readLocal();
-          if(local.length){
-            const payload=local.map(n=>({
+          const importKey='mediachafa-quick-notes-imported:'+user.id;
+          if(localStorage.getItem(importKey)!=='1'){
+            const local=readLocal();
+            const {data:existing,error:existingError}=await client.from('quick_notes').select('client_id').eq('user_id',user.id);
+            if(existingError)throw existingError;
+            const known=new Set((existing||[]).map(row=>row.client_id));
+            const payload=local.filter(n=>!known.has(String(n.id))).map(n=>({
               user_id:user.id,
               client_id:String(n.id || (crypto.randomUUID?crypto.randomUUID():Date.now()+Math.random())),
               title:String(n.title||'').slice(0,80),
               content:n.text.slice(0,20000),
               updated_at:new Date(Number(n.updated)||Date.now()).toISOString()
             }));
-            const {error}=await client.from('quick_notes').upsert(payload,{onConflict:'user_id,client_id'});
-            if(error)throw error;
+            if(payload.length){
+              const {error}=await client.from('quick_notes').upsert(payload,{onConflict:'user_id,client_id'});
+              if(error)throw error;
+            }
+            localStorage.setItem(importKey,'1');
           }
           const {data,error}=await client.from('quick_notes').select('client_id,title,content,updated_at').eq('user_id',user.id).order('updated_at',{ascending:false});
           if(error)throw error;
