@@ -1241,6 +1241,8 @@
     if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
     state.playbackImmersive=false;
     state.immersiveHistoryGuard=false;
+    disposeYouTubePlayer();
+    state.playerKind="";
     state.playerVisible=false;
     state.livePlaying=null;
     root.classList.remove("is-video-fullscreen","is-fullscreen");
