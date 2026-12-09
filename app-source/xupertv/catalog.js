@@ -256,7 +256,10 @@
   function setStatus(message) {const node=$("xcat-status-top");if(node)node.textContent=message||"";}
   function setScreen(screen) {
     state.screen=screen;state.detail=null;state.genre="all";render();
-    if(screen==="cloudstream"&&!state.cloudArchiveReady)void loadCloudStreamArchive(true);
+    if(screen==="cloudstream"){
+      if(!state.cloudStreamReady)void loadCloudStreamPage(true);
+      void loadCloudStreamProviders();
+    }
   }
   function favButton(item) {
     const active=state.favorites.has(itemKey(item));
@@ -314,11 +317,13 @@
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
   function renderLive() {
-    const items=state.providerLive.concat(state.m3uLive);
-    if(!items.length)return '<div class="xcat-empty"><strong>TV en vivo</strong><p>Conectá un servidor o importá una lista M3U para ver canales.</p><button class="xcat-primary" type="button" data-open-source>Conectar fuente</button></div>';
-    return '<div class="xcat-page-head"><div><span class="xcat-kicker">TELEVISIÓN EN VIVO</span><h2>Canales</h2><p>'+items.length+' canales de tus fuentes</p></div></div>'+
-      '<div class="xcat-live-grid">'+items.map((c,i)=>'<button class="xcat-live-card" type="button" data-live-index="'+i+'">'+
-      (c.poster?'<img src="'+esc(c.poster)+'" alt="" loading="lazy">':'<span>TV</span>')+'<strong>'+esc(c.title)+'</strong><small>'+esc(c.group||"En vivo")+'</small></button>').join("")+'</div>';
+    const selected=state.livePlaying;
+    return '<section class="xcat-tv-info"><span class="xcat-kicker">TELEVISIÓN EN VIVO · ARGENTINA</span><h2>'+(selected?esc(selected.title):"Elegí una señal para empezar")+'</h2>'+
+      '<p>'+(selected?"Estás viendo una señal de "+esc(selected.group||"TV Argentina")+".":"Seleccioná uno de los canales de la lista a la derecha. También podés cargar la lista IPTV nacional o la de La Plata.")+'</p>'+
+      '<div class="xcat-tv-actions"><button class="xcat-secondary" type="button" data-load-argentina="country">Cargar canales de Argentina</button>'+
+      '<button class="xcat-secondary" type="button" data-load-argentina="laplata">Canales de La Plata</button>'+
+      '<button class="xcat-secondary" type="button" data-open-source>Conectar otra lista M3U / Xtream</button></div>'+
+      '<small>Las señales de YouTube se abren en el reproductor oficial del canal; los enlaces HLS se reproducen con el reproductor de XuperTV. La disponibilidad depende de cada emisora.</small></section>';
   }
   function renderContent() {
     if(state.screen==="cloudstream")return renderCloudStreamPage();
@@ -530,10 +535,12 @@
     }
   }
   function renderPlayer() {
-    return '<section class="xcat-player'+(state.playerVisible?"":" hidden")+'" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">REPRODUCIENDO</span><strong id="xcat-player-title">Contenido</strong></div>'+
-      '<button class="xcat-icon-button" type="button" data-close-player>×</button></div><div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video></div>'+
+    const idle=state.playerVisible?"":'<div class="xcat-tv-idle"><span class="xcat-tv-idle-mark">XT</span><strong>XuperTV</strong><span>Elegí una señal de TV o una película</span></div>';
+    return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"REPRODUCTOR")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"XuperTV")+'</strong></div>'+
+      '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+'>×</button></div><div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video>'+idle+'</div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
-      '<div class="xcat-player-status" id="xt-status">Preparando reproducción…</div><div class="xcat-player-extra"><strong id="xt-now-title">Contenido</strong><small id="xt-now-subtitle">Fuente conectada</small></div></section>';
+      '<div class="xcat-player-status" id="xt-status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
+      '<div class="xcat-player-extra"><strong id="xt-now-title">'+esc(state.livePlaying&&state.livePlaying.title||"Seleccioná un contenido")+'</strong><small id="xt-now-subtitle">'+esc(state.livePlaying&&state.livePlaying.group||"TV Argentina · Películas · Series · Anime")+'</small></div></section>';
   }
   function hiddenPlayerNodes() {
     return '<div class="xcat-hidden-player" aria-hidden="true"><span id="xt-source-name"></span><span id="xt-total-channels"></span><span id="xt-channel-count"></span>'+
@@ -551,20 +558,31 @@
       (state.xtream?'<button class="xcat-disconnect" id="xcat-disconnect" type="button">Desconectar '+esc(state.sourceLabel)+'</button>':"")+'</div>';
   }
   function renderShell() {
-    const tabs=[["home","⌂","Inicio"],["movies","▣","Películas"],["series","▤","Series"],["mylist","♡","Mi lista"],["live","◉","TV"]];
-    root.innerHTML='<div class="xcat-app"><header class="xcat-header"><div class="xcat-brand"><span class="xcat-brand-mark">XT</span><div><strong>XuperTV</strong><small>Películas · Series · TV</small></div></div>'+
-      '<div class="xcat-header-actions"><label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
-      '<button class="xcat-secondary xcat-connect-button" type="button" data-open-source>＋ Fuente</button><button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Horizontal</button></div></header>'+
-      '<div class="xcat-subnav"><button type="button" data-go-screen="anime" class="'+(state.screen==="anime"?"active":"")+'">Anime</button><button type="button" data-go-screen="kids" class="'+(state.screen==="kids"?"active":"")+'">Infantil</button><button type="button" data-go-screen="free" class="'+(state.screen==="free"?"active":"")+'">Gratis</button><button type="button" data-go-screen="cloudstream" class="'+(state.screen==="cloudstream"?"active":"")+'">Catálogo</button>'+
-      '<span class="xcat-source-status" id="xcat-source-status">'+esc(state.xtream?state.sourceLabel:"Catálogo")+'</span></div>'+
-      renderPlayer()+'<main class="xcat-main"><div class="xcat-status" id="xcat-status-top"></div><div id="xcat-content">'+renderContent()+'</div>'+
-      '<footer class="xcat-footer">Catálogo gratuito integrado desde canales oficiales · También podés usar tus propias fuentes autorizadas.</footer></main>'+
-      '<nav class="xcat-bottom-nav" aria-label="Navegación">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><small>'+t[2]+'</small></button>').join("")+
-      '</nav></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+    const tabs=[
+      ["live","▣","TV"],
+      ["home","★","DESTACADOS"],
+      ["movies","▰","PELÍCULA"],
+      ["series","▤","SERIES"],
+      ["kids","▧","KIDS"],
+      ["anime","✦","ANIME"],
+      ["cloudstream","⌕","EXPLORAR"]
+    ];
+    root.innerHTML='<div class="xcat-tv-layout"><aside class="xcat-sidebar">'+
+      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER TV</strong><small>knmollpy</small></div></div>'+
+      '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
+      '<div class="xcat-sidebar-bottom"><button class="xcat-sidebar-connect" type="button" data-open-source>＋ Conectar IPTV</button><small>MediaChafa · XuperTV</small></div></aside>'+
+      '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">MEDIA CHAFA</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
+      '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
+      '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
+      '<span class="xcat-owner-pill">knmollpy</span></header>'+
+      '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
+      '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">XuperTV · Fuentes públicas y contenidos que tenés autorización para reproducir.</footer></main></section>'+
+      renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
     if(!state.catalogReady&&!state.catalogBusy)void loadCatalogs();
+    if(state.screen==="cloudstream"&&!state.cloudStreamReady)void loadCloudStreamPage(true);
     if(state.detail)renderDetail();
   }
   function render() { renderShell(); if(state.detail)renderDetail(); }
@@ -702,7 +720,13 @@
   async function openDetail(item) {
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";renderDetail();
     try {
-      if(item.source==="Tu servidor"&&state.xtream&&item.providerData) {
+      if(item.pelisflixSlug) {
+        const url=new URL("/api/xupertv/peliculasflix",location.origin);
+        url.searchParams.set("action","detail");url.searchParams.set("slug",item.pelisflixSlug);
+        const data=await fetchJson(url.href);
+        if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
+        state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
+      } else if(item.source==="Tu servidor"&&state.xtream&&item.providerData) {
         if(item.type==="series") {
           const data=await xtreamGet("get_series_info",{series_id:item.providerData.providerId});
           state.seriesInfo=data||null;state.detail=enrichDetail(item,data&&data.info||{});
@@ -821,7 +845,7 @@
     syncFullscreenButton();
   }
   async function playDetail(item) {
-    if(item&&item.archiveId)return playCloudStreamArchive(item);
+    if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
@@ -844,17 +868,41 @@
     const url=state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext;
     return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie");
   }
+  function startYoutubeChannelPlayback(channel) {
+    if(!channel||!channel.channelId)return setStatus("Este canal no tiene una señal de YouTube válida.");
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
+    state.livePlaying=channel;state.detail=null;state.playerVisible=true;render();
+    const frame=root.querySelector(".xcat-player-frame");
+    if(!frame)return setStatus("No se pudo abrir el reproductor.");
+    const iframe=document.createElement("iframe");
+    iframe.title=channel.title;
+    const embed=new URL("https://www.youtube.com/embed/live_stream");
+    embed.searchParams.set("channel",channel.channelId);
+    embed.searchParams.set("autoplay","1");embed.searchParams.set("playsinline","1");
+    embed.searchParams.set("controls","1");embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");
+    iframe.src=embed.href;
+    iframe.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
+    iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
+    iframe.className="xcat-official-embed";
+    frame.replaceChildren(iframe);
+    const title=$("xcat-player-title");if(title)title.textContent=channel.title;
+    const now=$("xt-now-title");if(now)now.textContent=channel.title;
+    const sub=$("xt-now-subtitle");if(sub)sub.textContent=channel.group+" · YouTube oficial";
+    const status=$("xt-status");if(status)status.textContent="Abriendo la transmisión oficial. Si la emisora no está en vivo o restringe la inserción, el reproductor mostrará el aviso de YouTube.";
+    const player=$("xcat-player");if(player)player.scrollIntoView({behavior:"smooth",block:"start"});
+  }
   async function playLive(channel) {
+    if(channel.channelId)return startYoutubeChannelPlayback(channel);
     if(channel.sourceType==="xtream"&&state.xtream) {
       const id=channel.providerData.stream_id;
       const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
-      const url=state.xtream.server+"/live/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext;
       state.livePlaying=channel;state.playerVisible=true;render();
-      return startPlayback(url,channel.title,channel.group);
+      return startPlayback(state.xtream.server+"/live/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext,channel.title,channel.group);
     }
-    if(channel.providerData&&channel.providerData.url) {
-      state.livePlaying=channel;state.playerVisible=true;render();
-      return startPlayback(channel.providerData.url,channel.title,channel.group);
+    const direct=channel.url||channel.providerData&&channel.providerData.url;
+    if(direct) {
+      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=channel.sourceLabel||"TV Argentina";render();
+      return startPlayback(direct,channel.title,channel.group||"TV Argentina");
     }
   }
   async function startPlayback(url,title,group,playerOptions) {
@@ -1017,22 +1065,28 @@
   }
   async function openDetail(item) {
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";renderDetail();
-    try{
-      if(item.source==="Tu servidor"&&state.xtream&&item.providerData){
-        if(item.type==="series"){
+    try {
+      if(item.pelisflixSlug) {
+        const url=new URL("/api/xupertv/peliculasflix",location.origin);
+        url.searchParams.set("action","detail");url.searchParams.set("slug",item.pelisflixSlug);
+        const data=await fetchJson(url.href);
+        if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
+        state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
+      } else if(item.source==="Tu servidor"&&state.xtream&&item.providerData) {
+        if(item.type==="series") {
           const data=await xtreamGet("get_series_info",{series_id:item.providerData.providerId});
           state.seriesInfo=data||null;state.detail=enrichDetail(item,data&&data.info||{});
-        }else{
+        } else {
           const data=await xtreamGet("get_vod_info",{vod_id:item.providerData.providerId});
           state.detail=enrichDetail(item,Object.assign({},data&&data.info||{},data&&data.movie_data||{}));
           state.detail.movieData=data&&data.movie_data||item.providerData;
         }
-      }else if(item.imdbId){
+      } else if(item.imdbId) {
         const data=await fetchJson(CINEMETA+"/meta/"+item.type+"/"+encodeURIComponent(item.imdbId)+".json");
         if(data&&data.meta)state.detail=Object.assign({},item,fromMeta(data.meta,item.type));
       }
       state.detailBusy=false;renderDetail();
-    }catch(error){state.detailBusy=false;state.detailError=error.message||"No se pudo cargar la ficha.";renderDetail();}
+    } catch(error){state.detailBusy=false;state.detailError=error.message||"No se pudo cargar la ficha.";renderDetail();}
   }
   function enrichDetail(item,info) {
     const back=safeHttp(Array.isArray(info.backdrop_path)?info.backdrop_path[0]:info.backdrop_path);
@@ -1072,15 +1126,17 @@
     panel.classList.remove("hidden");
   }
   async function playDetail(item) {
-    if(item&&item.archiveId)return playCloudStreamArchive(item);
+    if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
-    if(item.providerData.providerType==="movie"){
+    if(item.providerData.providerType==="movie") {
       const data=await xtreamGet("get_vod_info",{vod_id:item.providerData.providerId});
       const info=Object.assign({},data&&data.movie_data||{},data&&data.info||{});
-      const id=info.stream_id||item.providerData.providerId,ext=String(info.container_extension||item.providerData.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
-      return startPlayback(state.xtream.server+"/movie/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext,item.title,"Película");
+      const id=info.stream_id||item.providerData.providerId;
+      const ext=String(info.container_extension||item.providerData.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+      const url=state.xtream.server+"/movie/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext;
+      return startPlayback(url,item.title,"Película");
     }
   }
   function findSourceMatch(item) {
@@ -1094,13 +1150,17 @@
       series.title+" · "+(episode.title||"Episodio"),"Serie");
   }
   async function playLive(channel) {
-    if(channel.sourceType==="xtream"&&state.xtream){
-      const id=channel.providerData.stream_id,ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
+    if(channel.channelId)return startYoutubeChannelPlayback(channel);
+    if(channel.sourceType==="xtream"&&state.xtream) {
+      const id=channel.providerData.stream_id;
+      const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
       state.livePlaying=channel;state.playerVisible=true;render();
       return startPlayback(state.xtream.server+"/live/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext,channel.title,channel.group);
     }
-    if(channel.providerData&&channel.providerData.url){
-      state.livePlaying=channel;state.playerVisible=true;render();return startPlayback(channel.providerData.url,channel.title,channel.group);
+    const direct=channel.url||channel.providerData&&channel.providerData.url;
+    if(direct) {
+      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=channel.sourceLabel||"TV Argentina";render();
+      return startPlayback(direct,channel.title,channel.group||"TV Argentina");
     }
   }
   async function startPlayback(url,title,group,playerOptions) {
