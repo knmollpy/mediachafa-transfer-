@@ -872,6 +872,7 @@
   }
   async function playEpisode(series,episode) {
     if(!state.xtream||!episode||!episode.id)return;
+    state.livePlaying=null;
     const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
     const url=state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext;
     return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie");
@@ -1171,6 +1172,7 @@
   }
   async function playEpisode(series,episode) {
     if(!state.xtream||!episode||!episode.id)return;
+    state.livePlaying=null;
     const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
     return startPlayback(state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext,
       series.title+" · "+(episode.title||"Episodio"),"Serie");
