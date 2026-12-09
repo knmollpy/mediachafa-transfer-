@@ -1,3 +1,15 @@
+import { test, expect } from "@playwright/test";
+
+async function openXuperTV(page) {
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    document.querySelector("#login")?.classList.add("hidden");
+    document.querySelector("#app")?.classList.remove("hidden");
+    document.querySelector("#tv-panel")?.classList.remove("hidden");
+  });
+  await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
+}
+
 test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argentinas oficiales", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
@@ -39,7 +51,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   expect(unlp.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
   expect(unlp.title).toContain("UNLP");
 
-  await page.route(""https://iptv-org.github.io/iptv/countries/ar.m3u"", route =>
+  await page.route("https://iptv-org.github.io/iptv/countries/ar.m3u", route =>
     route.fulfill({
       status: 200,
       contentType: "audio/x-mpegurl",
