@@ -382,7 +382,7 @@
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
   const STREAM_PROXY_HOSTS = new Set((
-    "138.121.113.175|138.121.15.230|138.59.227.20|15.204.246.24|158.172.155.130|158.172.217.18|181.78.79.131|183.giatvcdn.com|190.128.214.97|190.93.224.42|200.115.120.1|204.199.3.2|38.187.7.252|38.252.238.18|38.87.224.19|45.134.141.161|45.171.64.30|45.173.231.22|45.184.109.10|45.185.163.75|45.226.205.96|45.70.168.162|5cd577a3dd8ec.streamlock.net|5f700d5b2c46f.streamlock.net|617c5175c970b.streamlock.net|6c849fb3.wurl.com|amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv|arcast.net|bantel-cdn1.iptvperu.tv|ca.centaurychile.com|canadaremar2.todostreaming.es|canal11saltatv.unpocodeawita.workers.dev|canal8mdq.unpocodeawita.workers.dev|canaletaplus.com|canalsantaferts.argtelemax.workers.dev|cdn.40mediagroup.com|cdn.mycloudstream.io|cdn1.tvlin.net|cloud.tvomix.com|coninfo.net|edge.enhdtv.com|edgectc.com|envivo.cespalarroyito.coop|g1.mc-hor.transport.edge-access.net|g2.mc-hor.transport.edge-access.net|g4.vxral-hor.transport.edge-access.net|genexservicios.com|intelincloud01.com.ar|iptv.bitred.cl|iptv.ixfo.com.ar|lbgo.bozztv.com|live.enhdtv.com|live2.tensila.com|live20.bozztv.com|livestream.lumpentv.com.ar|livetrx01.vodgc.net|mdstrm.com|media.cdnvid.com|media.neuquen.gov.ar|micanal.ovh|mistserver.telpin.com.ar|mp.panelchs.com|nd106.republicaservers.com|ntvcanal7.com.ar|online.coopmorteros.coop|op-group1-swiftservehd-1.dens.tv|panel.host-live.com|player.videohost.click|prepublish.f.qaotic.net|proxystream.iteltv.com.ar|radiomaria.inovanex.stream|redirector.rudo.video|smt-usr-edge01.sensa.com.ar|srs.unsj.edu.ar|srv2.zcast.com.br|srv4.zcast.com.br|stmv1.voxtvhd.com.br|stmv4.voxtvhd.com.br|stmv6.voxtvhd.com.br|stmvideo3.livecastv.com|stmvideo6.livecastv.com|stratus.stream.cespi.unlp.edu.ar|stream-gtlc.telecentro.net.ar|stream.arcast.com.ar|stream.arcast.live|stream.arcast.net|stream.radiosmundiales.com|stream.t5satelital.blog|stream1.sersat.com|streamconex.com|streaming.telered.com.ar|streaming01.mikrolive.tv|streamlov.alsolnet.com|streamtv12.ddns.net|streamyes.alsolnet.com|tdcserver.com|tuvideoonline.com.ar|tv.alterna.ar|tv.mediacp.eu|tv.streamcasthd.com|unlimited1-us.dps.live|videohd.live|videostream.shockmedia.com.ar|vivo.canal3tacural.com.ar|vivo.solumedia.com|vs20.live.opencaster.com|vtm2.msinteractiva.com|w2.manasat.com|www.coninfo.net"
+    "138.121.113.175|138.121.15.230|138.59.227.20|15.204.246.24|158.172.155.130|158.172.217.18|181.78.79.131|183.giatvcdn.com|190.128.214.97|190.93.224.42|200.115.120.1|204.199.3.2|38.187.7.252|38.252.238.18|38.87.224.19|45.134.141.161|45.171.64.30|45.173.231.22|45.184.109.10|45.185.163.75|45.226.205.96|45.70.168.162|5cd577a3dd8ec.streamlock.net|5fb24b460df87.streamlock.net|5f700d5b2c46f.streamlock.net|617c5175c970b.streamlock.net|6c849fb3.wurl.com|amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv|arcast.net|bantel-cdn1.iptvperu.tv|ca.centaurychile.com|canadaremar2.todostreaming.es|canal11saltatv.unpocodeawita.workers.dev|canal8mdq.unpocodeawita.workers.dev|canaletaplus.com|canalsantaferts.argtelemax.workers.dev|cdn.40mediagroup.com|cdn.mycloudstream.io|cdn1.tvlin.net|cloud.tvomix.com|coninfo.net|edge.enhdtv.com|edgectc.com|envivo.cespalarroyito.coop|g1.mc-hor.transport.edge-access.net|g2.mc-hor.transport.edge-access.net|g4.vxral-hor.transport.edge-access.net|genexservicios.com|intelincloud01.com.ar|iptv.bitred.cl|iptv.ixfo.com.ar|lbgo.bozztv.com|live.enhdtv.com|live2.tensila.com|live20.bozztv.com|livestream.lumpentv.com.ar|livetrx01.vodgc.net|mdstrm.com|media.cdnvid.com|media.neuquen.gov.ar|micanal.ovh|mistserver.telpin.com.ar|mp.panelchs.com|nd106.republicaservers.com|ntvcanal7.com.ar|online.coopmorteros.coop|op-group1-swiftservehd-1.dens.tv|panel.host-live.com|player.videohost.click|prepublish.f.qaotic.net|proxystream.iteltv.com.ar|radiomaria.inovanex.stream|redirector.rudo.video|smt-usr-edge01.sensa.com.ar|srs.unsj.edu.ar|srv2.zcast.com.br|srv4.zcast.com.br|stmv1.voxtvhd.com.br|stmv4.voxtvhd.com.br|stmv6.voxtvhd.com.br|stmvideo3.livecastv.com|stmvideo6.livecastv.com|stratus.stream.cespi.unlp.edu.ar|stream-gtlc.telecentro.net.ar|stream.arcast.com.ar|stream.arcast.live|stream.arcast.net|stream.radiosmundiales.com|stream.t5satelital.blog|stream1.sersat.com|streamconex.com|streaming.telered.com.ar|streaming01.mikrolive.tv|streamlov.alsolnet.com|streamtv12.ddns.net|streamyes.alsolnet.com|tdcserver.com|tuvideoonline.com.ar|tv.alterna.ar|tv.mediacp.eu|tv.streamcasthd.com|unlimited1-us.dps.live|videohd.live|videostream.shockmedia.com.ar|vivo.canal3tacural.com.ar|vivo.solumedia.com|vs20.live.opencaster.com|vtm2.msinteractiva.com|w2.manasat.com|www.coninfo.net"
   ).split("|"));
   function streamProxyUrl(value, headers) {
     const safe = safeHttp(value);
@@ -399,6 +399,21 @@
       return proxy.href;
     } catch {
       return safe;
+    }
+  }
+
+  // Xuper TV solo muestra señales HLS que el reproductor web puede abrir
+  // mediante el proxy de MediaChafa. Se descartan páginas web, RTMP, TS suelto
+  // y hosts sin soporte CORS/proxy conocido.
+  function isPlayableHlsUrl(value) {
+    const safe = safeHttp(value);
+    if (!safe) return false;
+    try {
+      const source = new URL(safe);
+      return /\\.m3u8?$/i.test(source.pathname) &&
+        STREAM_PROXY_HOSTS.has(source.hostname.toLowerCase());
+    } catch {
+      return false;
     }
   }
 
@@ -694,7 +709,8 @@
         throw new Error("El parser IPTV todavía no está disponible. Actualizá la página e intentá de nuevo.");
       }
       const parsedChannels=window.mediaChafaTV.parsePlaylist(text,playlist.url);
-      const nextChannels=parsedChannels.map((channel,index)=>({
+      const supportedChannels=parsedChannels.filter(channel=>isPlayableHlsUrl(channel.url));
+      const nextChannels=supportedChannels.map((channel,index)=>({
         id:"iptv-"+index,code:"TV",title:channel.name,
         poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
         tvgId:channel.tvgId||"",
@@ -702,9 +718,13 @@
         providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label,userAgent:channel.userAgent||"",referrer:channel.referrer||""},
         sourceType:"m3u",sourceLabel:"IPTV · "+playlist.label
       }));
+      if(!nextChannels.length)throw new Error("Esta lista no tiene señales HLS compatibles con el reproductor web. Se conservó la lista anterior.");
       state.m3uLive=nextChannels;
       updateChannelRail();
-      setStatus("Lista cargada: "+playlist.label+" · "+nextChannels.length+" canales. El video actual siguió reproduciéndose.");
+      const skipped=parsedChannels.length-nextChannels.length;
+      setStatus("Lista "+playlist.label+": "+nextChannels.length+" señales HLS compatibles."+
+        (skipped?" Se omitieron "+skipped+" enlaces que el navegador no puede reproducir.":"")+
+        " El video actual siguió reproduciéndose.");
     }catch(error){
       if(requestId===state.iptvRequestId){
         updateChannelRail();
