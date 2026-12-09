@@ -1749,3 +1749,12 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   -webkit-backdrop-filter: blur(14px);
   cursor: pointer;
 }
+
+
+/* Keep routine channel status text out of the viewing area. */
+#xupertv-root .xcat-player-status,
+#xupertv-root .xcat-player-extra,
+#xupertv-root .xcat-system-toast,
+#xupertv-root .xcat-status-top {
+  display: none !important;
+}
