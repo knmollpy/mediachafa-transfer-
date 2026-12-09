@@ -419,7 +419,7 @@
   function isCoreArgentinaChannel(channel) {
     const title = norm(channel && channel.name);
     if (/geo blocked|not 24 7|offline|temporarily unavailable/.test(title)) return false;
-    return /\\b(el trece|telefe|america tv|el nueve|canal 10 cordoba|canal 10 goya|canal 10 mar del plata|canal 26|deportv|net tv|television publica|tn|a24)\\b/.test(title);
+    return /\b(el trece|telefe|america tv|el nueve|canal 10 cordoba|canal 10 goya|canal 10 mar del plata|canal 26|deportv|net tv|television publica|tn|a24)\b/.test(title);
   }
 
   const IPTV_PLAYLISTS = {
