@@ -1410,3 +1410,35 @@
   z-index:32!important;
   bottom:60px!important;
 }
+
+
+/* IPTV sources selector and locked XuperTV video layer */
+#xupertv-root .xcat-immersive-exit{display:none!important}
+.xcat-channel-tools{
+  display:flex!important;flex-wrap:wrap!important;gap:6px!important;
+  max-height:118px;overflow:auto;overscroll-behavior:contain;
+  padding:8px 10px!important;border-bottom:1px solid rgba(120,174,235,.13);
+}
+.xcat-channel-tools button{
+  flex:0 0 auto;min-height:29px;padding:6px 9px!important;
+  border:1px solid rgba(91,171,238,.22)!important;border-radius:7px!important;
+  background:rgba(11,42,78,.8)!important;color:#b8d8f5!important;
+  font-size:9px!important;font-weight:750;cursor:pointer;
+}
+.xcat-channel-tools button.active{
+  border-color:rgba(91,190,255,.75)!important;
+  background:linear-gradient(135deg,#1268ad,#123f78)!important;color:#fff!important;
+}
+.xcat-channel-tools button:disabled{opacity:.55;cursor:wait}
+html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!important;overflow:hidden!important;overscroll-behavior:none!important}
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit{display:flex!important}
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit{
+  position:fixed!important;top:max(12px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));
+  z-index:2147483647!important;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:9px 14px!important;border:1px solid rgba(130,199,255,.55)!important;
+  border-radius:11px!important;background:rgba(3,15,31,.86)!important;color:#eff8ff!important;
+  box-shadow:0 8px 28px rgba(0,0,0,.45);font:800 12px Manrope,sans-serif!important;
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);cursor:pointer;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-fullscreen,
+#xupertv-root.is-video-fullscreen [data-close-player]{display:none!important}
