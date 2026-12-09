@@ -32,10 +32,10 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   for (const label of ["TV", "DESTACADOS", "PELÍCULA", "SERIES", "KIDS", "ANIME", "EXPLORAR"]) {
     await expect(page.locator(".xcat-side-nav")).toContainText(label);
   }
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("XUPER");
+  await expect(page.locator(".xcat-brand-tv small")).toHaveText("TV");
   await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
-  await expect(page.locator(".xcat-brand-tv small")).toHaveCount(0);
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
-  await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
+  await expect(page.locator(".xcat-owner-pill")).toBeHidden();
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-system-status")).toBeVisible();
@@ -114,6 +114,8 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await page.locator("#xcat-detail-subtitles").selectOption("es");
   await page.locator("#xcat-detail-buffer").selectOption("compatibility");
   await page.locator("#xcat-detail [data-play-detail]").click();
+  const channelRailBeforeMovie = await page.locator(".xcat-channel-rail").elementHandle();
+  const shellBeforeMovie = await page.locator(".xcat-tv-layout").elementHandle();
   const officialEmbed = page.locator(".xcat-player-frame iframe.xcat-official-embed");
   await expect(officialEmbed).toBeAttached();
   await expect(officialEmbed).toHaveAttribute("src", /controls=0/);
@@ -123,6 +125,11 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).not.toBe("none");
   expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).not.toBe("none");
   await expect(page.locator(".xcat-immersive-exit")).toBeHidden();
+  expect(await channelRailBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
+  expect(await shellBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-tv-layout"))).toBe(true);
+  await page.locator("[data-close-player]").click();
+  await expect(page.locator("#xcat-content")).toBeVisible();
+  expect(await channelRailBeforeMovie.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
 });
 test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a MediaChafa", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -275,6 +282,28 @@ test("XuperTV inicia Canal 10 Córdoba dentro de MediaChafa y conserva el catál
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
   await expect(page.locator("#xupertv-root")).not.toHaveClass(/is-video-fullscreen/);
   expect(await page.locator("#xt-video").count()).toBe(0);
+});
+
+
+test("XuperTV cambia de canal sin reconstruir el entorno ni mover la lista lateral", async ({ page }) => {
+  await page.setViewportSize({width:1536,height:691});
+  await openXuperTV(page);
+  await page.evaluate(() => {
+    window.mediaChafaTV.stop = async () => {};
+    window.mediaChafaTV.playUrl = async (url,title,group) => { window.__lastXuperPlay={url,title,group}; };
+    window.mediaChafaXuperTV.setActive(true);
+  });
+  const rail=await page.locator(".xcat-channel-rail").elementHandle();
+  const shell=await page.locator(".xcat-tv-layout").elementHandle();
+  await page.locator('[data-tv-channel="unlp"]').click();
+  await expect.poll(()=>page.evaluate(()=>window.__lastXuperPlay&&window.__lastXuperPlay.title)).toBe("TV Universidad · UNLP");
+  expect(await rail.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
+  expect(await shell.evaluate(node=>node===document.querySelector(".xcat-tv-layout"))).toBe(true);
+  await expect(page.locator('[data-tv-channel="unlp"]')).toHaveClass(/active/);
+  await page.locator("[data-close-player]").click();
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(page.locator("#xcat-content")).toBeVisible();
+  expect(await rail.evaluate(node=>node===document.querySelector(".xcat-channel-rail"))).toBe(true);
 });
 
 test("XuperTV usa MPEG-TS para señales Xtream .ts en lugar de reproducir sólo audio", async ({ page }) => {
