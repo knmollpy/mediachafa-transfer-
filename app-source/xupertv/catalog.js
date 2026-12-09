@@ -1239,10 +1239,10 @@
       episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
     panel.classList.remove("hidden");
   }
-  function startOfficialPlayback(item) {
+  async function startOfficialPlayback(item) {
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
     disposeYouTubePlayer();
-    if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)await window.mediaChafaTV.stop();
     state.playerKind="youtube";state.defaultChannelStarted=true;state.playerIsLive=false;
     state.playerTitle=item.title;state.playerGroup=(item.language||"Español")+" · "+item.sourceName;
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.livePlaying=null;
@@ -1348,10 +1348,10 @@
     const url=state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext;
     return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie");
   }
-  function startYoutubeChannelPlayback(channel) {
+  async function startYoutubeChannelPlayback(channel) {
     if(!channel||!channel.channelId)return setStatus("Este canal no tiene una señal de YouTube válida.");
     disposeYouTubePlayer();
-    if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)await window.mediaChafaTV.stop();
     state.livePlaying=channel;state.detail=null;state.playerKind="youtube";state.playerVisible=true;state.playerIsLive=true;
     state.playerTitle=channel.title;state.playerGroup=(channel.group||"Televisión en vivo")+" · Señal oficial";state.defaultChannelStarted=true;
     state.detailBusy=false;state.detailError="";
@@ -1677,6 +1677,7 @@
   }
   async function startPlayback(url,title,group,playerOptions) {
     disposeYouTubePlayer();
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)await window.mediaChafaTV.stop();
     state.playerKind="direct";state.playerVisible=true;state.playerTitle=title;state.playerGroup=group||"";
     if(!state.livePlaying)state.playerIsLive=false;
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
@@ -1979,10 +1980,20 @@
     document.addEventListener("keydown",event=>{
       if(event.key!=="Escape"&&event.key!=="Backspace")return;
       if(event.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName))return;
+      const frame=$("xcat-player-frame");
+      if(frame&&frame.classList.contains("is-player-expanded")){
+        event.preventDefault();event.stopImmediatePropagation();frame.classList.remove("is-player-expanded");return;
+      }
       if(document.fullscreenElement)return;
       if(state.playerVisible){event.preventDefault();event.stopImmediatePropagation();stopCurrentPlayback();}
     },true);
     window.addEventListener("popstate",()=>{
+      const frame=$("xcat-player-frame");
+      if(frame&&frame.classList.contains("is-player-expanded")){
+        frame.classList.remove("is-player-expanded");
+        try{history.pushState({mediaChafaXuperPlayback:true},"",location.href);state.playbackHistoryActive=true;}catch(_error){}
+        return;
+      }
       if(state.playbackHistoryActive){state.playbackHistoryActive=false;stopCurrentPlayback();return;}
       if(state.playbackImmersive)setStatus("La reproducción sigue dentro de Xuper TV.");
     });
