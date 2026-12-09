@@ -294,7 +294,12 @@
     }
   }
   function setScreen(screen) {
-    state.screen=screen;state.detail=null;state.genre="all";render();
+    state.screen=screen;state.detail=null;state.genre="all";
+    const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
+    renderContentOnly();
+    root.querySelectorAll("[data-go-screen]").forEach(button=>{
+      button.classList.toggle("active",button.dataset.goScreen===screen);
+    });
     if(screen==="cloudstream"){
       if(!state.cloudStreamReady)void loadCloudStreamPage(true);
       void loadCloudStreamProviders();
@@ -491,37 +496,20 @@
     }
   }
   async function playUserMedia(item) {
-    if (!item) return;
+    if(!item)return;
     let url;
-    try { url = validateUserEmbedUrl(item.url, item.server); }
-    catch (error) { setStatus(error.message || "El enlace ya no es válido."); return; }
-    if (window.mediaChafaTV && window.mediaChafaTV.stop) await window.mediaChafaTV.stop();
-    state.livePlaying = { id: item.id, title: item.title, group: item.server + " · " + item.language };
-    state.sourceLabel = item.server;
-    state.detail = null;
-    state.detailBusy = false;
-    state.playerVisible = true;
-    render();
-    const frame = root.querySelector(".xcat-player-frame");
-    if (!frame) { setStatus("No se pudo abrir el reproductor."); return; }
-    const iframe = document.createElement("iframe");
-    iframe.title = item.title + " · " + item.server;
-    iframe.src = url;
-    iframe.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
-    iframe.allowFullscreen = true;
-    iframe.referrerPolicy = "strict-origin-when-cross-origin";
-    iframe.loading = "eager";
-    iframe.className = "xcat-official-embed";
+    try{url=validateUserEmbedUrl(item.url,item.server);}
+    catch(error){setStatus(error.message||"El enlace ya no es válido.");return;}
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)await window.mediaChafaTV.stop();
+    state.livePlaying={id:item.id,title:item.title,group:item.server+" · "+item.language};
+    state.sourceLabel=item.server;state.detail=null;state.detailBusy=false;
+    updatePlayerPresentation(item.title,item.server+" · "+item.language,false);
+    const frame=root.querySelector(".xcat-player-frame");if(!frame)return setStatus("No se pudo abrir el reproductor.");
+    const iframe=document.createElement("iframe");iframe.title=item.title+" · "+item.server;iframe.src=url;
+    iframe.allow="autoplay; fullscreen; picture-in-picture; encrypted-media";iframe.allowFullscreen=true;
+    iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
     frame.replaceChildren(iframe);
-    const titleNode = $("xcat-player-title");
-    if (titleNode) titleNode.textContent = item.title;
-    const now = $("xt-now-title");
-    if (now) now.textContent = item.title;
-    const subtitle = $("xt-now-subtitle");
-    if (subtitle) subtitle.textContent = item.server + " · " + item.language;
-    setStatus("Abriendo el reproductor oficial de " + item.server + ". Sus controles y avisos se mantienen sin modificar.");
-    const player = $("xcat-player");
-    if (player) player.scrollIntoView({ behavior: "smooth", block: "start" });
+    setStatus("Abriendo el reproductor de "+item.server+" dentro de Xuper TV.");
   }
   function renderCloudStreamPage() {
     const all=cloudCatalogItems();
@@ -648,32 +636,36 @@
   async function loadArgentinaPlaylist(kind) {
     const playlist=IPTV_PLAYLISTS[kind]||IPTV_PLAYLISTS.argentina;
     state.iptvPlaylist=kind in IPTV_PLAYLISTS?kind:"argentina";
-    state.iptvLoading=true;
-    renderContentOnly();
+    state.iptvLoading=true;state.m3uLive=[];state.livePlaying=null;state.playerVisible=false;
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
+    updateChannelRail();renderContentOnly();
     setStatus("Cargando lista IPTV: "+playlist.label+"…");
-    try {
+    try{
       const response=await fetch(playlist.url,{mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("La lista respondió HTTP "+response.status+".");
       const text=await response.text();
       if(text.length>12*1024*1024)throw new Error("La lista IPTV supera el límite de 12 MB.");
       if(!/^\s*#EXTM3U/i.test(text))throw new Error("El servidor no devolvió una lista M3U válida.");
       importM3U(text,"IPTV · "+playlist.label,playlist.url);
-      // Las listas de categorías (Noticias, Cine, Deportes, etc.) también son canales en vivo.
       const parsedChannels=window.mediaChafaTV&&window.mediaChafaTV.getChannels?window.mediaChafaTV.getChannels():[];
-      state.m3uLive=parsedChannels.map(channel=>({
-        title:channel.name,poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
-        providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label},sourceType:"m3u"
+      state.m3uLive=parsedChannels.map((channel,index)=>({
+        id:"iptv-"+index,code:"TV",title:channel.name,
+        poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
+        providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label},
+        sourceType:"m3u",sourceLabel:"IPTV · "+playlist.label
       }));
-      state.m3uMovies=[];
-      state.m3uSeries=[];
-      state.screen="live";
-      render();
-      setStatus("Lista IPTV cargada: "+playlist.label+". Elegí un canal para reproducir.");
-    } catch(error) {
-      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés elegir otra lista o importar una M3U propia.");
-    } finally {
-      state.iptvLoading=false;
-      render();
+      state.m3uMovies=[];state.m3uSeries=[];
+      updateChannelRail();
+      setStatus("Lista IPTV cargada: "+playlist.label+". Preparando el primer canal…");
+    }catch(error){
+      state.m3uLive=[];updateChannelRail();
+      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Se probará una señal de respaldo.");
+    }finally{
+      state.iptvLoading=false;updateChannelRail();
+      if(!state.livePlaying){
+        const first=state.m3uLive[0]||ARGENTINA_CHANNELS[0];
+        if(first)void playLive(first);
+      }
     }
   }
   function systemStatusMarkup() {
@@ -743,6 +735,94 @@
       '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
       '<div class="xcat-player-extra"><strong id="xt-now-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong><small id="xt-now-subtitle">'+esc(state.livePlaying&&state.livePlaying.group||"TV Argentina · Películas · Series · Anime")+'</small></div></section>';
   }
+  function syncChannelSelection() {
+    root.querySelectorAll("[data-tv-channel]").forEach(button=>{
+      button.classList.toggle("active",Boolean(state.livePlaying&&String(button.dataset.tvChannel)===String(state.livePlaying.id)));
+    });
+  }
+
+  function updateChannelRail() {
+    const rail=root.querySelector(".xcat-channel-rail");
+    if(rail)rail.outerHTML=renderArgentinaChannels();
+    syncChannelSelection();
+  }
+
+  function updatePlayerPresentation(title,subtitle,isLive) {
+    state.playerVisible=true;
+    enterPlaybackFullscreen();
+    const player=$("xcat-player");
+    if(player){player.classList.remove("is-idle");player.classList.add("is-playing");}
+    const idle=root.querySelector(".xcat-tv-idle");if(idle)idle.remove();
+    const heading=$("xcat-player-title");if(heading)heading.textContent=title||"Reproduciendo";
+    const now=$("xt-now-title");if(now)now.textContent=title||"Reproduciendo";
+    const sub=$("xt-now-subtitle");if(sub)sub.textContent=subtitle||"";
+    const kicker=root.querySelector(".xcat-player-heading .xcat-kicker");
+    if(kicker)kicker.textContent=isLive?"EN VIVO":"REPRODUCIENDO";
+    const close=root.querySelector("[data-close-player]");if(close)close.hidden=false;
+    const tracks=$("xcat-track-controls");if(tracks){tracks.hidden=true;tracks.replaceChildren();}
+    const content=$("xcat-content");if(content)content.hidden=true;
+    const detail=$("xcat-detail");if(detail)detail.classList.add("hidden");
+    const controls=root.querySelector(".xcat-player-controls");
+    if(controls){
+      const old=controls.querySelector(".xcat-player-official-link");if(old)old.remove();
+      if(state.livePlaying&&state.livePlaying.channelId){
+        const link=document.createElement("a");
+        link.className="xcat-player-official-link";
+        link.href="https://www.youtube.com/channel/"+encodeURIComponent(state.livePlaying.channelId)+"/live";
+        link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir señal oficial ↗";
+        controls.insertBefore(link,controls.firstChild);
+      }
+    }
+    syncChannelSelection();
+  }
+
+  function ensureVideoElement() {
+    const frame=root.querySelector(".xcat-player-frame");if(!frame)return null;
+    let video=frame.querySelector("#xt-video");
+    if(!video){
+      video=document.createElement("video");video.id="xt-video";
+      video.controls=true;video.playsInline=true;video.setAttribute("webkit-playsinline","");
+      video.preload="metadata";video.setAttribute("controlslist","nodownload");
+      frame.replaceChildren(video);
+    }
+    return video;
+  }
+
+  async function stopPlaybackInPlace(fromHistory) {
+    const hadGuard=state.immersiveHistoryGuard;
+    state.immersiveHistoryGuard=false;state.playbackImmersive=false;
+    state.playerVisible=false;state.livePlaying=null;
+    state.detail=null;state.detailBusy=false;state.detailError="";
+    root.classList.remove("is-video-fullscreen");
+    document.documentElement.classList.remove("xcat-video-lock");
+    document.body.classList.remove("xcat-video-lock");
+    if(document.fullscreenElement===root){try{await document.exitFullscreen();}catch{}}
+    try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch{}
+    try{if(window.mediaChafaTV&&window.mediaChafaTV.stop)await window.mediaChafaTV.stop();}catch{}
+    const frame=root.querySelector(".xcat-player-frame");
+    if(frame){
+      const video=document.createElement("video");video.id="xt-video";
+      video.controls=true;video.playsInline=true;video.setAttribute("webkit-playsinline","");
+      video.preload="metadata";video.setAttribute("controlslist","nodownload");
+      const idle=document.createElement("div");idle.className="xcat-tv-idle";
+      idle.innerHTML='<div class="xcat-loading-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>Xuper TV</strong><small>Elegí un canal o una película.</small>';
+      frame.replaceChildren(video,idle);
+    }
+    const player=$("xcat-player");if(player){player.classList.remove("is-playing");player.classList.add("is-idle");}
+    const title=$("xcat-player-title");if(title)title.textContent="Elegí un canal";
+    const now=$("xt-now-title");if(now)now.textContent="Xuper TV";
+    const sub=$("xt-now-subtitle");if(sub)sub.textContent="TV en vivo · Películas · Series";
+    const kicker=root.querySelector(".xcat-player-heading .xcat-kicker");if(kicker)kicker.textContent="XUPER TV";
+    const close=root.querySelector("[data-close-player]");if(close)close.hidden=true;
+    const content=$("xcat-content");if(content)content.hidden=false;
+    const detail=$("xcat-detail");if(detail)detail.classList.add("hidden");
+    const tracks=$("xcat-track-controls");if(tracks){tracks.hidden=true;tracks.replaceChildren();}
+    const link=root.querySelector(".xcat-player-official-link");if(link)link.remove();
+    syncChannelSelection();
+    setStatus("Reproducción detenida. Seguís en Xuper TV.");
+    if(hadGuard&&!fromHistory){try{if(history.state&&history.state.xuperTvInline)history.back();}catch{}}
+  }
+
   function hiddenPlayerNodes() {
     return '<div class="xcat-hidden-player" aria-hidden="true"><span id="xt-source-name"></span><span id="xt-total-channels"></span><span id="xt-channel-count"></span>'+
       '<input id="xt-search"><select id="xt-category"></select><div id="xt-channel-list"></div></div>';
@@ -769,7 +849,7 @@
       ["cloudstream","⌕","EXPLORAR"]
     ];
     root.innerHTML='<div class="xcat-tv-layout"><aside class="xcat-sidebar">'+
-      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">K</div><div><strong>knmollpy</strong></div></div>'+
+      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>TV</small></div></div>'+
       '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
       '</aside>'+
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"KNMOLLPY")+'</strong></div>'+
@@ -991,32 +1071,22 @@
   }
   function startOfficialPlayback(item) {
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
-    enterPlaybackFullscreen();
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
-    // Cerrar la ficha antes de reconstruir la interfaz; si queda activa tapa al reproductor.
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.livePlaying=null;
-    state.playerVisible=true;render();
-    const frame=root.querySelector(".xcat-player-frame");
-    if(!frame)return setStatus("No se pudo abrir el reproductor.");
-    const iframe=document.createElement("iframe");
-    iframe.title=item.title;
+    updatePlayerPresentation(item.title,(item.language||"Español")+" · "+item.sourceName,false);
+    const frame=root.querySelector(".xcat-player-frame");if(!frame)return setStatus("No se pudo abrir el reproductor.");
+    const iframe=document.createElement("iframe");iframe.title=item.title;
     const embed=new URL("https://www.youtube.com/embed/"+encodeURIComponent(item.freeVideoId));
     embed.searchParams.set("autoplay","1");embed.searchParams.set("playsinline","1");embed.searchParams.set("controls","1");
     embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");embed.searchParams.set("cc_lang_pref","es");
     embed.searchParams.set("enablejsapi","1");embed.searchParams.set("origin",location.origin);
     iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-    iframe.allowFullscreen=true;
-    iframe.referrerPolicy="strict-origin-when-cross-origin";
-    iframe.loading="eager";
-    iframe.className="xcat-official-embed";
-    frame.replaceChildren(iframe);
-    const heading=$("xcat-player-title");if(heading)heading.textContent=item.title;
-    const now=$("xt-now-title");if(now)now.textContent=item.title;
-    const sub=$("xt-now-subtitle");if(sub)sub.textContent=(item.language||"Español")+" · "+item.sourceName;
-    const controls=$("xcat-track-controls");if(controls){controls.hidden=false;controls.innerHTML='<span class="xcat-track-label">Audio: '+esc(item.language||"Español")+'. Si el canal ofrece otros audios o subtítulos, elegilos desde ⚙ / CC dentro del reproductor.</span>';}
-    const status=$("xt-status");if(status)status.textContent="Reproductor oficial cargado. Si no comienza solo, tocá ▶ dentro del video. Si el canal bloquea la inserción, no se puede forzar desde MediaChafa.";
-    const player=$("xcat-player");if(player)player.scrollIntoView({behavior:"smooth",block:"start"});
+    iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
+    iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
+    const controls=$("xcat-track-controls");
+    if(controls){controls.hidden=false;controls.innerHTML='<span class="xcat-track-label">Audio: '+esc(item.language||"Español")+'. Si ofrece otros audios o subtítulos, elegilos desde ⚙ / CC dentro del reproductor.</span>';}
+    setStatus("Reproducción oficial en el reproductor central. Si no comienza automáticamente, tocá ▶ dentro del video.");
   }
   function renderTrackControls(tracks) {
     const panel=$("xcat-track-controls");
@@ -1043,63 +1113,30 @@
   }
   function enterPlaybackFullscreen() {
     if(!root)return false;
-    // El reproductor pasa a ser hijo directo del body: evita que el contenedor principal
-    // de MediaChafa cree otra capa por encima del video en navegadores móviles.
-    if(root.parentNode!==document.body)document.body.appendChild(root);
-    state.playbackImmersive=true;
+    state.playbackImmersive=false;
+    root.classList.remove("is-video-fullscreen");
+    document.documentElement.classList.remove("xcat-video-lock");
+    document.body.classList.remove("xcat-video-lock");
     if(!state.immersiveHistoryGuard){
-      try{history.pushState({xuperTvPlayback:true},"",location.href);state.immersiveHistoryGuard=true;}catch(_error){}
+      try{history.pushState({xuperTvInline:true},"",location.href);state.immersiveHistoryGuard=true;}catch(_error){}
     }
-    document.documentElement.classList.add("xcat-video-lock");
-    document.body.classList.add("xcat-video-lock");
-    root.classList.add("is-video-fullscreen");
-    try {
-      if(window.screen&&window.screen.orientation&&window.screen.orientation.lock) {
-        void window.screen.orientation.lock("landscape").catch(()=>{});
-      }
-    } catch(_error) {}
     return true;
   }
   function exitToMediaChafa(event) {
     if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
-    state.playbackImmersive=false;
-    state.immersiveHistoryGuard=false;
-    state.playerVisible=false;
-    state.livePlaying=null;
-    root.classList.remove("is-video-fullscreen","is-fullscreen");
-    document.documentElement.classList.remove("xcat-video-lock");
-    document.body.classList.remove("xcat-video-lock");
-    try {
-      if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();
-    } catch(_error) {}
-    let stop=Promise.resolve();
-    try{if(window.mediaChafaTV&&window.mediaChafaTV.stop)stop=window.mediaChafaTV.stop();}catch(_error){}
-    if(rootHomeMarker.parentNode)rootHomeMarker.parentNode.insertBefore(root,rootHomeMarker.nextSibling);
-    render();
-    Promise.resolve(stop).catch(()=>{}).finally(()=>{
-      const tab=$("files-tab");
-      if(tab)tab.click();
-    });
+    void stopPlaybackInPlace();
   }
   async function toggleXuperFullscreen() {
-    if(state.playbackImmersive){
-      setStatus("Para salir del modo de reproducción usá «Volver a MediaChafa».");
-      return;
-    }
-    if(root.classList.contains("is-video-fullscreen")&&document.fullscreenElement!==root) {
-      root.classList.remove("is-video-fullscreen");
-      return;
-    }
     if(document.fullscreenElement===root){
       try{await document.exitFullscreen();}catch(error){setStatus("No se pudo cerrar la pantalla completa.");}
       return;
     }
-    if(!root.requestFullscreen){setStatus("Este navegador no permite pantalla completa. Girá el teléfono para usar knmollpy en horizontal.");return;}
+    if(!root.requestFullscreen){setStatus("Este navegador no permite pantalla completa; Xuper TV sigue disponible en esta ventana.");return;}
     try{
       try{await root.requestFullscreen({navigationUI:"hide"});}
       catch(_error){await root.requestFullscreen();}
       try{if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)await window.screen.orientation.lock("landscape");}catch(_error){}
-    }catch(error){setStatus("No se pudo activar pantalla completa. Girá el teléfono para ver el catálogo en horizontal.");}
+    }catch(error){setStatus("No se pudo activar pantalla completa. Podés seguir usando Xuper TV en esta ventana.");}
     syncFullscreenButton();
   }
   async function playDetail(item) {
@@ -1130,27 +1167,19 @@
   }
   function startYoutubeChannelPlayback(channel) {
     if(!channel||!channel.channelId)return setStatus("Este canal no tiene una señal de YouTube válida.");
-    enterPlaybackFullscreen();
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
-    state.livePlaying=channel;state.detail=null;state.playerVisible=true;render();
-    const frame=root.querySelector(".xcat-player-frame");
-    if(!frame)return setStatus("No se pudo abrir el reproductor.");
-    const iframe=document.createElement("iframe");
-    iframe.title=channel.title;
+    state.livePlaying=channel;state.detail=null;
+    updatePlayerPresentation(channel.title,channel.group+" · YouTube oficial",true);
+    const frame=root.querySelector(".xcat-player-frame");if(!frame)return setStatus("No se pudo abrir el reproductor.");
+    const iframe=document.createElement("iframe");iframe.title=channel.title;
     const embed=new URL("https://www.youtube.com/embed/live_stream");
-    embed.searchParams.set("channel",channel.channelId);
-    embed.searchParams.set("autoplay","1");embed.searchParams.set("playsinline","1");
-    embed.searchParams.set("controls","1");embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");
-    iframe.src=embed.href;
+    embed.searchParams.set("channel",channel.channelId);embed.searchParams.set("autoplay","1");
+    embed.searchParams.set("playsinline","1");embed.searchParams.set("controls","1");
+    embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
-    iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
-    iframe.className="xcat-official-embed";
-    frame.replaceChildren(iframe);
-    const title=$("xcat-player-title");if(title)title.textContent=channel.title;
-    const now=$("xt-now-title");if(now)now.textContent=channel.title;
-    const sub=$("xt-now-subtitle");if(sub)sub.textContent=channel.group+" · YouTube oficial";
-    const status=$("xt-status");if(status)status.textContent="Cargando la señal oficial. Si el canal no está transmitiendo o bloquea la inserción, usá «Abrir señal oficial» para verla directamente en YouTube.";
-    const player=$("xcat-player");if(player)player.scrollIntoView({behavior:"smooth",block:"start"});
+    iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";
+    iframe.loading="eager";iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
+    setStatus("Cargando la señal oficial dentro del reproductor central.");
   }
   async function playLive(channel) {
     if(channel.channelId)return startYoutubeChannelPlayback(channel);
@@ -1448,127 +1477,33 @@
   }
   async function playLive(channel) {
     if(!channel)return;
-    enterPlaybackFullscreen();
+    if(channel.channelId)return startYoutubeChannelPlayback(channel);
     if(channel.sourceType==="xtream"&&state.xtream) {
       const id=channel.providerData.stream_id;
       const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
-      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=state.sourceLabel||"Tu servidor";render();
+      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=state.sourceLabel||"Tu servidor";
+      updatePlayerPresentation(channel.title,channel.group,true);
       return startPlayback(state.xtream.server+"/live/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext,channel.title,channel.group);
     }
     const direct=channel.url||channel.providerData&&channel.providerData.url;
     if(direct) {
-      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=channel.sourceLabel||"TV Argentina";render();
-      return startPlayback(direct,channel.title,channel.group||"TV Argentina");
+      state.livePlaying=channel;state.playerVisible=true;
+      state.sourceLabel=channel.sourceLabel||channel.providerData&&channel.providerData.sourceName||"TV Argentina";
+      updatePlayerPresentation(channel.title,channel.group||"TV en vivo",true);
+      return startPlayback(direct,channel.title,channel.group||"TV en vivo");
     }
-    if(channel.channelId)return startYoutubeChannelPlayback(channel);
     setStatus("Esta señal no tiene una dirección de reproducción disponible.");
   }
   async function startPlayback(url,title,group,playerOptions) {
-    // Entrar al modo inmersivo antes de reconstruir el reproductor evita que
-    // el panel principal de MediaChafa reaparezca sobre el video.
-    enterPlaybackFullscreen();
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
-    state.playerVisible=true;render();
-    const heading=$("xcat-player-title");if(heading)heading.textContent=title;
-    const sub=$("xt-now-subtitle");if(sub)sub.textContent=group+" · "+state.sourceLabel;
+    updatePlayerPresentation(title,(group||"")+" · "+(state.sourceLabel||"Xuper TV"),Boolean(state.livePlaying));
+    const video=ensureVideoElement();if(!video)return setStatus("No se encontró el reproductor central.");
     if(!window.mediaChafaTV||!window.mediaChafaTV.playUrl)return setStatus("El reproductor todavía no está disponible.");
     try{
       if(window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
       await window.mediaChafaTV.playUrl(url,title,group,playerOptions);
       renderTrackControls();
     }catch(error){setStatus(error.message||"No se pudo iniciar la reproducción.");}
-    if($("xcat-player"))$("xcat-player").scrollIntoView({behavior:"smooth",block:"start"});
-  }
-  function bindRoot() {
-    root.addEventListener("click",event=>{
-      const button=event.target.closest("button");if(!button)return;
-      if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
-      if(button.dataset.tvChannel){
-        const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
-        if(channel)void playLive(channel);return;
-      }
-      if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
-      if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
-      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId)startOfficialPlayback(item);else if(item)void openDetail(item);return;}
-      if(button.dataset.xcsSource){state.cloudStreamSource=button.dataset.xcsSource;renderContentOnly();return;}
-      if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
-      if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
-      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
-      if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
-      if(button.hasAttribute("data-open-source")){showSource();return;}
-      if(button.hasAttribute("data-close-source")){closeSource();return;}
-      if(button.hasAttribute("data-close-player")){
-        state.playerVisible=false;state.livePlaying=null;
-        if(window.mediaChafaTV)void window.mediaChafaTV.stop();
-        render();return;
-      }
-      if(button.dataset.openItem){const item=findItem(button.dataset.openItem);if(item)void openDetail(item);return;}
-      if(button.dataset.favorite){
-        const key=button.dataset.favorite;if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
-        saveFavorites();renderContentOnly();if(state.detail)renderDetail();return;
-      }
-      if(button.dataset.liveIndex!==undefined){const list=state.providerLive.concat(state.m3uLive);const item=list[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
-      if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){state.detail=null;const p=$("xcat-detail");if(p)p.classList.add("hidden");return;}
-      if(button.hasAttribute("data-detail-fav")){
-        const key=itemKey(state.detail);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
-        saveFavorites();renderDetail();return;
-      }
-      if(button.hasAttribute("data-play-detail")){void playDetail(state.detail);return;}
-      if(button.dataset.playEpisode){
-        const ep=Object.values(state.seriesInfo&&state.seriesInfo.episodes||{}).flat().find(x=>String(x.id)===String(button.dataset.playEpisode));
-        if(ep)void playEpisode(state.detail,ep);return;
-      }
-      if(button.hasAttribute("data-reload")){void loadCatalogs(true);return;}
-    });
-    root.addEventListener("submit",event=>{
-      if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
-      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
-      if(event.target.id==="xcat-cloudstream-search-form"){
-        event.preventDefault();
-        state.cloudStreamQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
-        void loadCloudStreamPage(true);
-      }
-    });
-    root.addEventListener("change",event=>{
-      if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
-      if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
-      if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
-    });
-  }
-  async function bindM3uUrl() {
-    const url=safeHttp($("xcat-m3u-url").value.trim());if(!url)return sourceError("Ingresá una URL HTTP o HTTPS válida.");
-    try{
-      const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
-      if(!response.ok)throw new Error("El servidor respondió HTTP "+response.status+".");
-      const text=await response.text();if(text.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
-      importM3U(text,new URL(url).hostname,url);closeSource();
-    }catch(error){sourceError((error.message||"No se pudo cargar la lista.")+" El proveedor debe habilitar CORS.");}
-  }
-  async function bindM3uFile(input) {
-    const file=input.files&&input.files[0];input.value="";if(!file)return;
-    if(file.size>8*1024*1024)return sourceError("El archivo supera el límite de 8 MB.");
-    try{importM3U(await file.text(),file.name,null);closeSource();}catch(error){sourceError(error.message||"No se pudo leer la lista.");}
-  }
-  function bindInputs() {
-    const search=$("xcat-search");
-    if(search)search.addEventListener("input",()=>{
-      state.query=search.value;clearTimeout(state.searchTimer);
-      if(state.query.trim().length>=2){
-        state.screen="search";state.searchMovies=[];state.searchSeries=[];renderContentOnly();
-        state.searchTimer=setTimeout(()=>void runSearch(state.query.trim()),400);
-      }else{state.searchMovies=[];state.searchSeries=[];state.screen="home";renderContentOnly();}
-    });
-    const genre=$("xcat-genre");
-    if(genre)genre.addEventListener("change",()=>{state.genre=genre.value;renderContentOnly();});
-  }
-  function showSource() {
-    const sheet=$("xcat-source-sheet");if(sheet){sheet.classList.remove("hidden");bindSourceForms();}
-  }
-  function closeSource(){const sheet=$("xcat-source-sheet");if(sheet)sheet.classList.add("hidden");}
-  function sourceError(message){const node=$("xcat-source-error");if(node)node.textContent=message;setStatus(message);}
-  function bindSourceForms(){
-    root.querySelectorAll("[data-close-source]").forEach(node=>{if(!node.dataset.bound){node.dataset.bound="1";node.addEventListener("click",closeSource);}});
   }
   function bindRoot() {
     root.addEventListener("click",event=>{
@@ -1615,9 +1550,8 @@
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){
-        state.playerVisible=false;state.livePlaying=null;
-        if(window.mediaChafaTV)void window.mediaChafaTV.stop();
-        render();return;
+        void stopPlaybackInPlace();
+        return;
       }
       if(button.dataset.openItem){const item=findItem(button.dataset.openItem);if(item)void openDetail(item);return;}
       if(button.dataset.favorite){
@@ -1732,16 +1666,25 @@
     bindRoot();
     document.addEventListener("fullscreenchange",()=>{syncFullscreenButton();if(document.fullscreenElement!==root&&!state.playbackImmersive){try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}}});
     document.addEventListener("keydown",event=>{
-      if(state.playbackImmersive&&(event.key==="Escape"||event.key==="Backspace")){
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        setStatus("Para volver a MediaChafa, tocá «Volver a MediaChafa».");
+      if(event.key!=="Escape"&&event.key!=="Backspace")return;
+      const target=event.target;
+      if(target&&((target.isContentEditable)||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))return;
+      if(document.fullscreenElement===root&&event.key==="Escape")return;
+      if(state.detail){
+        event.preventDefault();event.stopPropagation();state.detail=null;
+        const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
+        return;
       }
+      if(state.playerVisible){event.preventDefault();event.stopImmediatePropagation();void stopPlaybackInPlace();}
     },true);
     window.addEventListener("popstate",()=>{
-      if(!state.playbackImmersive)return;
-      try{history.pushState({xuperTvPlayback:true},"",location.href);}catch(_error){}
-      setStatus("La reproducción sigue abierta. Usá «Volver a MediaChafa» para salir.");
+      if(state.detail){
+        state.detail=null;
+        const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
+        return;
+      }
+      if(state.playerVisible)void stopPlaybackInPlace(true);
+      state.immersiveHistoryGuard=false;
     });
     bindSourceForms();
     if(window.mediaChafaTV&&window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
