@@ -5,14 +5,16 @@ test("XuperTV abre un catálogo pensado para móvil", async ({ page }) => {
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("#xupertv-root .xcat-app", { timeout: 10000 });
 
+  // Simulate the authenticated owner opening the XuperTV tab before checking
+  // visibility; the main app and its panels are hidden on the public login page.
   await page.evaluate(() => {
     document.querySelector("#login")?.classList.add("hidden");
     document.querySelector("#app")?.classList.remove("hidden");
     document.querySelector("#tv-panel")?.classList.remove("hidden");
   });
 
+  await expect(page.locator("#xupertv-root .xcat-app")).toBeVisible();
   await expect(page.locator(".xcat-header")).toBeVisible();
   await expect(page.locator("#xcat-search")).toBeVisible();
   await expect(page.locator(".xcat-bottom-nav")).toBeVisible();
