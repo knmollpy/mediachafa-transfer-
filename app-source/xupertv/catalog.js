@@ -179,8 +179,7 @@
       '</select></div>'+renderGrid(items);
   }
   function renderPlayer() {
-    if(!state.playerVisible)return "";
-    return '<section class="xcat-player" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">REPRODUCIENDO</span><strong id="xcat-player-title">Contenido</strong></div>'+
+    return '<section class="xcat-player'+(state.playerVisible?"":" hidden")+'" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">REPRODUCIENDO</span><strong id="xcat-player-title">Contenido</strong></div>'+
       '<button class="xcat-icon-button" type="button" data-close-player>×</button></div><div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video></div>'+
       '<div class="xcat-player-status" id="xt-status">Preparando reproducción…</div><div class="xcat-player-extra"><strong id="xt-now-title">Contenido</strong><small id="xt-now-subtitle">Fuente conectada</small></div></section>';
   }
@@ -215,7 +214,7 @@
     if(!state.catalogReady&&!state.catalogBusy)void loadCatalogs();
     if(state.detail)renderDetail();
   }
-  function render() { renderShell(); }
+  function render() { renderShell(); if(state.detail)renderDetail(); }
   function renderContentOnly() {
     const content=$("xcat-content");
     if(content)content.innerHTML=renderContent();
@@ -745,8 +744,6 @@
   function sourceError(message){const node=$("xcat-source-error");if(node)node.textContent=message;setStatus(message);}
   function bindSourceForms(){
     root.querySelectorAll("[data-close-source]").forEach(node=>{if(!node.dataset.bound){node.dataset.bound="1";node.addEventListener("click",closeSource);}});
-    const file=$("xcat-m3u-file");
-    if(file&&!file.dataset.bound){file.dataset.bound="1";file.addEventListener("change",event=>void bindM3uFile(event.target));}
   }
   function bindRoot(){
     root.addEventListener("click",event=>{
