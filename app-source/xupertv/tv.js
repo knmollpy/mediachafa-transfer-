@@ -298,7 +298,7 @@
       } else {
         video.src = channel.url;
       }
-      if (kind !== "dash") video.load();
+      if (kind === "file" || (kind === "hls" && !state.hls)) video.load();
       if(channel.minimumDurationSeconds){
         const duration=await waitForVerifiedVideo(video,channel.minimumDurationSeconds,20000);
         status("Video completo verificado · "+Math.round(duration/60)+" min. Iniciando reproducción…","info");
