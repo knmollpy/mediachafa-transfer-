@@ -177,7 +177,7 @@ test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", as
   await page.locator("#xcat-user-media-url").fill("https://upnshare.com/embed/authorized-video");
   await page.locator("#xcat-user-media-form button[type=submit]").click();
   await expect(page.locator(".xcs-user-card").filter({hasText:"Video doblado"})).toContainText("UPnShare");
-  await expect(page.locator(".xcs-user-card")).toContainText("UPnShare");
+  await expect(page.locator(".xcs-user-card").filter({hasText:"Video doblado"})).toContainText("UPnShare");
 
   await page.locator('[data-user-media-remove]').first().click();
   await expect(page.locator(".xcs-user-card")).toHaveCount(1);
