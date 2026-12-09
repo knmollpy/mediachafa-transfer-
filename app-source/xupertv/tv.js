@@ -304,7 +304,14 @@
         state.active = Boolean(active);
         if (!state.active) { const video = $("xt-video"); if (video && !video.paused) video.pause(); }
       },
-      stop() { return releasePlayers(true); }
+      stop() { return releasePlayers(true); },
+      playUrl(url, name, group) {
+        const safe = safeUrl(url);
+        if (!safe) return Promise.reject(new Error("La dirección del contenido no es válida."));
+        return playChannel({ id: "external-" + Date.now(), name: name || "Contenido", group: group || "Catálogo", url: safe });
+      },
+      loadPlaylist,
+      getChannels() { return state.channels.slice(); }
     };
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
