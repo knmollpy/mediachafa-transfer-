@@ -1,33 +1,22 @@
-import { test, expect } from "@playwright/test";
-
-async function openXuperTV(page) {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.evaluate(() => {
-    document.querySelector("#login")?.classList.add("hidden");
-    document.querySelector("#app")?.classList.remove("hidden");
-    document.querySelector("#tv-panel")?.classList.remove("hidden");
-  });
-  await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
-}
-
-test("XuperTV usa la distribución TV con menú, reproductor y canales argentinos", async ({ page }) => {
+test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argentinas oficiales", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.setViewportSize({ width: 1536, height: 691 });
   await openXuperTV(page);
 
   await expect(page.locator(".xcat-side-nav button")).toHaveCount(7);
-  await expect(page.locator(".xcat-side-nav")).toContainText("TV");
-  await expect(page.locator(".xcat-side-nav")).toContainText("DESTACADOS");
-  await expect(page.locator(".xcat-side-nav")).toContainText("PELÍCULA");
-  await expect(page.locator(".xcat-side-nav")).toContainText("SERIES");
-  await expect(page.locator(".xcat-side-nav")).toContainText("KIDS");
-  await expect(page.locator(".xcat-side-nav")).toContainText("ANIME");
-  await expect(page.locator(".xcat-side-nav")).toContainText("EXPLORAR");
-  await expect(page.locator(".xcat-brand-tv")).toContainText("knmollpy");
+  for (const label of ["TV", "DESTACADOS", "PELÍCULA", "SERIES", "KIDS", "ANIME", "EXPLORAR"]) {
+    await expect(page.locator(".xcat-side-nav")).toContainText(label);
+  }
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
+  await expect(page.locator(".xcat-brand-tv small")).toHaveText("XUPER TV");
+  await expect(page.locator(".xcat-owner-pill")).toHaveText("XUPER TV");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
-  await expect(page.locator(".xcat-channel-item")).toHaveCount(17);
+  await expect(page.locator(".xcat-channel-item")).toHaveCount(16);
+  for (const id of ["tv-publica", "telefe", "eltrece", "america", "tn", "c5n", "a24", "cronica", "canal26", "senado", "diputados", "deportv", "unlp"]) {
+    await expect(page.locator('[data-tv-channel="' + id + '"]')).toBeVisible();
+  }
 
   await page.route("https://www.youtube.com/embed/live_stream**", route =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>stream mock</body></html>" })
@@ -37,15 +26,28 @@ test("XuperTV usa la distribución TV con menú, reproductor y canales argentino
   await expect(frame).toBeAttached();
   await expect(frame).toHaveAttribute("src", /UCs231K71Bnu5295_x0MB5Pg/);
 
-  await page.route("https://iptv-org.github.io/iptv/cities/arlpg.m3u", route =>
+  await page.evaluate(() => {
+    window.__unlpPlayback = null;
+    window.mediaChafaTV.playUrl = async (url, title, group) => {
+      window.__unlpPlayback = { url, title, group };
+    };
+    window.mediaChafaTV.stop = async () => {};
+  });
+  await page.locator('[data-tv-channel="unlp"]').click();
+  await page.waitForFunction(() => Boolean(window.__unlpPlayback));
+  const unlp = await page.evaluate(() => window.__unlpPlayback);
+  expect(unlp.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
+  expect(unlp.title).toContain("UNLP");
+
+  await page.route("https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ar.m3u", route =>
     route.fulfill({
       status: 200,
       contentType: "audio/x-mpegurl",
-      body: '#EXTM3U\n#EXTINF:-1 group-title="Noticias",Canal de prueba La Plata\nhttps://streams.example.test/live/test.m3u8\n'
+      body: '#EXTM3U\n#EXTINF:-1 group-title="Noticias",Canal de prueba comunitario\nhttps://streams.example.test/live/test.m3u8\n'
     })
   );
-  await page.locator('[data-load-argentina="laplata"]').first().click();
-  await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal de prueba La Plata" })).toHaveCount(1);
+  await page.locator('[data-load-argentina="country"]').click();
+  await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal de prueba comunitario" })).toHaveCount(1);
 
   await page.locator(".xcat-sidebar-connect").click();
   await expect(page.locator("#xcat-source-sheet")).toBeVisible();
