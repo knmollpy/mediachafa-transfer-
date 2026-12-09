@@ -32,7 +32,9 @@
           name: (comma >= 0 ? line.slice(comma + 1).trim() : "") || attrs["tvg-name"] || attrs["tvg-id"] || "Canal sin nombre",
           logo: safeUrl(attrs["tvg-logo"] || ""),
           group: attrs["group-title"] || groupFallback || "Sin categoría",
-          tvgId: attrs["tvg-id"] || ""
+          tvgId: attrs["tvg-id"] || "",
+          userAgent: attrs["http-user-agent"] || "",
+          referrer: attrs["http-referrer"] || ""
         };
         groupFallback = "";
         continue;
@@ -40,6 +42,12 @@
       if (line.startsWith("#EXTGRP:")) {
         groupFallback = line.slice(8).trim();
         if (pending && pending.group === "Sin categoría") pending.group = groupFallback;
+        continue;
+      }
+      const vlcOption = line.match(/^#EXTVLCOPT:(http-user-agent|http-referrer)=(.*)$/i);
+      if (vlcOption && pending) {
+        if (vlcOption[1].toLowerCase() === "http-user-agent") pending.userAgent = vlcOption[2].trim();
+        else pending.referrer = vlcOption[2].trim();
         continue;
       }
       if (line.startsWith("#")) continue;
@@ -53,6 +61,8 @@
         logo: info.logo || "",
         group: info.group || "Sin categoría",
         tvgId: info.tvgId || "",
+        userAgent: info.userAgent || "",
+        referrer: info.referrer || "",
         url
       });
       pending = null;
@@ -157,7 +167,11 @@
   }
   function kindOf(value) {
     const url = new URL(value);
-    const path = url.pathname.toLowerCase();
+    let path = url.pathname.toLowerCase();
+    const original = url.searchParams.get("url");
+    if (original) {
+      try { path = new URL(original).pathname.toLowerCase(); } catch {}
+    }
     if (path.endsWith(".m3u8")) return "hls";
     if (path.endsWith(".mpd")) return "dash";
     if (path.endsWith(".ts") || path.endsWith(".m2ts") || path.endsWith(".mts")) return "mpegts";
