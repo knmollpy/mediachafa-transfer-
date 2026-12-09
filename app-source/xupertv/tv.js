@@ -642,9 +642,12 @@
       } catch (error) {
         const errorName = error && error.name ? error.name : "Error";
         const detail = error && error.message ? " · " + error.message : "";
-        status(errorName === "NotAllowedError"
-          ? "El navegador bloqueó el inicio automático. Tocá ▶ en el video para habilitar la señal con sonido."
-          : "No se pudo iniciar la señal (" + errorName + "). Revisá la conexión o probá otro canal." + detail, "error");
+        if (errorName === "NotAllowedError") {
+          status("El navegador bloqueó el inicio automático. Tocá ▶ en el video para habilitar la señal con sonido.", "error");
+        } else {
+          status("El navegador rechazó esta fuente (" + errorName + "). Probando el respaldo disponible… " + detail, "error");
+          throw error;
+        }
       }
     } catch (error) {
       if (state.current !== channel) return;
