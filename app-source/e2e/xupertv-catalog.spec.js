@@ -142,6 +142,7 @@ test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a Med
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement.id)).toBe("tv-panel");
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
+  await page.locator(".xcat-system-exit").click();
   await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   await expect(page.locator("#files-tab")).toHaveClass(/active/);
 });
@@ -175,7 +176,7 @@ test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", as
   await page.locator("#xcat-user-media-language").selectOption("Español doblado");
   await page.locator("#xcat-user-media-url").fill("https://upnshare.com/embed/authorized-video");
   await page.locator("#xcat-user-media-form button[type=submit]").click();
-  await expect(page.locator(".xcs-user-card")).toContainText("Video doblado");
+  await expect(page.locator(".xcs-user-card").filter({hasText:"Video doblado"})).toContainText("UPnShare");
   await expect(page.locator(".xcs-user-card")).toContainText("UPnShare");
 
   await page.locator('[data-user-media-remove]').first().click();
