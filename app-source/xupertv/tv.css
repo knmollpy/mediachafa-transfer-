@@ -455,3 +455,82 @@
   min-height:0;
   overflow-y:auto;
 }
+
+/* knmollpy · blue TV skin */
+#xupertv-root{
+  background:#082b55!important;
+  border:1px solid rgba(89,173,255,.24)!important;
+  box-shadow:0 18px 55px rgba(0,24,62,.28);
+}
+#xupertv-root .xcat-tv-layout{
+  background:
+    radial-gradient(ellipse at 48% -12%,rgba(48,148,255,.34),transparent 38%),
+    radial-gradient(ellipse at 0% 100%,rgba(12,100,190,.18),transparent 42%),
+    linear-gradient(135deg,#0a3970 0%,#082d59 50%,#061d3e 100%);
+}
+#xupertv-root .xcat-sidebar{
+  border-right-color:rgba(113,190,255,.2);
+  background:linear-gradient(180deg,rgba(8,43,88,.99),rgba(5,29,62,.99));
+}
+#xupertv-root .xcat-brand-tv .xcat-brand-mark{
+  border-color:rgba(129,205,255,.72);
+  background:linear-gradient(145deg,#21a3ff,#0753a8);
+  box-shadow:0 0 22px rgba(35,155,255,.32);
+}
+#xupertv-root .xcat-main-column{
+  background:linear-gradient(180deg,rgba(12,54,101,.42),rgba(4,27,57,.2));
+}
+#xupertv-root .xcat-topbar{
+  border-bottom-color:rgba(115,188,255,.2);
+  background:rgba(7,37,77,.9);
+}
+#xupertv-root .xcat-owner-pill{
+  border-color:rgba(122,198,255,.4);
+  background:rgba(26,111,191,.32);
+  color:#b8e4ff;
+}
+#xupertv-root .xcat-main-scroll{
+  background:radial-gradient(ellipse at 45% 0%,rgba(29,116,203,.14),transparent 55%);
+}
+#xupertv-root .xcat-channel-rail{
+  border-left-color:rgba(119,192,255,.22);
+  background:linear-gradient(180deg,rgba(6,35,72,.97),rgba(4,24,51,.98));
+}
+#xupertv-root .xcat-channel-tools button{
+  border-color:rgba(111,187,255,.3);
+  background:rgba(21,91,159,.34);
+  color:#b7e3ff;
+}
+#xupertv-root .xcat-channel-item.active{
+  border-color:rgba(105,195,255,.55);
+  background:linear-gradient(90deg,rgba(22,126,218,.42),rgba(8,61,119,.35));
+}
+#xupertv-root .xcat-player{
+  border-color:rgba(99,183,255,.3);
+  background:linear-gradient(135deg,rgba(4,25,53,.98),rgba(5,34,72,.98));
+}
+#xupertv-root .xcat-tv-idle{
+  background:radial-gradient(circle at 50% 42%,rgba(25,115,207,.4),transparent 48%),#020b18;
+}
+#xupertv-root .xcat-tv-info{
+  border-color:rgba(112,187,255,.26);
+  background:linear-gradient(135deg,rgba(8,50,98,.9),rgba(5,29,62,.9));
+}
+#xupertv-root .xcat-tv-info .xcat-secondary{
+  border-color:rgba(111,187,255,.34);
+  background:rgba(18,82,146,.42);
+}
+#xupertv-root .xcat-channel-head{
+  background:rgba(11,53,100,.26);
+}
+#xupertv-root .xcat-channel-foot{
+  border-top-color:rgba(111,180,244,.2);
+}
+@media(max-width:760px){
+  #xupertv-root .xcat-sidebar{
+    background:linear-gradient(90deg,rgba(8,43,88,.99),rgba(6,31,65,.99));
+  }
+  #xupertv-root .xcat-channel-rail{
+    background:linear-gradient(180deg,rgba(6,35,72,.98),rgba(4,24,51,.99));
+  }
+}
