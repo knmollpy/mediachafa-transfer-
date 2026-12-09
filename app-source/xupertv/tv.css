@@ -1783,3 +1783,26 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   top:max(10px,env(safe-area-inset-top))!important;
   right:max(10px,env(safe-area-inset-right))!important;
 }
+
+
+/* Fallback real a horizontal: se usa solo si Android/navegador no acepta orientation.lock(). */
+@media(max-width:760px) and (orientation:portrait){
+  #xupertv-root.is-fullscreen.is-landscape-fallback{
+    position:fixed!important;inset:auto!important;top:50%!important;left:50%!important;
+    width:100dvh!important;height:100vw!important;min-height:100vw!important;max-height:100vw!important;
+    transform:translate(-50%,-50%) rotate(90deg)!important;transform-origin:center center!important;
+    overflow:hidden!important;
+  }
+  #xupertv-root.is-fullscreen.is-landscape-fallback .xcat-tv-layout{
+    display:grid!important;width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
+    grid-template-columns:clamp(78px,12dvh,112px) minmax(0,1fr) clamp(174px,27dvh,240px)!important;
+    grid-template-rows:minmax(0,1fr)!important;overflow:hidden!important;
+  }
+  #xupertv-root.is-fullscreen.is-landscape-fallback .xcat-tv-layout>.xcat-sidebar,
+  #xupertv-root.is-fullscreen.is-landscape-fallback .xcat-tv-layout>.xcat-main-column,
+  #xupertv-root.is-fullscreen.is-landscape-fallback .xcat-tv-layout>.xcat-channel-rail{
+    grid-column:auto!important;grid-row:1!important;min-height:0!important;height:100%!important;max-height:100%!important;
+  }
+  #xupertv-root.is-fullscreen.is-landscape-fallback .xcat-main-column{padding-top:0!important}
+  #xupertv-root.is-fullscreen.is-landscape-fallback .xcat-player-frame{max-height:calc(100vw - 88px)!important}
+}

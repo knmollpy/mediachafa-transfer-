@@ -910,7 +910,8 @@
       video.preload="metadata";video.setAttribute("controlslist","nodownload");
       const idle=document.createElement("div");idle.className="xcat-tv-idle";
       idle.innerHTML='<div class="xcat-loading-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>Xuper TV</strong><small>Elegí un canal o una película.</small>';
-      frame.replaceChildren(video,idle);
+      const fullscreenButton=getFullscreenOverlayButton(frame);
+      frame.replaceChildren(video,idle,fullscreenButton);
     }
     const player=$("xcat-player");if(player){player.classList.remove("is-playing");player.classList.add("is-idle");}
     const title=$("xcat-player-title");if(title)title.textContent="Elegí un canal";
@@ -1240,7 +1241,12 @@
     root.classList.toggle("is-fullscreen",active);
     const button=$("xcat-fullscreen-button");
     if(button){button.textContent=active?"⤢ Volver":"⛶ Pantalla completa";button.setAttribute("aria-pressed",String(active));}
-    const videoButton=root.querySelector(".xcat-player-fullscreen");
+    const frame=root.querySelector(".xcat-player-frame");
+    let videoButton=frame&&frame.querySelector(".xcat-player-fullscreen");
+    if(frame&&!videoButton){
+      videoButton=getFullscreenOverlayButton(frame);
+      frame.appendChild(videoButton);
+    }
     if(videoButton){
       videoButton.textContent=active?"⤢":"⛶";
       videoButton.title=active?"Volver a Xuper TV":"Pantalla completa horizontal";
@@ -1274,16 +1280,21 @@
         // Fallback CSS: la interfaz sigue dentro de Xuper TV aunque el navegador no habilite Fullscreen API.
       }
     }
+    let orientationLocked=false;
     try{
-      if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
+      if(window.screen&&window.screen.orientation&&typeof window.screen.orientation.lock==="function"){
         await window.screen.orientation.lock("landscape");
+        orientationLocked=true;
+      }
     }catch(_error){}
+    const portraitMobile=Boolean(window.matchMedia&&window.matchMedia("(max-width:760px) and (orientation:portrait)").matches);
+    root.classList.toggle("is-landscape-fallback",portraitMobile&&!orientationLocked);
     syncFullscreenButton();
   }
   async function toggleXuperFullscreen() {
     const active=root.classList.contains("is-fullscreen")||document.fullscreenElement===root;
     if(active){
-      root.classList.remove("is-fullscreen");
+      root.classList.remove("is-fullscreen","is-landscape-fallback");
       if(document.fullscreenElement===root){
         try{await document.exitFullscreen();}catch(_error){}
       }
@@ -1864,6 +1875,7 @@
       }
       const nativeActive=document.fullscreenElement===root;
       root.classList.toggle("is-fullscreen",nativeActive);
+      if(!nativeActive)root.classList.remove("is-landscape-fallback");
       if(!nativeActive&&!state.videoFullscreenRedirect){
         try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}
       }
