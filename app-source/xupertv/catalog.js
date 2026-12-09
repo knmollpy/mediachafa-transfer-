@@ -1643,10 +1643,10 @@
       '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+meta.map(value=>'<span>'+esc(value)+'</span>').join("")+'</div>'+
       '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando información…":"No hay una sinopsis disponible."))+'</p>'+
-      '<div class="xcat-detail-actions">'+play+'<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></section>'+
+      '<div class="xcat-detail-actions"><button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></section>'+
       '<section class="xcat-detail-side">'+(state.detailBusy?'<div class="xcat-detail-loading">Cargando ficha y datos de reproducción…</div>':"")+
       (state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
-      facts+optionsHtml+episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div></section>';
+      facts+optionsHtml+'<div class="xcat-detail-play">'+play+'</div>'+episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div></section>';
     panel.classList.remove("hidden");
   }
   function init() {
