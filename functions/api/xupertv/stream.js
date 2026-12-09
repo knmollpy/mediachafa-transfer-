@@ -3,6 +3,7 @@ const ALLOWED_STREAM_HOSTS = new Set([
   "181.78.79.131","183.giatvcdn.com","190.128.214.97","190.93.224.42","200.115.120.1","204.199.3.2",
   "38.187.7.252","38.252.238.18","38.87.224.19","45.134.141.161","45.171.64.30","45.173.231.22",
   "45.184.109.10","45.185.163.75","45.226.205.96","45.70.168.162","5cd577a3dd8ec.streamlock.net",
+  "5fb24b460df87.streamlock.net",
   "5f700d5b2c46f.streamlock.net","617c5175c970b.streamlock.net","6c849fb3.wurl.com",
   "amg26268-amg26268c14-freelivesports-emea-10267.playouts.now.amagi.tv","arcast.net",
   "bantel-cdn1.iptvperu.tv","ca.centaurychile.com","canadaremar2.todostreaming.es",
