@@ -191,7 +191,7 @@
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
-    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false,
+    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
@@ -830,9 +830,10 @@
       ? '<a class="xcat-player-official-link" href="https://www.youtube.com/channel/'+encodeURIComponent(state.livePlaying.channelId)+'/live" target="_blank" rel="noopener noreferrer">Abrir señal oficial ↗</a>'
       : "";
     return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player">'+
-      '<div class="xcat-player-frame"><video id="xt-video" controls playsinline webkit-playsinline preload="metadata" controlslist="nodownload"></video>'+idle+'</div>'+
+      '<div class="xcat-player-frame"><video id="xt-video" controls playsinline webkit-playsinline preload="metadata" controlslist="nodownload nofullscreen noremoteplayback"></video>'+idle+
+      '<button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa horizontal" title="Pantalla completa horizontal">⛶</button></div>'+
       '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"KNMOLLPY")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
-      '<div class="xcat-player-controls">'+officialLink+'<button class="xcat-secondary xcat-player-landscape" type="button" data-toggle-landscape aria-label="Cambiar a modo horizontal" title="Ver en horizontal">↻ Horizontal</button><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa" title="Pantalla completa">⛶</button>'+
+      '<div class="xcat-player-controls">'+officialLink+'<button class="xcat-secondary xcat-player-landscape" type="button" data-toggle-landscape aria-label="Cambiar a modo horizontal" title="Ver en horizontal">↻ Horizontal</button>'+
       '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+' aria-label="Detener reproducción" title="Detener">×</button></div></div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
       '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
@@ -1218,9 +1219,14 @@
     const active=Boolean(root.classList.contains("is-fullscreen")||document.fullscreenElement===root);
     root.classList.toggle("is-fullscreen",active);
     const button=$("xcat-fullscreen-button");
-    if(button){button.textContent=active?"⤢ Salir":"⛶ Pantalla completa";button.setAttribute("aria-pressed",String(active));}
+    if(button){button.textContent=active?"⤢ Volver":"⛶ Pantalla completa";button.setAttribute("aria-pressed",String(active));}
     const videoButton=root.querySelector(".xcat-player-fullscreen");
-    if(videoButton)videoButton.setAttribute("aria-pressed",String(active));
+    if(videoButton){
+      videoButton.textContent=active?"⤢":"⛶";
+      videoButton.title=active?"Volver a Xuper TV":"Pantalla completa horizontal";
+      videoButton.setAttribute("aria-label",active?"Volver a la interfaz de Xuper TV":"Pantalla completa horizontal");
+      videoButton.setAttribute("aria-pressed",String(active));
+    }
   }
   function enterPlaybackFullscreen() {
     if(!root)return false;
@@ -1237,19 +1243,26 @@
     if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
     void stopPlaybackInPlace();
   }
-  async function toggleXuperFullscreen(requestLandscape=false) {
+  async function activateXuperFullscreen() {
+    root.classList.add("is-fullscreen");
+    syncFullscreenButton();
+    if(root.requestFullscreen){
+      try{
+        try{await root.requestFullscreen({navigationUI:"hide"});}
+        catch(_error){await root.requestFullscreen();}
+      }catch(_error){
+        // Fallback CSS: la interfaz sigue dentro de Xuper TV aunque el navegador no habilite Fullscreen API.
+      }
+    }
+    try{
+      if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
+        await window.screen.orientation.lock("landscape");
+    }catch(_error){}
+    syncFullscreenButton();
+  }
+  async function toggleXuperFullscreen() {
     const active=root.classList.contains("is-fullscreen")||document.fullscreenElement===root;
     if(active){
-      // Si el usuario eligió expresamente horizontal, no salir del modo
-      // completo: intentar únicamente girar el dispositivo.
-      if(requestLandscape){
-        try{
-          if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
-            await window.screen.orientation.lock("landscape");
-        }catch(_error){}
-        syncFullscreenButton();
-        return;
-      }
       root.classList.remove("is-fullscreen");
       if(document.fullscreenElement===root){
         try{await document.exitFullscreen();}catch(_error){}
@@ -1258,28 +1271,21 @@
       syncFullscreenButton();
       return;
     }
-
-    // Pantalla completa conserva la orientación actual; el giro solo se pide
-    // cuando se pulsa el botón específico "Horizontal".
-    root.classList.add("is-fullscreen");
-    syncFullscreenButton();
-
-    if(root.requestFullscreen){
-      try{
-        try{await root.requestFullscreen({navigationUI:"hide"});}
-        catch(_error){await root.requestFullscreen();}
-      }catch(_error){
-        // Algunos WebViews móviles no permiten Fullscreen API. Se conserva
-        // el modo de pantalla completa CSS dentro de Xuper TV como alternativa.
+    await activateXuperFullscreen();
+  }
+  async function redirectNativeVideoFullscreen(video) {
+    if(!video||state.videoFullscreenRedirect)return;
+    state.videoFullscreenRedirect=true;
+    try{
+      if(document.fullscreenElement===video&&document.exitFullscreen){
+        try{await document.exitFullscreen();}catch(_error){}
+      }else if(video.webkitDisplayingFullscreen&&video.webkitExitFullscreen){
+        try{video.webkitExitFullscreen();}catch(_error){}
       }
+      await activateXuperFullscreen();
+    }finally{
+      state.videoFullscreenRedirect=false;
     }
-    if(requestLandscape){
-      try{
-        if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
-          await window.screen.orientation.lock("landscape");
-      }catch(_error){}
-    }
-    syncFullscreenButton();
   }
   async function playDetail(item) {
     if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
@@ -1373,7 +1379,7 @@
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
       if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
-      if(button.hasAttribute("data-toggle-landscape")){void toggleXuperFullscreen(true);return;}
+      if(button.hasAttribute("data-toggle-landscape")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
@@ -1825,14 +1831,23 @@
     startSystemStatus();
     bindRoot();
     document.addEventListener("fullscreenchange",()=>{
+      const video=$("xt-video");
+      if(video&&document.fullscreenElement===video){
+        void redirectNativeVideoFullscreen(video);
+        return;
+      }
       const nativeActive=document.fullscreenElement===root;
-      // Sincronizar el botón nativo; al salir con Esc también se restaura la vista.
       root.classList.toggle("is-fullscreen",nativeActive);
-      if(!nativeActive){
+      if(!nativeActive&&!state.videoFullscreenRedirect){
         try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}
       }
       syncFullscreenButton();
     });
+    // Safari/WebKit puede usar su propio modo de pantalla completa para videos.
+    root.addEventListener("webkitbeginfullscreen",event=>{
+      const video=event.target;
+      if(video&&video.id==="xt-video")void redirectNativeVideoFullscreen(video);
+    },true);
     document.addEventListener("keydown",event=>{
       if(event.key!=="Escape"&&event.key!=="Backspace")return;
       const target=event.target;

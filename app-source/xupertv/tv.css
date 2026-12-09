@@ -1709,3 +1709,63 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   }
   #xupertv-root .xcat-rotate-hint{display:none!important}
 }
+
+/* Pantalla completa horizontal dentro de Xuper TV: conservar menú y canales. */
+#xupertv-root.is-fullscreen{
+  position:fixed!important;inset:0!important;z-index:2147483000!important;
+  display:block!important;width:100vw!important;height:100dvh!important;
+  min-height:100dvh!important;max-height:100dvh!important;margin:0!important;
+  padding:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;
+  background:#050505!important;
+}
+#xupertv-root.is-fullscreen .xcat-tv-layout{
+  display:grid!important;
+  grid-template-columns:var(--xcat-sidebar-width) minmax(0,1fr) var(--xcat-channel-width)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  max-height:100dvh!important;overflow:hidden!important;
+}
+#xupertv-root.is-fullscreen .xcat-main-column,
+#xupertv-root.is-fullscreen .xcat-sidebar,
+#xupertv-root.is-fullscreen .xcat-channel-rail{
+  min-height:0!important;height:100dvh!important;max-height:100dvh!important;
+}
+#xupertv-root.is-fullscreen .xcat-main-scroll{
+  min-height:0!important;height:100%!important;overflow:hidden!important;
+}
+#xupertv-root.is-fullscreen .xcat-player{
+  display:flex!important;flex:1 1 auto!important;height:100%!important;min-height:0!important;
+  max-height:100%!important;margin:0!important;
+}
+#xupertv-root.is-fullscreen .xcat-player-frame{
+  flex:1 1 auto!important;min-height:0!important;max-height:calc(100dvh - 92px)!important;
+}
+#xupertv-root .xcat-player-frame{position:relative!important}
+#xupertv-root .xcat-player-frame .xcat-player-fullscreen{
+  position:absolute!important;top:10px!important;right:10px!important;z-index:40!important;
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:39px!important;height:39px!important;border:1px solid rgba(255,255,255,.45)!important;
+  border-radius:50%!important;background:rgba(0,0,0,.72)!important;color:#fff!important;
+  font-size:21px!important;box-shadow:0 3px 12px rgba(0,0,0,.45)!important;
+}
+#xupertv-root .xcat-player.is-idle .xcat-player-fullscreen{display:none!important}
+#xupertv-root.is-fullscreen .xcat-player-frame .xcat-player-fullscreen{
+  top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important;
+}
+@media(max-width:760px) and (orientation:portrait){
+  #xupertv-root.is-fullscreen .xcat-tv-layout{
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto minmax(0,1fr) minmax(130px,30dvh)!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-tv-layout>.xcat-sidebar{grid-column:1!important;grid-row:1!important;height:auto!important}
+  #xupertv-root.is-fullscreen .xcat-tv-layout>.xcat-main-column{grid-column:1!important;grid-row:2!important;height:100%!important;padding-top:40px!important}
+  #xupertv-root.is-fullscreen .xcat-tv-layout>.xcat-channel-rail{grid-column:1!important;grid-row:3!important;height:100%!important}
+}
+@media(max-width:760px) and (orientation:landscape){
+  #xupertv-root.is-fullscreen .xcat-tv-layout{
+    grid-template-columns:clamp(78px,12vw,112px) minmax(0,1fr) clamp(174px,27vw,240px)!important;
+    grid-template-rows:minmax(0,1fr)!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-main-column{height:100dvh!important;padding-top:43px!important}
+  #xupertv-root.is-fullscreen .xcat-player-frame{max-height:calc(100dvh - 88px)!important}
+}
