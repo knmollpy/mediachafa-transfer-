@@ -26,7 +26,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-system-status")).toBeVisible();
-  await expect(page.locator("#xcat-system-clock")).toHaveText(/[0-2]\\d:[0-5]\\d/);
+  await expect(page.locator("#xcat-system-clock")).toHaveText(/[0-2]\d:[0-5]\d/);
   await expect(page.locator("#xcat-network-label")).not.toBeEmpty();
   await expect(page.locator("#xcat-wifi-bars")).toBeVisible();
   await expect(page.locator('[data-system-action="accessibility"]')).toBeVisible();
