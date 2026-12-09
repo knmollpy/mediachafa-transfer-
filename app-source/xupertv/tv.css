@@ -128,3 +128,5 @@
  .xcat-episode{padding:10px}.xcat-episode strong{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){#xupertv-root .xcat-app *{animation:none!important;transition:none!important}}
+
+.xcat-player.hidden{display:none!important}
