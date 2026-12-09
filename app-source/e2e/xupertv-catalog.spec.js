@@ -135,7 +135,9 @@ test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a Med
   await page.locator('[data-tv-channel="unlp"]').click();
   await page.waitForFunction(() => Boolean(window.__livePlayback));
   const playback = await page.evaluate(() => window.__livePlayback);
-  expect(playback.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
+  const playbackUrl = new URL(playback.url);
+  expect(playbackUrl.pathname).toBe("/api/xupertv/stream");
+  expect(playbackUrl.searchParams.get("url")).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
   await expect(page.locator("#xupertv-root")).toHaveClass(/is-video-fullscreen/);
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
   await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
