@@ -437,7 +437,7 @@
       '<div class="xcs-filter-row">'+chips+'</div><div class="xcs-tabs">'+tabHtml+'</div>'+
       '<div class="xcs-results-meta">'+filtered.length+' títulos visibles · '+state.cloudStreamItems.length+' resultados de PeliculasFlix'+
       (state.cloudStreamBusy?" · sincronizando…":"")+'</div>'+busy+error+cards+more+
-      '<section class="xcs-provider-section"><div class="xcs-section-head"><div><h3>Proveedores oficiales de CloudStream</h3><small>Fuentes activas del manifiesto oficial, sin Internet Archive.</small></div></div>'+
+      '<section class="xcs-provider-section"><div class="xcs-section-head"><div><h3>Proveedores oficiales de CloudStream</h3><small>Fuentes activas del manifiesto oficial.</small></div></div>'+
       '<div class="xcs-provider-grid">'+providers+'</div>'+
       '<p class="xcs-legal-foot">El manifiesto oficial publica metadatos de extensiones, no los videos en sí. PeliculasFlix muestra fichas y enlaces que la API expone; los servidores que necesitan el motor Kino Resolver no se presentan como reproducibles en esta versión web.</p></section></section>';
   }
@@ -854,6 +854,7 @@
   async function playDetail(item) {
     if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie") {
@@ -916,6 +917,7 @@
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     state.playerVisible=true;render();
     const titleNode=$("xcat-player-title");if(titleNode)titleNode.textContent=title;
+    const now=$("xt-now-title");if(now)now.textContent=title;
     const subtitle=$("xt-now-subtitle");if(subtitle)subtitle.textContent=group+" · "+state.sourceLabel;
     const player=window.mediaChafaTV;
     if(!player||!player.playUrl)return setStatus("El reproductor todavía no está disponible.");
@@ -1151,6 +1153,7 @@
   async function playDetail(item) {
     if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie") {
