@@ -2,25 +2,15 @@
   "use strict";
   const root = document.getElementById("xupertv-root");
   if (!root) return;
+  const rootHomeMarker = document.createComment("xupertv-root-home");
+  if (root.parentNode) root.parentNode.insertBefore(rootHomeMarker, root);
   const $ = (id) => document.getElementById(id);
   const CINEMETA = "https://v3-cinemeta.strem.io";
+  // Señales directas de respaldo. El catálogo principal de TV se alimenta desde M3U.
   const ARGENTINA_CHANNELS = [
-    {id:"tv-publica",title:"TV Pública",group:"Aire · Pública",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP",sourceLabel:"YouTube oficial"},
-    {id:"telefe",title:"Telefe",group:"Aire",channelId:"UCHc3el42hXKKhjs_1vzWk9A",poster:"https://www.google.com/s2/favicons?domain=telefe.com&sz=128",code:"TE",sourceLabel:"YouTube oficial"},
-    {id:"eltrece",title:"eltrece",group:"Aire",channelId:"UC0DM_mHV2u6dj8ig51GkQwg",poster:"https://www.google.com/s2/favicons?domain=eltrecetv.com.ar&sz=128",code:"13",sourceLabel:"YouTube oficial"},
-    {id:"america",title:"América TV",group:"Aire",channelId:"UC6NVDkuzY2exMOVFw4i9oHw",poster:"https://www.google.com/s2/favicons?domain=americatv.com.ar&sz=128",code:"AM",sourceLabel:"YouTube oficial"},
-    {id:"tn",title:"TN · Todo Noticias",group:"Noticias",channelId:"UCj6PcyLvpnIRT_2W_mwa9Aw",poster:"https://www.google.com/s2/favicons?domain=tn.com.ar&sz=128",code:"TN",sourceLabel:"YouTube oficial"},
-    {id:"c5n",title:"C5N",group:"Noticias",channelId:"UCFgk2Q2mVO1BklRQhSv6p0w",poster:"https://www.google.com/s2/favicons?domain=c5n.com&sz=128",code:"C5N",sourceLabel:"YouTube oficial"},
-    {id:"a24",title:"A24",group:"Noticias",channelId:"UCR9120YBAqMfntqgRTKmkjQ",poster:"https://www.google.com/s2/favicons?domain=a24.com&sz=128",code:"A24",sourceLabel:"YouTube oficial"},
-    {id:"cronica",title:"Crónica TV",group:"Noticias",channelId:"UCT7KFGv6s2a-rh2Jq8ZdM1g",poster:"https://www.google.com/s2/favicons?domain=cronica.com.ar&sz=128",code:"CR",sourceLabel:"YouTube oficial"},
-    {id:"canal26",title:"Canal 26",group:"Noticias · HLS",url:"https://stream-gtlc.telecentro.net.ar/hls/canal26hls/main.m3u8",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26",sourceLabel:"Señal HLS pública"},
-    {id:"senado",title:"Senado TV",group:"Congreso",channelId:"UCStm2uvQKowSXrnCzTWAn6Q",poster:"https://www.google.com/s2/favicons?domain=senado.gob.ar&sz=128",code:"SEN",sourceLabel:"YouTube oficial"},
-    {id:"diputados",title:"Diputados TV",group:"Congreso",channelId:"UC5KfW9_wv4tqbIPgY8tMG-w",poster:"https://www.google.com/s2/favicons?domain=hcdn.gob.ar&sz=128",code:"DIP",sourceLabel:"YouTube oficial"},
-    {id:"eldestape",title:"El Destape",group:"Noticias",channelId:"UC5wAqJ9NF0fpGH9dVf3h6HA",poster:"https://www.google.com/s2/favicons?domain=eldestapeweb.com&sz=128",code:"ED",sourceLabel:"YouTube oficial"},
-    {id:"deportv",title:"DeporTV",group:"Deportes · HLS",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/deportv/playlist.m3u8",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT",sourceLabel:"Señal HLS pública"},
-    {id:"pakapaka",title:"Pakapaka",group:"Infantil",channelId:"UCVVNYxncuD4EfHpKDlPIYcQ",poster:"https://www.google.com/s2/favicons?domain=pakapaka.gob.ar&sz=128",code:"PK",sourceLabel:"YouTube oficial"},
-    {id:"ciudad",title:"Canal de la Ciudad",group:"CABA",channelId:"UCOV_Vx1baZJY9Tfvgm-UI3w",poster:"https://www.google.com/s2/favicons?domain=buenosaires.gob.ar&sz=128",code:"CBA",sourceLabel:"YouTube oficial"},
-    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata · Universidad",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"Señal de la UNLP",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UNLP"}
+    {id:"canal26",title:"Canal 26",group:"Noticias · HLS",url:"https://stream-gtlc.telecentro.net.ar/hls/canal26hls/main.m3u8",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26",sourceLabel:"HLS"},
+    {id:"deportv",title:"DeporTV",group:"Deportes · HLS",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/deportv/playlist.m3u8",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT",sourceLabel:"HLS"},
+    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata · Universidad",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"HLS",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UNLP"}
   ];
   const FREE_CATALOG = [
     {
@@ -196,7 +186,7 @@
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
-    livePlaying:null, searchTimer:null,
+    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, playbackImmersive:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
@@ -386,7 +376,18 @@
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
-  const IPTV_ARGENTINA_URL="https://iptv-org.github.io/iptv/countries/ar.m3u";
+  const IPTV_PLAYLISTS = {
+    argentina: { label:"Argentina", url:"https://iptv-org.github.io/iptv/countries/ar.m3u" },
+    laplata: { label:"La Plata", url:"https://iptv-org.github.io/iptv/cities/arlpg.m3u" },
+    buenosaires: { label:"Buenos Aires", url:"https://iptv-org.github.io/iptv/subdivisions/ar-b.m3u" },
+    spanish: { label:"En español", url:"https://iptv-org.github.io/iptv/languages/spa.m3u" },
+    latam: { label:"Latinoamérica", url:"https://iptv-org.github.io/iptv/regions/latam.m3u" },
+    news: { label:"Noticias", url:"https://iptv-org.github.io/iptv/categories/news.m3u" },
+    sports: { label:"Deportes", url:"https://iptv-org.github.io/iptv/categories/sports.m3u" },
+    kids: { label:"Infantiles", url:"https://iptv-org.github.io/iptv/categories/kids.m3u" },
+    entertainment: { label:"Entretenimiento", url:"https://iptv-org.github.io/iptv/categories/entertainment.m3u" },
+    movies: { label:"Películas", url:"https://iptv-org.github.io/iptv/categories/movies.m3u" }
+  };
 
   function cloudCatalogItems() {
     const pflix=state.cloudStreamItems.map(item=>Object.assign({},item,{
@@ -623,7 +624,7 @@
     const extra=state.providerLive.concat(state.m3uLive).map((item,index)=>Object.assign({
       id:"external-tv-"+index,code:"TV",sourceType:"external"
     },item));
-    return ARGENTINA_CHANNELS.concat(extra);
+    return ARGENTINA_CHANNELS.concat(extra).slice(0,800);
   }
   function renderArgentinaChannels() {
     const items=argentinaChannels();
@@ -635,25 +636,36 @@
       return '<button type="button" class="xcat-channel-item'+(state.livePlaying&&state.livePlaying.id===item.id?" active":"")+'" data-tv-channel="'+id+'">'+
         mark+'<span class="xcat-channel-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.group||"En vivo")+'</small></span><span class="xcat-channel-play">▶</span></button>';
     }).join("");
-    return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO</span><h2>TV Argentina</h2><small>'+items.length+' señales y listas</small></div>'+
-      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools"><button type="button" data-load-argentina="country">Argentina IPTV</button><button type="button" data-load-argentina="laplata">La Plata IPTV</button></div>'+
-      '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">Canales de emisoras y organismos argentinos. YouTube reproduce la señal oficial si está al aire; la lista IPTV comunitaria puede incluir enlaces que fallen o tengan restricciones.</div></aside>';
+    const playlists=Object.entries(IPTV_PLAYLISTS).map(([key,playlist])=>
+      '<button type="button" data-load-argentina="'+key+'" class="'+(state.iptvPlaylist===key?"active":"")+'" '+(state.iptvLoading?"disabled":"")+'>'+esc(playlist.label)+'</button>'
+    ).join("");
+    return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+'</div>'+
+      '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
+      (state.iptvLoading?"Cargando lista IPTV…":"Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label))+
+      ' · Podés cambiar de lista cuando quieras.</div></aside>';
   }
   async function loadArgentinaPlaylist(kind) {
-    const local=kind==="laplata";
-    const url=local?IPTV_LAPLATA_URL:IPTV_ARGENTINA_URL;
-    const label=local?"IPTV comunitaria · La Plata":"IPTV comunitaria · Argentina";
+    const playlist=IPTV_PLAYLISTS[kind]||IPTV_PLAYLISTS.argentina;
+    state.iptvPlaylist=kind in IPTV_PLAYLISTS?kind:"argentina";
+    state.iptvLoading=true;
+    renderContentOnly();
+    setStatus("Cargando lista IPTV: "+playlist.label+"…");
     try {
-      setStatus("Cargando la lista pública de "+(local?"La Plata":"Argentina")+"…");
-      const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
-      if(!response.ok)throw new Error("La lista IPTV respondió HTTP "+response.status+".");
+      const response=await fetch(playlist.url,{mode:"cors",credentials:"omit",cache:"no-store"});
+      if(!response.ok)throw new Error("La lista respondió HTTP "+response.status+".");
       const text=await response.text();
-      if(text.length>12*1024*1024)throw new Error("La lista IPTV es demasiado grande.");
-      importM3U(text,label,url);
-      state.screen="live";render();
-      setStatus("Lista "+label+" cargada. Los enlaces dependen de la disponibilidad y de las condiciones de cada emisor.");
+      if(text.length>12*1024*1024)throw new Error("La lista IPTV supera el límite de 12 MB.");
+      if(!/^\s*#EXTM3U/i.test(text))throw new Error("El servidor no devolvió una lista M3U válida.");
+      importM3U(text,"IPTV · "+playlist.label,playlist.url);
+      state.screen="live";
+      render();
+      setStatus("Lista IPTV cargada: "+playlist.label+". Elegí un canal para reproducir.");
     } catch(error) {
-      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés reintentar o elegir una señal oficial.");
+      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés elegir otra lista o importar una M3U propia.");
+    } finally {
+      state.iptvLoading=false;
+      renderContentOnly();
     }
   }
   function systemStatusMarkup() {
@@ -758,7 +770,7 @@
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
-      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><button class="xcat-immersive-exit" type="button" data-system-action="exit" aria-label="Salir de Xuper TV">‹ Volver a MediaChafa</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
@@ -971,6 +983,7 @@
   }
   function startOfficialPlayback(item) {
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
+    enterPlaybackFullscreen();
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     // Cerrar la ficha antes de reconstruir la interfaz; si queda activa tapa al reproductor.
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.livePlaying=null;
@@ -1016,46 +1029,48 @@
   function syncFullscreenButton() {
     const active=document.fullscreenElement===root;
     root.classList.toggle("is-fullscreen",active);
-    if(!active)root.classList.remove("is-video-fullscreen");
+    if(!active&&!state.playbackImmersive)root.classList.remove("is-video-fullscreen");
     const button=$("xcat-fullscreen-button");
     if(button){button.textContent=active?"⤢ Salir":"⛶ Horizontal";button.setAttribute("aria-pressed",String(active));}
   }
   function enterPlaybackFullscreen() {
     if(!root)return false;
-    if(document.fullscreenElement===root){
-      root.classList.add("is-video-fullscreen");
-      return true;
-    }
-    if(!root.requestFullscreen){
-      root.classList.add("is-video-fullscreen");
-      setStatus("El navegador no ofrece pantalla completa del sistema; se activó el modo inmersivo.");
-      return true;
-    }
-    let request;
+    // El reproductor pasa a ser hijo directo del body: evita que el contenedor principal
+    // de MediaChafa cree otra capa por encima del video en navegadores móviles.
+    if(root.parentNode!==document.body)document.body.appendChild(root);
+    state.playbackImmersive=true;
+    root.classList.add("is-video-fullscreen");
     try {
-      request=root.requestFullscreen({navigationUI:"hide"});
-    } catch(_error) {
-      try { request=root.requestFullscreen(); }
-      catch(_error2) {
-        root.classList.add("is-video-fullscreen");
-        setStatus("Se activó el modo inmersivo dentro de MediaChafa.");
-        return true;
+      if(window.screen&&window.screen.orientation&&window.screen.orientation.lock) {
+        void window.screen.orientation.lock("landscape").catch(()=>{});
       }
-    }
-    Promise.resolve(request).then(()=>{
-      root.classList.add("is-video-fullscreen");
-      try {
-        if(window.screen&&window.screen.orientation&&window.screen.orientation.lock) {
-          void window.screen.orientation.lock("landscape").catch(()=>{});
-        }
-      } catch(_error) {}
-    }).catch(()=>{
-      root.classList.add("is-video-fullscreen");
-      setStatus("El navegador no permitió pantalla completa del sistema; el video se muestra en modo inmersivo.");
-    });
+    } catch(_error) {}
     return true;
   }
+  function exitToMediaChafa(event) {
+    if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
+    state.playbackImmersive=false;
+    state.playerVisible=false;
+    state.livePlaying=null;
+    root.classList.remove("is-video-fullscreen","is-fullscreen");
+    document.documentElement.classList.remove("xcat-video-lock");
+    document.body.classList.remove("xcat-video-lock");
+    try {
+      if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();
+    } catch(_error) {}
+    const stop=window.mediaChafaTV&&window.mediaChafaTV.stop?window.mediaChafaTV.stop():Promise.resolve();
+    if(rootHomeMarker.parentNode)rootHomeMarker.parentNode.insertBefore(root,rootHomeMarker.nextSibling);
+    render();
+    Promise.resolve(stop).catch(()=>{}).finally(()=>{
+      const tab=$("files-tab");
+      if(tab)tab.click();
+    });
+  }
   async function toggleXuperFullscreen() {
+    if(state.playbackImmersive){
+      setStatus("Para salir del modo de reproducción usá «Volver a MediaChafa».");
+      return;
+    }
     if(root.classList.contains("is-video-fullscreen")&&document.fullscreenElement!==root) {
       root.classList.remove("is-video-fullscreen");
       return;
@@ -1100,6 +1115,7 @@
   }
   function startYoutubeChannelPlayback(channel) {
     if(!channel||!channel.channelId)return setStatus("Este canal no tiene una señal de YouTube válida.");
+    enterPlaybackFullscreen();
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     state.livePlaying=channel;state.detail=null;state.playerVisible=true;render();
     const frame=root.querySelector(".xcat-player-frame");
@@ -1416,6 +1432,8 @@
       series.title+" · "+(episode.title||"Episodio"),"Serie",currentPlaybackOptions());
   }
   async function playLive(channel) {
+    if(!channel)return;
+    enterPlaybackFullscreen();
     if(channel.sourceType==="xtream"&&state.xtream) {
       const id=channel.providerData.stream_id;
       const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
@@ -1431,7 +1449,9 @@
     setStatus("Esta señal no tiene una dirección de reproducción disponible.");
   }
   async function startPlayback(url,title,group,playerOptions) {
-    // La ficha es un modal de pantalla completa: cerrarla evita que cubra el video.
+    // Entrar al modo inmersivo antes de reconstruir el reproductor evita que
+    // el panel principal de MediaChafa reaparezca sobre el video.
+    enterPlaybackFullscreen();
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     state.playerVisible=true;render();
     const heading=$("xcat-player-title");if(heading)heading.textContent=title;
@@ -1537,6 +1557,7 @@
   }
   function bindRoot() {
     root.addEventListener("click",event=>{
+      event.stopPropagation();
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.systemAction){
         const action=button.dataset.systemAction;
@@ -1550,9 +1571,7 @@
           return;
         }
         if(action==="exit"){
-          if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
-          try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}
-          const tab=$("files-tab");if(tab)tab.click();
+          exitToMediaChafa(event);
           return;
         }
       }
@@ -1696,10 +1715,19 @@
     renderShell();
     startSystemStatus();
     bindRoot();
-    document.addEventListener("fullscreenchange",()=>{syncFullscreenButton();if(document.fullscreenElement!==root){try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}}});
+    document.addEventListener("fullscreenchange",()=>{syncFullscreenButton();if(document.fullscreenElement!==root&&!state.playbackImmersive){try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}}});
+    document.addEventListener("keydown",event=>{
+      if(state.playbackImmersive&&(event.key==="Escape"||event.key==="Backspace")){
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        setStatus("Para volver a MediaChafa, tocá «Volver a MediaChafa».");
+      }
+    },true);
     bindSourceForms();
     if(window.mediaChafaTV&&window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
     if(!state.catalogReady)void loadCatalogs();
+    // La lista argentina se carga sola al abrir XuperTV; el selector permite cambiar de región/categoría.
+    if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
