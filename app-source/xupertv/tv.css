@@ -1301,3 +1301,112 @@
 @media(max-width:760px) and (orientation:landscape){
   #xupertv-root .xcat-detail-play .xcat-primary{min-height:29px;min-width:120px;font-size:8px;padding:5px 10px}
 }
+
+
+/* Immersive movie playback: keep the player and its controls, hide the catalog. */
+#xupertv-root.is-video-fullscreen{
+  position:fixed!important;
+  z-index:2147483000!important;
+  inset:0!important;
+  width:100vw!important;
+  height:100dvh!important;
+  max-width:none!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-tv-layout{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100%!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-sidebar,
+#xupertv-root.is-video-fullscreen .xcat-channel-rail,
+#xupertv-root.is-video-fullscreen .xcat-topbar,
+#xupertv-root.is-video-fullscreen .xcat-footer,
+#xupertv-root.is-video-fullscreen #xcat-content,
+#xupertv-root.is-video-fullscreen .xcat-rotate-hint{
+  display:none!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-main-column{
+  display:flex!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100%!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-main-scroll{
+  position:relative!important;
+  display:block!important;
+  flex:1 1 auto!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  padding:0!important;
+  overflow:hidden!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player{
+  position:relative!important;
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:100%!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-frame{
+  position:relative!important;
+  flex:1 1 auto!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-height:none!important;
+  aspect-ratio:auto!important;
+  overflow:hidden!important;
+  border:0!important;
+  border-radius:0!important;
+  background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-frame>video,
+#xupertv-root.is-video-fullscreen .xcat-player-frame>iframe{
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  border:0!important;
+  object-fit:contain!important;
+  background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-heading{
+  z-index:30!important;
+  bottom:0!important;
+  min-height:58px!important;
+  padding:10px 14px!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-status{
+  z-index:31!important;
+  bottom:58px!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-track-controls{
+  z-index:32!important;
+  bottom:60px!important;
+}
