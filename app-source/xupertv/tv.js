@@ -120,6 +120,12 @@
       try {
         const existing = Array.from(document.scripts).find((node) => node.src === url);
         if (existing) {
+          // El preload está declarado antes de tv.js con defer, por lo que al
+          // llegar acá ya terminó. Si falló, quitamos la etiqueta para probar el CDN alternativo.
+          if (existing.id === "xuper-hls-preload" && globalName && !window[globalName]) {
+            existing.remove();
+            continue;
+          }
           await new Promise((resolve, reject) => {
             if (globalName && window[globalName]) return resolve();
             existing.addEventListener("load", resolve, { once: true });
