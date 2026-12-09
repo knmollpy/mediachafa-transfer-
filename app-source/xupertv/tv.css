@@ -1713,7 +1713,13 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 #xupertv-root .xcat-system-toast,
 #xupertv-root .xcat-status-top,
 #xupertv-root .xt-status,
-#xupertv-root .xt-now-playing,
-#xupertv-root .xcat-rotate-hint {
+#xupertv-root .xt-now-playing {
   display: none !important;
+}
+
+/* Keep the portrait rotation guide visible; it prevents an empty black player. */
+@media (orientation: landscape) {
+  #xupertv-root .xcat-rotate-hint {
+    display: none !important;
+  }
 }
