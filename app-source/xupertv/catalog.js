@@ -13,11 +13,11 @@
     {id:"c5n",title:"C5N",group:"Noticias",channelId:"UCFgk2Q2mVO1BklRQhSv6p0w",poster:"https://www.google.com/s2/favicons?domain=c5n.com&sz=128",code:"C5N",sourceLabel:"YouTube oficial"},
     {id:"a24",title:"A24",group:"Noticias",channelId:"UCR9120YBAqMfntqgRTKmkjQ",poster:"https://www.google.com/s2/favicons?domain=a24.com&sz=128",code:"A24",sourceLabel:"YouTube oficial"},
     {id:"cronica",title:"Crónica TV",group:"Noticias",channelId:"UCT7KFGv6s2a-rh2Jq8ZdM1g",poster:"https://www.google.com/s2/favicons?domain=cronica.com.ar&sz=128",code:"CR",sourceLabel:"YouTube oficial"},
-    {id:"canal26",title:"Canal 26",group:"Noticias",channelId:"UCrpMfcQNog595v5gAS-oUsQ",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26",sourceLabel:"YouTube oficial"},
+    {id:"canal26",title:"Canal 26",group:"Noticias · HLS",url:"https://stream-gtlc.telecentro.net.ar/hls/canal26hls/main.m3u8",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26",sourceLabel:"Señal HLS pública"},
     {id:"senado",title:"Senado TV",group:"Congreso",channelId:"UCStm2uvQKowSXrnCzTWAn6Q",poster:"https://www.google.com/s2/favicons?domain=senado.gob.ar&sz=128",code:"SEN",sourceLabel:"YouTube oficial"},
     {id:"diputados",title:"Diputados TV",group:"Congreso",channelId:"UC5KfW9_wv4tqbIPgY8tMG-w",poster:"https://www.google.com/s2/favicons?domain=hcdn.gob.ar&sz=128",code:"DIP",sourceLabel:"YouTube oficial"},
     {id:"eldestape",title:"El Destape",group:"Noticias",channelId:"UC5wAqJ9NF0fpGH9dVf3h6HA",poster:"https://www.google.com/s2/favicons?domain=eldestapeweb.com&sz=128",code:"ED",sourceLabel:"YouTube oficial"},
-    {id:"deportv",title:"DeporTV",group:"Deportes",channelId:"UCSmh3DFxBwFurMttT60PQ1g",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT",sourceLabel:"YouTube oficial"},
+    {id:"deportv",title:"DeporTV",group:"Deportes · HLS",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/deportv/playlist.m3u8",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT",sourceLabel:"Señal HLS pública"},
     {id:"pakapaka",title:"Pakapaka",group:"Infantil",channelId:"UCVVNYxncuD4EfHpKDlPIYcQ",poster:"https://www.google.com/s2/favicons?domain=pakapaka.gob.ar&sz=128",code:"PK",sourceLabel:"YouTube oficial"},
     {id:"ciudad",title:"Canal de la Ciudad",group:"CABA",channelId:"UCOV_Vx1baZJY9Tfvgm-UI3w",poster:"https://www.google.com/s2/favicons?domain=buenosaires.gob.ar&sz=128",code:"CBA",sourceLabel:"YouTube oficial"},
     {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata · Universidad",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"Señal de la UNLP",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UNLP"}
@@ -200,7 +200,8 @@
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
-    userMedia:readUserMedia()
+    userMedia:readUserMedia(),
+    detailPrefs:{audio:"auto",subtitles:"auto",buffer:"balanced"}
   };
 
   function readFavorites() {
@@ -710,10 +711,13 @@
 
   function renderPlayer() {
     const idle=state.playerVisible?"":'<div class="xcat-tv-idle"><div class="xcat-loading-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>Esperando señal</strong><small>Elegí un canal de la lista de TV</small></div>';
+    const officialLink=state.livePlaying&&state.livePlaying.channelId
+      ? '<a class="xcat-player-official-link" href="https://www.youtube.com/channel/'+encodeURIComponent(state.livePlaying.channelId)+'/live" target="_blank" rel="noopener noreferrer">Abrir señal oficial ↗</a>'
+      : "";
     return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player">'+
-      '<div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video>'+idle+'</div>'+
-      '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"XUPER TV")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
-      '<div class="xcat-player-controls"><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa" title="Pantalla completa">⛶</button>'+
+      '<div class="xcat-player-frame"><video id="xt-video" controls playsinline webkit-playsinline preload="metadata" controlslist="nodownload"></video>'+idle+'</div>'+
+      '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"KNMOLLPY")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
+      '<div class="xcat-player-controls">'+officialLink+'<button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa" title="Pantalla completa">⛶</button>'+
       '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+' aria-label="Detener reproducción" title="Detener">×</button></div></div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
       '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
@@ -745,15 +749,15 @@
       ["cloudstream","⌕","EXPLORAR"]
     ];
     root.innerHTML='<div class="xcat-tv-layout"><aside class="xcat-sidebar">'+
-      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">K</div><div><strong>knmollpy</strong><small>XUPER TV</small></div></div>'+
+      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">K</div><div><strong>knmollpy</strong></div></div>'+
       '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
-      '<div class="xcat-sidebar-bottom"><button class="xcat-sidebar-connect" type="button" data-open-source>＋ Conectar IPTV</button><small>MediaChafa · XuperTV</small></div></aside>'+
+      '</aside>'+
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
       '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
-      '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · XuperTV · Señales de emisoras y fuentes públicas.</footer></main></section>'+
+      '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>XuperTV est&aacute; diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
@@ -1074,7 +1078,7 @@
     const title=$("xcat-player-title");if(title)title.textContent=channel.title;
     const now=$("xt-now-title");if(now)now.textContent=channel.title;
     const sub=$("xt-now-subtitle");if(sub)sub.textContent=channel.group+" · YouTube oficial";
-    const status=$("xt-status");if(status)status.textContent="Abriendo la transmisión oficial. Si la emisora no está en vivo o restringe la inserción, el reproductor mostrará el aviso de YouTube.";
+    const status=$("xt-status");if(status)status.textContent="Cargando la señal oficial. Si el canal no está transmitiendo o bloquea la inserción, usá «Abrir señal oficial» para verla directamente en YouTube.";
     const player=$("xcat-player");if(player)player.scrollIntoView({behavior:"smooth",block:"start"});
   }
   async function playLive(channel) {
@@ -1269,7 +1273,9 @@
     return FREE_CATALOG.concat(mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(x=>itemKey(x)===key);
   }
   async function openDetail(item) {
-    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";renderDetail();
+    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";
+    state.detailPrefs={audio:"auto",subtitles:"auto",buffer:"balanced"};
+    renderDetail();
     try {
       if(item.pelisflixSlug) {
         const url=new URL("/api/xupertv/peliculasflix",location.origin);
@@ -1338,19 +1344,24 @@
       episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
     panel.classList.remove("hidden");
   }
+  function currentPlaybackOptions() {
+    const prefs=state.detailPrefs||{audio:"auto",subtitles:"auto",buffer:"balanced"};
+    return {preferredAudio:prefs.audio||"auto",preferredSubtitles:prefs.subtitles||"auto",bufferProfile:prefs.buffer||"balanced"};
+  }
   async function playDetail(item) {
     if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    if(item&&item.type==="series")return setStatus("Elegí una temporada y un episodio de la ficha.");
     state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
-    if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
+    if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U",currentPlaybackOptions());
     if(item.providerData.providerType==="movie") {
       const data=await xtreamGet("get_vod_info",{vod_id:item.providerData.providerId});
       const info=Object.assign({},data&&data.movie_data||{},data&&data.info||{});
       const id=info.stream_id||item.providerData.providerId;
       const ext=String(info.container_extension||item.providerData.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
       const url=state.xtream.server+"/movie/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext;
-      return startPlayback(url,item.title,"Película");
+      return startPlayback(url,item.title,"Película",currentPlaybackOptions());
     }
   }
   function findSourceMatch(item) {
@@ -1362,14 +1373,13 @@
     state.livePlaying=null;
     const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
     return startPlayback(state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext,
-      series.title+" · "+(episode.title||"Episodio"),"Serie");
+      series.title+" · "+(episode.title||"Episodio"),"Serie",currentPlaybackOptions());
   }
   async function playLive(channel) {
-    if(channel.channelId)return startYoutubeChannelPlayback(channel);
     if(channel.sourceType==="xtream"&&state.xtream) {
       const id=channel.providerData.stream_id;
       const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
-      state.livePlaying=channel;state.playerVisible=true;render();
+      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=state.sourceLabel||"Tu servidor";render();
       return startPlayback(state.xtream.server+"/live/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(id)+"."+ext,channel.title,channel.group);
     }
     const direct=channel.url||channel.providerData&&channel.providerData.url;
@@ -1377,6 +1387,8 @@
       state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=channel.sourceLabel||"TV Argentina";render();
       return startPlayback(direct,channel.title,channel.group||"TV Argentina");
     }
+    if(channel.channelId)return startYoutubeChannelPlayback(channel);
+    setStatus("Esta señal no tiene una dirección de reproducción disponible.");
   }
   async function startPlayback(url,title,group,playerOptions) {
     // La ficha es un modal de pantalla completa: cerrarla evita que cubra el video.
@@ -1555,7 +1567,10 @@
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
+      if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();return;}
+      if(event.target.id==="xcat-detail-audio"){state.detailPrefs.audio=event.target.value;return;}
+      if(event.target.id==="xcat-detail-subtitles"){state.detailPrefs.subtitles=event.target.value;return;}
+      if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
     });
   }
   function renderDetail() {
@@ -1564,33 +1579,64 @@
     const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
     const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
     const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
+    const prefs=state.detailPrefs||{audio:"auto",subtitles:"auto",buffer:"balanced"};
+    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+
+      (item.freeVideoId?" · CANAL OFICIAL":(item.providerData?" · EN TU FUENTE":" · FICHA"));
+    const meta=[item.year,item.rating?"★ "+item.rating:"",item.runtime,item.language].filter(Boolean);
+    const play=(item.type==="series"&&!item.freeVideoId)
+      ? '<span class="xcat-detail-hint">Elegí una temporada y un episodio para reproducir.</span>'
+      : (available
+        ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
+        : (item.pelisflixSlug
+          ? '<button class="xcat-secondary" type="button" disabled>Servidor no disponible en navegador</button>'
+          : '<button class="xcat-secondary" type="button" disabled>Conectá una fuente con este contenido</button>'));
     let episodesHtml="";
-    if(item.type==="series"&&state.seriesInfo) {
-      const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
+    if(item.type==="series"&&!item.freeVideoId) {
+      const episodes=state.seriesInfo&&state.seriesInfo.episodes||{};
+      const seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
       if(!state.season&&seasons.length)state.season=seasons[0];
       const list=Array.isArray(episodes[state.season])?episodes[state.season]:[];
-      episodesHtml='<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select">'+
-        seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+ 'Temporada '+esc(season)+'</option>').join("")+
-        '</select></div><div class="xcat-episode-list">'+list.map(ep=>'<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||"")))+'</strong><small>'+esc(ep.info&&(ep.info.plot||ep.info.duration)||"")+'</small></div>'+
-        '<button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>').join("")+'</div></section>';
+      episodesHtml=seasons.length
+        ? '<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Temporada y episodios</h3><select id="xcat-season" class="xcat-select" aria-label="Elegir temporada">'+
+          seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+'Temporada '+esc(season)+'</option>').join("")+
+          '</select></div><div class="xcat-episode-list">'+list.map((ep,index)=>
+            '<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||index+1)))+'</strong><small>'+
+            esc(ep.info&&(ep.info.plot||ep.info.duration)||ep.duration||"Episodio disponible en la fuente")+
+            '</small></div><button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Reproducir</button></article>'
+          ).join("")+'</div></section>'
+        : '<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3></div><p class="xcat-detail-muted">'+
+          (state.detailBusy?"Cargando temporadas y episodios…":"La fuente no entregó temporadas para esta serie.")+
+          '</p></section>';
     }
-    const play=available
-      ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
-      : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
-    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
+    const audioValue=["auto","es","es-419","original"].includes(prefs.audio)?prefs.audio:"auto";
+    const subtitleValue=["auto","es","off"].includes(prefs.subtitles)?prefs.subtitles:"auto";
+    const bufferValue=["balanced","compatibility","light"].includes(prefs.buffer)?prefs.buffer:"balanced";
+    const optionsHtml='<section class="xcat-playback-settings"><div class="xcat-settings-head"><h3>Opciones de reproducción</h3><small>Preferencias para este título</small></div>'+
+      '<div class="xcat-settings-grid">'+
+      '<label>Audio<select id="xcat-detail-audio"><option value="auto"'+(audioValue==="auto"?" selected":"")+'>Automático</option><option value="es"'+(audioValue==="es"?" selected":"")+'>Español</option><option value="es-419"'+(audioValue==="es-419"?" selected":"")+'>Español latino</option><option value="original"'+(audioValue==="original"?" selected":"")+'>Audio original</option></select></label>'+
+      '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"'+(subtitleValue==="auto"?" selected":"")+'>Automáticos</option><option value="es"'+(subtitleValue==="es"?" selected":"")+'>Español</option><option value="off"'+(subtitleValue==="off"?" selected":"")+'>Desactivados</option></select></label>'+
+      '<label>Buffer<select id="xcat-detail-buffer"><option value="balanced"'+(bufferValue==="balanced"?" selected":"")+'>Equilibrado</option><option value="compatibility"'+(bufferValue==="compatibility"?" selected":"")+'>Más estabilidad</option><option value="light"'+(bufferValue==="light"?" selected":"")+'>Modo ligero</option></select></label>'+
+      '</div><small class="xcat-settings-note">El audio y los subtítulos solo se pueden cambiar si la fuente publica esas pistas. En videos oficiales, los controles propios del reproductor manejan el idioma y la carga.</small></section>';
+    const facts='<div class="xcat-detail-facts">'+
+      fact("Año",item.year)+fact("Duración",item.runtime)+fact("Calificación",item.rating)+
+      fact("Idioma informado",item.language)+fact("Géneros",(item.genres||[]).join(", "))+
+      fact("Fuente",item.sourceName||item.source||state.sourceLabel)+'</div>';
     const note=item.pelisflixSlug
-      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con XuperTV.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
-      : (item.freeVideoId?"Reproducción desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Conectá una fuente para reproducir."));
-    panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
-      '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
+      ? (pelisflixDirect?"Esta ficha ofrece una fuente directa compatible.":"La ficha usa un servidor externo; solo se reproducirá si devuelve un enlace compatible con el navegador.")
+      : (item.freeVideoId
+        ? "Reproducción desde el canal oficial "+(item.sourceName||"YouTube")+". Las pistas disponibles dependen del video."
+        : (available?"Fuente conectada: "+state.sourceLabel:"Ficha informativa. Necesitás una fuente con permiso de reproducción."));
+    panel.innerHTML=
+      '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver</button><button class="xcat-icon-button" type="button" data-detail-close aria-label="Cerrar ficha">×</button></div>'+
+      '<section class="xcat-detail-hero">'+
+      (bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
       '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span>'+
-      '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
-      (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
-      '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
-      '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
-      (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
-      '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
+      '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+meta.map(value=>'<span>'+esc(value)+'</span>').join("")+'</div>'+
+      '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando información…":"No hay una sinopsis disponible."))+'</p>'+
+      '<div class="xcat-detail-actions">'+play+'<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></section>'+
+      '<section class="xcat-detail-side">'+(state.detailBusy?'<div class="xcat-detail-loading">Cargando ficha y datos de reproducción…</div>':"")+
+      (state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
+      facts+optionsHtml+episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div></section>';
     panel.classList.remove("hidden");
   }
   function init() {
