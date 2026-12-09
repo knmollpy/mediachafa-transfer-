@@ -215,6 +215,40 @@
     }
     notifyTracks();
   }
+  function waitForVerifiedVideo(video,minimumSeconds,timeoutMs) {
+    return new Promise((resolve,reject)=>{
+      let settled=false;
+      const cleanup=()=>{
+        clearTimeout(timer);
+        video.removeEventListener("loadedmetadata",check);
+        video.removeEventListener("durationchange",check);
+        video.removeEventListener("canplay",check);
+        video.removeEventListener("error",onError);
+      };
+      const finish=(error,value)=>{
+        if(settled)return;
+        settled=true;cleanup();
+        if(error)reject(error);else resolve(value);
+      };
+      const onError=()=>finish(new Error("El navegador no pudo decodificar el archivo de video."));
+      const check=()=>{
+        if(video.error)return onError();
+        const duration=Number(video.duration);
+        if(Number.isFinite(duration)&&duration>0&&duration<minimumSeconds){
+          return finish(new Error("El archivo encontrado es demasiado corto ("+Math.round(duration)+" s). Se descartó para evitar reproducir una muestra."));
+        }
+        if(Number.isFinite(duration)&&duration>=minimumSeconds&&video.readyState>=3){
+          return finish(null,duration);
+        }
+      };
+      const timer=setTimeout(()=>finish(new Error("El archivo no entregó datos de reproducción compatibles a tiempo.")),timeoutMs||20000);
+      video.addEventListener("loadedmetadata",check);
+      video.addEventListener("durationchange",check);
+      video.addEventListener("canplay",check);
+      video.addEventListener("error",onError);
+      check();
+    });
+  }
   async function playChannel(channel) {
     if (!channel) return;
     const video = $("xt-video");
@@ -224,6 +258,8 @@
     renderChannels();
     status("Preparando " + channel.name + "…", "loading");
     await releasePlayers(true);
+    video.onloadedmetadata=notifyTracks;
+    video.onaddtrack=notifyTracks;
     try {
       const kind = kindOf(channel.url);
       if (kind === "hls") {
@@ -263,8 +299,10 @@
         video.src = channel.url;
       }
       if (kind !== "dash") video.load();
-      video.onloadedmetadata = notifyTracks;
-      video.onaddtrack = notifyTracks;
+      if(channel.minimumDurationSeconds){
+        const duration=await waitForVerifiedVideo(video,channel.minimumDurationSeconds,20000);
+        status("Video completo verificado · "+Math.round(duration/60)+" min. Iniciando reproducción…","info");
+      }
       notifyTracks();
       try {
         await video.play();
@@ -391,10 +429,11 @@
         if (!state.active) { const video = $("xt-video"); if (video && !video.paused) video.pause(); }
       },
       stop() { return releasePlayers(true); },
-      playUrl(url, name, group) {
+      playUrl(url, name, group, options) {
         const safe = safeUrl(url);
         if (!safe) return Promise.reject(new Error("La dirección del contenido no es válida."));
-        return playChannel({ id: "external-" + Date.now(), name: name || "Contenido", group: group || "Catálogo", url: safe });
+        const minimumDurationSeconds=Number(options&&options.minimumDurationSeconds)||0;
+        return playChannel({ id: "external-" + Date.now(), name: name || "Contenido", group: group || "Catálogo", url: safe, minimumDurationSeconds });
       },
       loadPlaylist,
       getChannels() { return state.channels.slice(); },
