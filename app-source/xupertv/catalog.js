@@ -410,7 +410,7 @@
       url.searchParams.set("action","resolve");
       url.searchParams.set("id",id);
       const data=await fetchJson(url.href);
-      if(!data.streamUrl||!/^https:\\/\\//i.test(data.streamUrl))throw new Error("No encontramos un video directo compatible para esta película.");
+      if(!data.streamUrl||!/^https:\/\/i.test(data.streamUrl))throw new Error("No encontramos un video directo compatible para esta película.");
       state.sourceLabel="Internet Archive";
       await startPlayback(data.streamUrl,item.title||data.title,"Internet Archive · "+(data.licenseLabel||"Licencia abierta"),{
         minimumDurationSeconds:180
@@ -794,6 +794,11 @@
     root.addEventListener("submit",event=>{
       if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
       if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl(event.target);}
+      if(event.target.id==="xcat-cloudstream-search-form"){
+        event.preventDefault();
+        state.cloudArchiveQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
+        void loadCloudStreamArchive(true);
+      }
     });
     root.addEventListener("change",event=>{
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
