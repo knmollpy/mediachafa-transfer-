@@ -1133,6 +1133,14 @@
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.iaPlay){void playCloudStreamArchive(button.dataset.iaPlay,button.dataset.iaTitle||"Internet Archive");return;}
+      if(button.dataset.iaPage){
+        const maxPage=Math.max(1,Math.ceil(state.cloudArchiveTotal/20));
+        state.cloudArchivePage=button.dataset.iaPage==="next"?Math.min(maxPage,state.cloudArchivePage+1):Math.max(1,state.cloudArchivePage-1);
+        void loadCloudStreamArchive(false);return;
+      }
+      if(button.hasAttribute("data-cloudstream-reload")){void loadCloudStreamArchive(false);return;}
+      if(button.hasAttribute("data-cloudstream-refresh")){state.cloudPluginsReady=false;void loadCloudStreamPlugins(true);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
@@ -1158,11 +1166,19 @@
     root.addEventListener("submit",event=>{
       if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
       if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
+      if(event.target.id==="xcat-cloudstream-search-form"){
+        event.preventDefault();
+        state.cloudArchiveQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
+        void loadCloudStreamArchive(true);
+      }
     });
     root.addEventListener("change",event=>{
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
+      if(event.target.id==="xcat-cloudstream-language"){
+        state.cloudArchiveLanguage=event.target.value;void loadCloudStreamArchive(true);
+      }
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
   }
