@@ -1126,3 +1126,30 @@
 }
 @keyframes xcat-rotate-hint{0%,100%{transform:rotate(0)}50%{transform:rotate(-90deg)}}
 @media(prefers-reduced-motion:reduce){.xcat-loading-orbit,.xcat-rotate-hint span{animation:none!important}}
+
+
+/* Small native-style status toast for system controls and player messages */
+#xupertv-root .xcat-topbar{position:absolute!important}
+#xupertv-root .xcat-system-toast{
+  position:absolute;
+  z-index:40;
+  top:calc(var(--xcat-system-height) + 7px);
+  right:16px;
+  width:min(410px,calc(100vw - 28px));
+  padding:10px 13px;
+  border:1px solid rgba(122,198,255,.27);
+  border-radius:9px;
+  background:rgba(3,24,52,.96);
+  box-shadow:0 12px 35px rgba(0,0,0,.28);
+  color:#eaf5ff;
+  font-size:10px;
+  line-height:1.5;
+  opacity:0;
+  pointer-events:none;
+  transform:translateY(-5px);
+  transition:opacity .16s ease,transform .16s ease;
+}
+#xupertv-root .xcat-system-toast.is-visible{opacity:1;transform:translateY(0)}
+@media(max-width:760px) and (orientation:landscape){
+  #xupertv-root .xcat-system-toast{top:calc(var(--xcat-system-height) + 4px);right:7px;width:min(330px,calc(100vw - 18px));font-size:8px;padding:7px 9px}
+}
