@@ -176,6 +176,8 @@ test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", as
     "https://www.mp4upload.com/embed-test123.html"
   );
   await expect(page.locator("#xt-now-subtitle")).toContainText("Español subtitulado");
+  await page.locator("[data-close-player]").click({force:true});
+  await expect(page.locator("#xcat-user-media-form")).toBeVisible();
 
   await page.locator("#xcat-user-media-title").fill("Video doblado");
   await page.locator("#xcat-user-media-server").selectOption("UPnShare");
@@ -245,6 +247,8 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
     "https://www.mp4upload.com/embed-test123.html"
   );
   await expect(page.locator("#xt-now-subtitle")).toContainText("Español subtitulado");
+  await page.locator("[data-close-player]").click({force:true});
+  await expect(page.locator(".xcs-unified")).toBeVisible();
   await page.locator("[data-user-media-remove]").click();
   await expect(page.locator(".xcs-user-card")).toHaveCount(0);
 
