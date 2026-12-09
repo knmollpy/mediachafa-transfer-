@@ -6,11 +6,16 @@
   if (root.parentNode) root.parentNode.insertBefore(rootHomeMarker, root);
   const $ = (id) => document.getElementById(id);
   const CINEMETA = "https://v3-cinemeta.strem.io";
-  // Señales directas de respaldo. El catálogo principal de TV se alimenta desde M3U.
+  // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de Xuper TV.
   const ARGENTINA_CHANNELS = [
-    {id:"canal26",title:"Canal 26",group:"Noticias · HLS",url:"https://stream-gtlc.telecentro.net.ar/hls/canal26hls/main.m3u8",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26",sourceLabel:"HLS"},
-    {id:"deportv",title:"DeporTV",group:"Deportes · HLS",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/deportv/playlist.m3u8",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT",sourceLabel:"HLS"},
-    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata · Universidad",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"HLS",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UNLP"}
+    {id:"tv-publica",title:"Televisión Pública",group:"Aire · YouTube oficial",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP"},
+    {id:"canal26",title:"Canal 26",group:"Noticias · YouTube oficial",channelId:"UCrpMfcQNog595v5gAS-oUsQ",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26"},
+    {id:"tn",title:"TN",group:"Noticias · YouTube oficial",channelId:"UCj6PcyLvpnIRT_2W_mwa9Aw",poster:"https://www.google.com/s2/favicons?domain=tn.com.ar&sz=128",code:"TN"},
+    {id:"c5n",title:"C5N",group:"Noticias · YouTube oficial",channelId:"UCFgk2Q2mVO1BklRQhSv6p0w",poster:"https://www.google.com/s2/favicons?domain=c5n.com&sz=128",code:"C5N"},
+    {id:"a24",title:"A24",group:"Noticias · YouTube oficial",channelId:"UCR9120YBAqMfntqgRTKmkjQ",poster:"https://www.google.com/s2/favicons?domain=a24.com&sz=128",code:"A24"},
+    {id:"elnueve",title:"El Nueve",group:"Aire · YouTube oficial",channelId:"UCUT4NmGqjrVpKf2JyiS_bbA",poster:"https://www.google.com/s2/favicons?domain=elnueve.com.ar&sz=128",code:"9"},
+    {id:"canal10cordoba",title:"Canal 10 Córdoba",group:"Córdoba · YouTube oficial",channelId:"UCUzonpa3XKurQVycdMY70XQ",poster:"https://www.google.com/s2/favicons?domain=unc.edu.ar&sz=128",code:"10"},
+    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata · HLS con respaldo oficial",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",fallbackChannelId:"UCMcUSrZrK-n90EzjIpa9wxw",sourceLabel:"HLS · UNLP",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UNLP"}
   ];
   const FREE_CATALOG = [
     {
@@ -649,21 +654,30 @@
       setStatus(error&&error.message?error.message:"No se pudo reproducir este título desde PeliculasFlix.");
     }
   }
+  function canonicalChannelName(value) {
+    const key=norm(value||"")
+      .replace(/\b(?:240|360|480|540|576|608|720|1080|1440|2160)p\b/g," ")
+      .replace(/\bargentina\b/g," ")
+      .replace(/\s+/g," ").trim();
+    if(/^(?:television publica|tv publica)$/.test(key))return "tv publica";
+    if(key.startsWith("tv universidad")||key.startsWith("television universidad"))return "tv universidad unlp";
+    return key;
+  }
   function argentinaChannels() {
     const extra=state.providerLive.concat(state.m3uLive).map((item,index)=>Object.assign({
       id:"external-tv-"+index,code:"TV",sourceType:"external"
     },item));
     const seen=new Set();
-    const all=extra.concat(ARGENTINA_CHANNELS).filter(item=>{
-      const key=norm(item.title||"");
+    const all=ARGENTINA_CHANNELS.concat(extra).filter(item=>{
+      const key=canonicalChannelName(item.title);
       if(!key||seen.has(key))return false;
       seen.add(key);
       return true;
     });
     const priority=[
-      "tv universidad","el trece","telefe","america tv","el nueve",
-      "canal 10 cordoba","canal 10 mar del plata","canal provincial",
-      "television publica","tn","a24","canal 26","net tv"
+      "tv publica","tn","c5n","a24","canal 26","el nueve",
+      "canal 10 cordoba","tv universidad","el trece","telefe","america tv",
+      "canal 10 mar del plata","canal provincial","net tv"
     ];
     const rank=item=>{
       const title=norm(item.title||"");
@@ -1275,7 +1289,7 @@
     iframe.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
     iframe.allowFullscreen=true;iframe.referrerPolicy="strict-origin-when-cross-origin";
     iframe.loading="eager";iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
-    setStatus("Cargando la señal oficial dentro del reproductor central.");
+    setStatus("Abriendo el directo oficial de "+channel.title+". Si YouTube indica que no está disponible, el canal no tiene un vivo público en este momento.");
   }
   async function playLive(channel) {
     if(channel.channelId)return startYoutubeChannelPlayback(channel);
@@ -1590,7 +1604,8 @@
         headers:{
           userAgent:channel.userAgent||channel.providerData&&channel.providerData.userAgent||"",
           referrer:channel.referrer||channel.providerData&&channel.providerData.referrer||""
-        }
+        },
+        fallbackChannelId:channel.fallbackChannelId||""
       });
     }
     setStatus("Esta señal no tiene una dirección de reproducción disponible.");
@@ -1604,9 +1619,17 @@
       if(window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
       const streamHeaders=playerOptions&&playerOptions.headers||{};
       const playbackUrl=streamProxyUrl(url,streamHeaders);
-      await window.mediaChafaTV.playUrl(playbackUrl,title,group,playerOptions);
+      const playbackOptions=Object.assign({},playerOptions||{},{fallbackUrl:safeHttp(url)||url});
+      await window.mediaChafaTV.playUrl(playbackUrl,title,group,playbackOptions);
       renderTrackControls();
-    }catch(error){setStatus(error.message||"No se pudo iniciar la reproducción.");}
+    }catch(error){
+      const officialFallback=playerOptions&&playerOptions.fallbackChannelId;
+      if(officialFallback&&state.livePlaying){
+        setStatus("La señal HLS no respondió. Abriendo la transmisión oficial de YouTube…");
+        return startYoutubeChannelPlayback(Object.assign({},state.livePlaying,{channelId:officialFallback}));
+      }
+      setStatus(error.message||"No se pudo iniciar la reproducción.");
+    }
   }
   function bindRoot() {
     root.addEventListener("click",event=>{

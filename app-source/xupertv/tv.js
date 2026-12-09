@@ -373,6 +373,137 @@
     }
     notifyTracks();
   }
+  function hlsStartupError(data) {
+    const detail = String(data && (data.details || data.type) || "networkError");
+    const code = Number(data && data.response && data.response.code || 0);
+    const labels = {
+      manifestLoadError: "el servidor rechazó o no entregó el manifiesto",
+      manifestLoadTimeOut: "el servidor tardó demasiado en entregar el manifiesto",
+      manifestParsingError: "el manifiesto HLS está mal formado",
+      levelLoadError: "no se pudo cargar la variante de video",
+      levelLoadTimeOut: "la variante de video agotó el tiempo de espera",
+      fragLoadError: "no se pudo descargar un segmento de video",
+      fragLoadTimeOut: "un segmento de video tardó demasiado",
+      bufferAddCodecError: "el navegador no admite el códec de esta señal",
+      keyLoadError: "no se pudo obtener la clave de reproducción"
+    };
+    const message = labels[detail] || detail.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+    return new Error("La fuente HLS falló" + (code ? " (HTTP " + code + ")" : "") + ": " + message + ".");
+  }
+
+  function attachHlsSource(Hls, video, channel, sourceUrl, profile) {
+    return new Promise((resolve, reject) => {
+      const light = state.lowResource || profile === "light";
+      const stable = profile === "compatibility";
+      const hls = new Hls({
+        enableWorker: !light,
+        lowLatencyMode: false,
+        capLevelToPlayerSize: true,
+        backBufferLength: light ? 8 : stable ? 60 : 30,
+        maxBufferLength: light ? 10 : stable ? 50 : 30,
+        maxMaxBufferLength: light ? 18 : stable ? 90 : 60,
+        maxBufferHole: 0.5,
+        manifestLoadingMaxRetry: 2,
+        levelLoadingMaxRetry: 2,
+        fragLoadingMaxRetry: 3,
+        manifestLoadingTimeOut: 10000,
+        levelLoadingTimeOut: 10000,
+        fragLoadingTimeOut: 15000
+      });
+      state.hls = hls;
+      state.hlsRecoveryAttempts = 0;
+      let settled = false;
+      let timer = null;
+
+      const cleanupStartup = () => {
+        if (timer) clearTimeout(timer);
+        hls.off(Hls.Events.MEDIA_ATTACHED, onMediaAttached);
+        hls.off(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+        hls.off(Hls.Events.ERROR, onStartupError);
+        if (Hls.Events.DESTROYING) hls.off(Hls.Events.DESTROYING, onDestroying);
+      };
+      const finish = (error, destroyPlayer) => {
+        if (settled) return;
+        settled = true;
+        cleanupStartup();
+        if (error && state.hls === hls) state.hls = null;
+        if (error && destroyPlayer !== false) {
+          try { hls.destroy(); } catch {}
+        }
+        if (error) reject(error);
+        else {
+          hls.on(Hls.Events.ERROR, onRuntimeError);
+          resolve(hls);
+        }
+      };
+      const onMediaAttached = () => {
+        if (state.current !== channel) {
+          finish(new Error("Se canceló el cambio de canal."), true);
+          return;
+        }
+        try {
+          hls.loadSource(sourceUrl);
+        } catch (error) {
+          finish(error instanceof Error ? error : new Error("No se pudo abrir la fuente HLS."), true);
+        }
+      };
+      const onManifestParsed = () => {
+        if (state.current !== channel) {
+          finish(new Error("Se canceló el cambio de canal."), true);
+          return;
+        }
+        finish(null, false);
+      };
+      const onStartupError = (_event, data) => {
+        if (!data || !data.fatal) return;
+        finish(hlsStartupError(data), true);
+      };
+      const onDestroying = () => finish(new Error("Se canceló la reproducción del canal."), false);
+      const onRuntimeError = (_event, data) => {
+        if (!data || !data.fatal || state.hls !== hls || state.current !== channel) return;
+        if (data.type === Hls.ErrorTypes.NETWORK_ERROR && state.hlsRecoveryAttempts < 2) {
+          state.hlsRecoveryAttempts++;
+          hls.startLoad();
+          status("Reconectando la señal en vivo…", "loading");
+          return;
+        }
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && state.hlsRecoveryAttempts < 3) {
+          state.hlsRecoveryAttempts++;
+          hls.recoverMediaError();
+          status("Recuperando el decodificador de video…", "loading");
+          return;
+        }
+        status(hlsStartupError(data).message + " Probá otro canal.", "error");
+      };
+
+      timer = setTimeout(
+        () => finish(new Error("El servidor no respondió al manifiesto HLS en 12 segundos."), true),
+        12000
+      );
+      hls.on(Hls.Events.MEDIA_ATTACHED, onMediaAttached);
+      hls.on(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+      hls.on(Hls.Events.ERROR, onStartupError);
+      if (Hls.Events.DESTROYING) hls.on(Hls.Events.DESTROYING, onDestroying);
+      hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => {
+        if (state.current === channel && state.hls === hls) {
+          applyPlaybackPreferences(channel);
+          notifyTracks();
+        }
+      });
+      hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => {
+        if (state.current === channel && state.hls === hls) {
+          applyPlaybackPreferences(channel);
+          notifyTracks();
+        }
+      });
+      try {
+        hls.attachMedia(video);
+      } catch (error) {
+        finish(error instanceof Error ? error : new Error("No se pudo conectar HLS al reproductor."), true);
+      }
+    });
+  }
+
   async function playChannel(channel) {
     if (!channel) return;
     const video = $("xt-video");
@@ -402,11 +533,10 @@
     };
     video.onwaiting=()=>{if(state.current)status("Esperando datos de "+channel.name+"…","loading");};
     video.onerror=()=>{if(state.current)status("El navegador no pudo decodificar esta señal. Probá otra fuente o canal.","error");};
-    let hlsReady = null;
     try {
       if (kind === "hls") {
-        // En Chrome/Android priorizamos Hls.js (MSE). canPlayType() puede
-        // devolver "maybe" aunque el navegador luego rechace la fuente HLS.
+        // En Android/Chrome usamos Hls.js; ante un fallo del proxy probamos
+        // la URL original del canal antes de descartar la señal.
         let Hls = window.Hls || null;
         if (!Hls) {
           try {
@@ -418,78 +548,31 @@
         }
 
         if (Hls && typeof Hls.isSupported === "function" && Hls.isSupported()) {
-          const profile=channel.bufferProfile||"balanced";
-          const light=state.lowResource||profile==="light";
-          const stable=profile==="compatibility";
-          const hls = new Hls({
-            enableWorker: !light, lowLatencyMode: false, capLevelToPlayerSize: true,
-            backBufferLength: light ? 8 : stable ? 60 : 30,
-            maxBufferLength: light ? 10 : stable ? 50 : 30,
-            maxMaxBufferLength: light ? 18 : stable ? 90 : 60,
-            maxBufferHole: 0.5,
-            manifestLoadingMaxRetry: 3,
-            levelLoadingMaxRetry: 3,
-            fragLoadingMaxRetry: 4
-          });
-          state.hls = hls;
-
-          // Esperar al manifiesto y a MediaSource antes de llamar video.play().
-          // Si se reproduce antes, Chrome puede devolver NotSupportedError.
-          hlsReady = new Promise((resolve, reject) => {
-            let settled = false;
-            const cleanup = () => {
-              clearTimeout(timer);
-              hls.off(Hls.Events.MANIFEST_PARSED, onManifestParsed);
-              hls.off(Hls.Events.ERROR, onFatalError);
-              if (Hls.Events.DESTROYING) hls.off(Hls.Events.DESTROYING, onDestroying);
-            };
-            const finish = (error) => {
-              if (settled) return;
-              settled = true;
-              cleanup();
-              if (error) reject(error);
-              else resolve();
-            };
-            const onManifestParsed = () => finish();
-            const onDestroying = () => finish();
-            const onFatalError = (_event, data) => {
-              if (!data || !data.fatal) return;
-              if (data.type === Hls.ErrorTypes.NETWORK_ERROR && state.hlsRecoveryAttempts < 2) return;
-              if (data.type === Hls.ErrorTypes.MEDIA_ERROR && state.hlsRecoveryAttempts < 3) return;
-              finish(new Error("La señal HLS no pudo cargar un manifiesto reproducible. Probá otro canal."));
-            };
-            const timer = setTimeout(
-              () => finish(new Error("La señal HLS tardó demasiado en preparar el video. Probá otro canal.")),
-              25000
-            );
-            hls.on(Hls.Events.MANIFEST_PARSED, onManifestParsed);
-            hls.on(Hls.Events.ERROR, onFatalError);
-            if (Hls.Events.DESTROYING) hls.on(Hls.Events.DESTROYING, onDestroying);
-          });
-
-          hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
-          hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
-          hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (!data || !data.fatal || !state.hls || state.current !== channel) return;
-            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && state.hlsRecoveryAttempts < 2) {
-              state.hlsRecoveryAttempts++;
-              state.hls.startLoad();
-              status("Reconectando la señal en vivo…", "loading");
-              return;
+          const profile = channel.bufferProfile || "balanced";
+          const candidates = [{ url: channel.url, label: "proxy de MediaChafa" }];
+          const directUrl = safeUrl(channel.fallbackUrl);
+          if (directUrl && directUrl !== channel.url) candidates.push({ url: directUrl, label: "fuente directa" });
+          let lastError = null;
+          for (let index = 0; index < candidates.length; index++) {
+            try {
+              await attachHlsSource(Hls, video, channel, candidates[index].url, profile);
+              if (index > 0) status("La señal abrió desde la fuente directa.", "success");
+              lastError = null;
+              break;
+            } catch (error) {
+              lastError = error;
+              if (state.current !== channel) return;
+              if (index < candidates.length - 1) {
+                try { video.pause(); video.removeAttribute("src"); video.load(); } catch {}
+                status("Falló el proxy (" + (error.message || "error de red") + "). Probando la fuente original…", "loading");
+              }
             }
-            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && state.hlsRecoveryAttempts < 3) {
-              state.hlsRecoveryAttempts++;
-              state.hls.recoverMediaError();
-              status("Recuperando el decodificador de video…", "loading");
-              return;
-            }
-            status("La señal HLS no responde o el servidor bloquea la reproducción web.", "error");
-          });
-          hls.loadSource(channel.url);
-          hls.attachMedia(video);
+          }
+          if (lastError) throw lastError;
+          if (!state.hls) throw new Error("No se pudo conectar el motor HLS al reproductor.");
         } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          // Safari/iOS conserva el HLS nativo como alternativa.
-          video.src = channel.url;
+          // En Safari preferimos la URL original: el reproductor nativo maneja HLS.
+          video.src = safeUrl(channel.fallbackUrl) || channel.url;
         } else {
           throw new Error("Este navegador no ofrece soporte HLS compatible. Probá abrir Xuper TV en Safari o Chrome actualizado.");
         }
@@ -547,10 +630,6 @@
       } else {
         video.src = channel.url;
       }
-      if (hlsReady) {
-        await hlsReady;
-        if (state.current !== channel) return;
-      }
       if (kind === "file" || (kind === "hls" && !state.hls) || ((kind === "mpegts" || kind === "flv") && !state.mpegts)) video.load();
       if(channel.minimumDurationSeconds){
         const duration=await waitForVerifiedVideo(video,channel.minimumDurationSeconds,20000);
@@ -568,11 +647,11 @@
           : "No se pudo iniciar la señal (" + errorName + "). Revisá la conexión o probá otro canal." + detail, "error");
       }
     } catch (error) {
-      if (state.current === channel) {
-        await releasePlayers(true);
-        state.current = null;
-      }
+      if (state.current !== channel) return;
+      await releasePlayers(true);
+      state.current = null;
       status(error && error.message ? error.message : "No se pudo iniciar este canal.", "error");
+      throw error;
     }
   }
   function setLowResource(enabled) {
@@ -585,7 +664,7 @@
     status(state.lowResource
       ? "Modo ligero: menos efectos, sin logotipos y buffers de reproducción reducidos."
       : "Modo normal activado.", "info");
-    if (state.current) void playChannel(state.current);
+    if (state.current) void playChannel(state.current).catch(() => {});
     renderChannels();
   }
   function loadPlaylist(text, name, baseUrl) {
@@ -694,7 +773,9 @@
         options=options||{};
         const minimumDurationSeconds=Number(options.minimumDurationSeconds)||0;
         return playChannel({
-          id:"external-"+Date.now(),name:name||"Contenido",group:group||"Catálogo",url:safe,minimumDurationSeconds,
+          id:"external-"+Date.now(),name:name||"Contenido",group:group||"Catálogo",url:safe,
+          fallbackUrl: safeUrl(options.fallbackUrl || ""),
+          minimumDurationSeconds,
           preferredAudio:options.preferredAudio||"auto",
           preferredSubtitles:options.preferredSubtitles||"auto",
           bufferProfile:options.bufferProfile||"balanced"
