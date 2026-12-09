@@ -21,7 +21,8 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
     await expect(page.locator(".xcat-side-nav")).toContainText(label);
   }
   await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
-  await expect(page.locator(".xcat-brand-tv small")).toHaveText("XUPER TV");
+  await expect(page.locator(".xcat-brand-tv small")).toHaveCount(0);
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
@@ -79,10 +80,8 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await page.locator('[data-load-argentina="laplata"]').click();
   await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal local de prueba" })).toHaveCount(1);
 
-  await page.locator(".xcat-sidebar-connect").click();
-  await expect(page.locator("#xcat-source-sheet")).toBeVisible();
-  await expect(page.locator("#xcat-xtream-form")).toBeAttached();
-  await expect(page.locator("#xcat-m3u-file")).toBeAttached();
+  await expect(page.locator(".xcat-sidebar-connect")).toHaveCount(0);
+  await expect(page.locator("#xcat-source-sheet")).toBeAttached();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator(".xcat-rotate-hint")).toBeVisible();
@@ -98,6 +97,29 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   expect(pageErrors).toEqual([]);
 });
 
+test("knmollpy muestra fichas y opciones de reproducción en horizontal", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openXuperTV(page);
+  await page.locator('[data-go-screen="movies"]').click();
+  await page.locator('[data-open-item="movie:free-filmix-black-dragon"]').click();
+
+  await expect(page.locator("#xcat-detail")).toBeVisible();
+  await expect(page.locator("#xcat-detail-audio")).toBeVisible();
+  await expect(page.locator("#xcat-detail-subtitles")).toBeVisible();
+  await expect(page.locator("#xcat-detail-buffer")).toBeVisible();
+  const layout=await page.locator("#xcat-detail").evaluate(node=>({
+    display:getComputedStyle(node).display,
+    columns:getComputedStyle(node).gridTemplateColumns
+  }));
+  expect(layout.display).toBe("grid");
+  expect(layout.columns.split(" ").length).toBe(2);
+
+  await page.locator("#xcat-detail-audio").selectOption("es-419");
+  await page.locator("#xcat-detail-subtitles").selectOption("es");
+  await page.locator("#xcat-detail-buffer").selectOption("compatibility");
+  await page.locator("#xcat-detail [data-play-detail]").click();
+  await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toBeAttached();
+});
 test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
