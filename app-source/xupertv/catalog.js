@@ -1016,10 +1016,50 @@
   function syncFullscreenButton() {
     const active=document.fullscreenElement===root;
     root.classList.toggle("is-fullscreen",active);
+    if(!active)root.classList.remove("is-video-fullscreen");
     const button=$("xcat-fullscreen-button");
     if(button){button.textContent=active?"⤢ Salir":"⛶ Horizontal";button.setAttribute("aria-pressed",String(active));}
   }
+  function enterPlaybackFullscreen() {
+    if(!root)return false;
+    if(document.fullscreenElement===root){
+      root.classList.add("is-video-fullscreen");
+      return true;
+    }
+    if(!root.requestFullscreen){
+      root.classList.add("is-video-fullscreen");
+      setStatus("El navegador no ofrece pantalla completa del sistema; se activó el modo inmersivo.");
+      return true;
+    }
+    let request;
+    try {
+      request=root.requestFullscreen({navigationUI:"hide"});
+    } catch(_error) {
+      try { request=root.requestFullscreen(); }
+      catch(_error2) {
+        root.classList.add("is-video-fullscreen");
+        setStatus("Se activó el modo inmersivo dentro de MediaChafa.");
+        return true;
+      }
+    }
+    Promise.resolve(request).then(()=>{
+      root.classList.add("is-video-fullscreen");
+      try {
+        if(window.screen&&window.screen.orientation&&window.screen.orientation.lock) {
+          void window.screen.orientation.lock("landscape").catch(()=>{});
+        }
+      } catch(_error) {}
+    }).catch(()=>{
+      root.classList.add("is-video-fullscreen");
+      setStatus("El navegador no permitió pantalla completa del sistema; el video se muestra en modo inmersivo.");
+    });
+    return true;
+  }
   async function toggleXuperFullscreen() {
+    if(root.classList.contains("is-video-fullscreen")&&document.fullscreenElement!==root) {
+      root.classList.remove("is-video-fullscreen");
+      return;
+    }
     if(document.fullscreenElement===root){
       try{await document.exitFullscreen();}catch(error){setStatus("No se pudo cerrar la pantalla completa.");}
       return;
@@ -1532,7 +1572,7 @@
       }
       if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
       if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
-      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId)startOfficialPlayback(item);else if(item)void openDetail(item);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId){if(item.type==="movie")enterPlaybackFullscreen();startOfficialPlayback(item);}else if(item)void openDetail(item);return;}
       if(button.dataset.xcsSource){state.cloudStreamSource=button.dataset.xcsSource;renderContentOnly();return;}
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
@@ -1556,10 +1596,13 @@
         const key=itemKey(state.detail);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
         saveFavorites();renderDetail();return;
       }
-      if(button.hasAttribute("data-play-detail")){void playDetail(state.detail);return;}
+      if(button.hasAttribute("data-play-detail")){
+        if(state.detail&&state.detail.type!=="series")enterPlaybackFullscreen();
+        void playDetail(state.detail);return;
+      }
       if(button.dataset.playEpisode){
         const ep=Object.values(state.seriesInfo&&state.seriesInfo.episodes||{}).flat().find(x=>String(x.id)===String(button.dataset.playEpisode));
-        if(ep)void playEpisode(state.detail,ep);return;
+        if(ep){enterPlaybackFullscreen();void playEpisode(state.detail,ep);}return;
       }
       if(button.hasAttribute("data-reload")){void loadCatalogs(true);return;}
     });

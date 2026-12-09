@@ -117,8 +117,18 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await page.locator("#xcat-detail-audio").selectOption("es-419");
   await page.locator("#xcat-detail-subtitles").selectOption("es");
   await page.locator("#xcat-detail-buffer").selectOption("compatibility");
+  await page.evaluate(() => {
+    const root = document.querySelector("#xupertv-root");
+    root.requestFullscreen = async () => {
+      window.__movieFullscreenRequested = true;
+    };
+  });
   await page.locator("#xcat-detail [data-play-detail]").click();
   await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toBeAttached();
+  await expect.poll(() => page.evaluate(() => window.__movieFullscreenRequested)).toBe(true);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
+  expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).toBe("none");
+  expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).toBe("none");
 });
 test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", async ({ page }) => {
   const pageErrors = [];
@@ -231,4 +241,45 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
   expect(playback.url).toBe("https://streams.example.test/movie.mp4");
   expect(playback.title).toBe("Película de prueba");
   expect(pageErrors).toEqual([]);
+});
+
+
+test("XuperTV usa MPEG-TS para señales Xtream .ts en lugar de reproducir sólo audio", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openXuperTV(page);
+  await page.evaluate(() => {
+    window.__mpegtsTest = { source: null, attached: false, loaded: false };
+    window.mpegts = {
+      Events: { ERROR: "error" },
+      isSupported: () => true,
+      createPlayer(source) {
+        window.__mpegtsTest.source = source;
+        return {
+          attachMediaElement(video) { window.__mpegtsTest.attached = video.id === "xt-video"; },
+          load() { window.__mpegtsTest.loaded = true; },
+          on() {},
+          pause() {},
+          unload() {},
+          detachMediaElement() {},
+          destroy() {}
+        };
+      }
+    };
+    HTMLMediaElement.prototype.play = function() {
+      window.__mpegtsTest.videoPlayCalled = true;
+      return Promise.resolve();
+    };
+  });
+  await page.evaluate(() => window.mediaChafaTV.playUrl(
+    "https://iptv.example.test/live/user/pass/12345.ts",
+    "Canal MPEG-TS de prueba",
+    "En vivo"
+  ));
+  await page.waitForFunction(() => window.__mpegtsTest.loaded);
+  const playback = await page.evaluate(() => window.__mpegtsTest);
+  expect(playback.source.type).toBe("mpegts");
+  expect(playback.source.isLive).toBe(true);
+  expect(playback.source.url).toBe("https://iptv.example.test/live/user/pass/12345.ts");
+  expect(playback.attached).toBe(true);
+  expect(playback.videoPlayCalled).toBe(true);
 });

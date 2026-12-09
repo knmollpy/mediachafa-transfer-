@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { channels: [], current: null, hls: null, shaka: null, favorites: new Set(), category: "all", query: "", lowResource: false, active: false, sourceName: "", trackHandler: null };
+  const state = { channels: [], current: null, hls: null, shaka: null, mpegts: null, hlsRecoveryAttempts: 0, favorites: new Set(), category: "all", query: "", lowResource: false, active: false, sourceName: "", trackHandler: null };
 
   function esc(value) {
     return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
@@ -102,39 +102,67 @@
     }).join("");
     if (matches.length > limit) list.insertAdjacentHTML("beforeend", '<p class="xt-list-limit">Se muestran los primeros ' + limit + ' resultados. Usá la búsqueda para encontrar otros canales.</p>');
   }
-  async function loadScript(url, globalName) {
+  async function loadScript(urls, globalName) {
     if (globalName && window[globalName]) return window[globalName];
-    const existing = Array.from(document.scripts).find((node) => node.src === url);
-    if (existing) {
-      await new Promise((resolve, reject) => {
-        if (globalName && window[globalName]) return resolve();
-        existing.addEventListener("load", resolve, { once: true });
-        existing.addEventListener("error", reject, { once: true });
-      });
-      return globalName ? window[globalName] : true;
+    const candidates = Array.isArray(urls) ? urls : [urls];
+    let lastError = null;
+    for (const url of candidates) {
+      try {
+        const existing = Array.from(document.scripts).find((node) => node.src === url);
+        if (existing) {
+          await new Promise((resolve, reject) => {
+            if (globalName && window[globalName]) return resolve();
+            existing.addEventListener("load", resolve, { once: true });
+            existing.addEventListener("error", reject, { once: true });
+          });
+        } else {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = url;
+            script.async = true;
+            script.crossOrigin = "anonymous";
+            script.onload = resolve;
+            script.onerror = () => {
+              script.remove();
+              reject(new Error("No se pudo cargar el reproductor auxiliar desde " + new URL(url).hostname + "."));
+            };
+            document.head.appendChild(script);
+          });
+        }
+        if (!globalName || window[globalName]) return globalName ? window[globalName] : true;
+        throw new Error("El reproductor auxiliar se cargó sin exponer su API.");
+      } catch (error) {
+        lastError = error;
+      }
     }
-    await new Promise((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = url; script.async = true; script.crossOrigin = "anonymous";
-      script.onload = resolve;
-      script.onerror = () => reject(new Error("No se pudo cargar el reproductor auxiliar."));
-      document.head.appendChild(script);
-    });
-    return globalName ? window[globalName] : true;
+    throw lastError || new Error("No se pudo cargar el reproductor auxiliar.");
   }
   async function releasePlayers(clearVideo) {
     const video = $("xt-video");
     if (state.hls) { try { state.hls.destroy(); } catch {} state.hls = null; }
     if (state.shaka) { try { await state.shaka.destroy(); } catch {} state.shaka = null; }
+    if (state.mpegts) {
+      try { state.mpegts.pause(); } catch {}
+      try { await state.mpegts.unload(); } catch {}
+      try { state.mpegts.detachMediaElement(); } catch {}
+      try { await state.mpegts.destroy(); } catch {}
+      state.mpegts = null;
+    }
+    state.hlsRecoveryAttempts = 0;
     if (video) {
       try { video.pause(); } catch {}
       if (clearVideo) { video.removeAttribute("src"); video.load(); }
       if (video.parentElement) video.parentElement.classList.remove("is-playing");
     }
   }
-  function kindOf(url) {
-    const path = new URL(url).pathname.toLowerCase();
-    return path.endsWith(".m3u8") ? "hls" : path.endsWith(".mpd") ? "dash" : "file";
+  function kindOf(value) {
+    const url = new URL(value);
+    const path = url.pathname.toLowerCase();
+    if (path.endsWith(".m3u8")) return "hls";
+    if (path.endsWith(".mpd")) return "dash";
+    if (path.endsWith(".ts") || path.endsWith(".m2ts") || path.endsWith(".mts")) return "mpegts";
+    if (path.endsWith(".flv")) return "flv";
+    return "file";
   }
   function trackLabel(track, index, kind) {
     const language = String(track && (track.lang || track.language || track.languageCode) || "").trim();
@@ -340,7 +368,7 @@
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
           video.src = channel.url;
         } else {
-          const Hls = await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "Hls");
+          const Hls = await loadScript(["https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"], "Hls");
           if (!Hls || !Hls.isSupported()) throw new Error("Este navegador no ofrece soporte HLS compatible.");
           const profile=channel.bufferProfile||"balanced";
           const light=state.lowResource||profile==="light";
@@ -358,10 +386,56 @@
           state.hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
           state.hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
           state.hls.on(Hls.Events.ERROR, (_event, data) => {
-            if (data && data.fatal) status("Error al reproducir este canal. Revisá la fuente o probá otro.", "error");
+            if (!data || !data.fatal || !state.hls || state.current !== channel) return;
+            if (data.type === Hls.ErrorTypes.NETWORK_ERROR && state.hlsRecoveryAttempts < 2) {
+              state.hlsRecoveryAttempts++;
+              state.hls.startLoad();
+              status("Reconectando la señal en vivo…", "loading");
+              return;
+            }
+            if (data.type === Hls.ErrorTypes.MEDIA_ERROR && state.hlsRecoveryAttempts < 3) {
+              state.hlsRecoveryAttempts++;
+              state.hls.recoverMediaError();
+              status("Recuperando el decodificador de video…", "loading");
+              return;
+            }
+            status("La señal HLS no responde o el servidor bloquea la reproducción web.", "error");
           });
           state.hls.loadSource(channel.url);
           state.hls.attachMedia(video);
+        }
+      } else if (kind === "mpegts" || kind === "flv") {
+        const Mpegts = await loadScript([
+          "https://cdn.jsdelivr.net/npm/mpegts.js@1.8.2/dist/mpegts.min.js",
+          "https://unpkg.com/mpegts.js@1.8.2/dist/mpegts.min.js"
+        ], "mpegts");
+        if (!Mpegts || !Mpegts.isSupported || !Mpegts.isSupported()) {
+          if (video.canPlayType(kind === "flv" ? "video/x-flv" : "video/mp2t")) {
+            video.src = channel.url;
+          } else {
+            throw new Error("Este navegador no admite MPEG-TS. Probá una fuente HLS (.m3u8) del mismo canal.");
+          }
+        } else {
+          state.mpegts = Mpegts.createPlayer({
+            type: kind === "flv" ? "flv" : "mpegts",
+            isLive: true,
+            url: channel.url
+          }, {
+            enableWorker: false,
+            enableStashBuffer: true,
+            stashInitialSize: 384,
+            liveBufferLatencyChasing: true,
+            autoCleanupSourceBuffer: true,
+            autoCleanupMaxBackwardDuration: 60,
+            autoCleanupMinBackwardDuration: 30
+          });
+          state.mpegts.on(Mpegts.Events.ERROR, (type, detail) => {
+            if (state.current === channel) {
+              status("La señal MPEG-TS falló (" + String(detail || type || "error") + "). El servidor puede bloquear el video web.", "error");
+            }
+          });
+          state.mpegts.attachMediaElement(video);
+          state.mpegts.load();
         }
       } else if (kind === "dash") {
         const shaka = await loadScript("https://cdn.jsdelivr.net/npm/shaka-player@5.3.7/dist/shaka-player.compiled.js", "shaka");
@@ -384,7 +458,7 @@
       } else {
         video.src = channel.url;
       }
-      if (kind === "file" || (kind === "hls" && !state.hls)) video.load();
+      if (kind === "file" || (kind === "hls" && !state.hls) || ((kind === "mpegts" || kind === "flv") && !state.mpegts)) video.load();
       if(channel.minimumDurationSeconds){
         const duration=await waitForVerifiedVideo(video,channel.minimumDurationSeconds,20000);
         status("Video completo verificado · "+Math.round(duration/60)+" min. Iniciando reproducción…","info");
