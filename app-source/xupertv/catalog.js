@@ -346,7 +346,7 @@
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
-  const IPTV_ARGENTINA_URL="https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ar.m3u";
+  const IPTV_ARGENTINA_URL="https://iptv-org.github.io/iptv/countries/ar.m3u";
 
   function cloudCatalogItems() {
     const pflix=state.cloudStreamItems.map(item=>Object.assign({},item,{
