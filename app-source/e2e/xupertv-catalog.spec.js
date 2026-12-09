@@ -22,9 +22,17 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   }
   await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-brand-tv small")).toHaveText("XUPER TV");
-  await expect(page.locator(".xcat-owner-pill")).toHaveText("XUPER TV");
+  await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(page.locator(".xcat-system-status")).toBeVisible();
+  await expect(page.locator("#xcat-system-clock")).toHaveText(/[0-2]\\d:[0-5]\\d/);
+  await expect(page.locator("#xcat-network-label")).not.toBeEmpty();
+  await expect(page.locator("#xcat-wifi-bars")).toBeVisible();
+  await expect(page.locator('[data-system-action="accessibility"]')).toBeVisible();
+  await expect(page.locator('[data-system-action="exit"]')).toBeVisible();
+  expect(await page.locator(".xcat-topbar").evaluate(node => getComputedStyle(node).position)).toBe("absolute");
+  expect(await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).display)).toBe("grid");
   await expect(page.locator(".xcat-channel-item")).toHaveCount(16);
   for (const id of ["tv-publica", "telefe", "eltrece", "america", "tn", "c5n", "a24", "cronica", "canal26", "senado", "diputados", "deportv", "unlp"]) {
     await expect(page.locator('[data-tv-channel="' + id + '"]')).toBeVisible();
@@ -67,9 +75,16 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await expect(page.locator("#xcat-m3u-file")).toBeAttached();
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator(".xcat-rotate-hint")).toBeVisible();
   const width = await page.locator(".xcat-tv-layout").evaluate(node => node.scrollWidth);
   const viewport = await page.evaluate(() => document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(viewport + 2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator(".xcat-rotate-hint")).toBeHidden();
+  const landscapeColumns = await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+  expect(landscapeColumns).toBe(3);
+  await page.locator('[data-system-action="exit"]').click();
+  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   expect(pageErrors).toEqual([]);
 });
 
