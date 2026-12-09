@@ -4,6 +4,23 @@
   if (!root) return;
   const $ = (id) => document.getElementById(id);
   const CINEMETA = "https://v3-cinemeta.strem.io";
+  const ARGENTINA_CHANNELS = [
+    {id:"tv-publica",title:"TV Pública",group:"Pública",channelId:"UCs231K71Bnu5295_x0MB5Pg",code:"TVP"},
+    {id:"tn",title:"TN · Todo Noticias",group:"Noticias",channelId:"UCj6PcyLvpnIRT_2W_mwa9Aw",code:"TN"},
+    {id:"c5n",title:"C5N",group:"Noticias",channelId:"UCFgk2Q2mVO1BklRQhSv6p0w",code:"C5N"},
+    {id:"a24",title:"A24",group:"Noticias",channelId:"UCR9120YBAqMfntqgRTKmkjQ",code:"A24"},
+    {id:"cronica",title:"Crónica TV",group:"Noticias",channelId:"UCT7KFGv6s2a-rh2Jq8ZdM1g",code:"CR"},
+    {id:"canal26",title:"Canal 26",group:"Noticias",channelId:"UCrpMfcQNog595v5gAS-oUsQ",code:"26"},
+    {id:"lnmas",title:"LN+",group:"Noticias",channelId:"UCba3hpU7EFBSk817y9qZkiA",code:"LN+"},
+    {id:"eldestape",title:"El Destape",group:"Noticias",channelId:"UC5wAqJ9NF0fpGH9dVf3h6HA",code:"ED"},
+    {id:"encuentro",title:"Canal Encuentro",group:"Cultura",channelId:"UC1zLDoKL-eKmd_K7qkUZ-ow",code:"EN"},
+    {id:"pakapaka",title:"Pakapaka",group:"Infantil",channelId:"UCVVNYxncuD4EfHpKDlPIYcQ",code:"PK"},
+    {id:"deportv",title:"DeporTV",group:"Deportes",channelId:"UCSmh3DFxBwFurMttT60PQ1g",code:"DT"},
+    {id:"tectv",title:"TECtv",group:"Ciencia",channelId:"UC6yPLxBTg8TodC2KPrGDTjA",code:"TEC"},
+    {id:"cinear",title:"CINE.AR",group:"Cultura",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/cinear/playlist.m3u8",code:"CA"},
+    {id:"aunar",title:"AUNAR",group:"Pública",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/mirador/playlist.m3u8",code:"AU"},
+    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",code:"UN"}
+  ];
   const FREE_CATALOG = [
     {
       id:"free-filmix-black-dragon",type:"movie",category:"movie",title:"Quién Mató a Bruce Lee (1975)",
@@ -140,15 +157,15 @@
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
   const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId));
   const state = {
-    screen:"home", movies:[], series:[], searchMovies:[], searchSeries:[],
+    screen:"live", movies:[], series:[], searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null,
-    cloudArchiveItems:[],cloudArchiveQuery:"",cloudArchiveLanguage:"es",cloudArchivePage:1,
-    cloudArchiveTotal:0,cloudArchiveHasMore:false,cloudArchiveBusy:false,cloudArchiveReady:false,cloudArchiveError:"",
-    cloudArchiveSource:"all"
+    cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
+    cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
+    cloudStreamProviders:[],cloudStreamProvidersReady:false
   };
 
   function readFavorites() {
