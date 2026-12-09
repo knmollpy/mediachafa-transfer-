@@ -339,18 +339,42 @@
       '</select></div>'+renderGrid(items);
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
+  const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
+  const IPTV_ARGENTINA_URL="https://iptv-org.github.io/iptv/countries/ar.m3u";
+  const IPTV_LAPLATA_URL="https://iptv-org.github.io/iptv/cities/arlpg.m3u";
 
   function cloudCatalogItems() {
-    const archive=state.cloudArchiveItems.map(item=>Object.assign({},item,{
-      id:"archive:"+String(item.id),archiveId:String(item.id),type:"movie",category:"movie",
-      synopsis:String(item.description||""),source:"Internet Archive",sourceName:"Internet Archive",
-      genres:[],director:[],cast:[],backdrop:item.poster||"",poster:item.poster||"",
-      language:item.language||"Licencia abierta"
+    const pflix=state.cloudStreamItems.map(item=>Object.assign({},item,{
+      id:"pelisflix:"+String(item.slug||item.id),type:"movie",category:"movie",
+      pelisflixSlug:String(item.slug||item.id),source:"PeliculasFlix",sourceName:"PeliculasFlix",
+      genres:Array.isArray(item.genres)?item.genres:[],director:[],cast:[],
+      synopsis:String(item.synopsis||""),year:String(item.year||"")
     }));
-    return FREE_CATALOG.concat(archive);
+    return pflix.concat(FREE_CATALOG);
   }
   function findCloudCatalogItem(key) {
     return cloudCatalogItems().find(item=>itemKey(item)===String(key))||null;
+  }
+  function cloudPluginName(plugin) {
+    const names={DailymotionProvider:"Dailymotion",InvidiousProvider:"Invidious",TwitchProvider:"Twitch",YoutubeProvider:"YouTube"};
+    return names[plugin&&plugin.internalName]||String(plugin&&plugin.name||plugin&&plugin.internalName||"Fuente");
+  }
+  async function loadCloudStreamProviders(force) {
+    if(state.cloudStreamProvidersReady&&!force)return;
+    try {
+      const data=await fetchJson(CLOUDSTREAM_PLUGIN_INDEX);
+      state.cloudStreamProviders=(Array.isArray(data)?data:[])
+        .filter(plugin=>plugin&&plugin.internalName&&plugin.internalName!=="InternetArchiveProvider"&&Number(plugin.status||0)===1);
+      if(!state.cloudStreamProviders.length)throw new Error("No hay proveedores activos en el manifiesto.");
+      state.cloudStreamProvidersReady=true;
+    } catch(error) {
+      state.cloudStreamProviders=[
+        {internalName:"DailymotionProvider",name:"Dailymotion",description:"Proveedor de videos Dailymotion",status:1},
+        {internalName:"InvidiousProvider",name:"Invidious",description:"Instancias alternativas de YouTube",status:1},
+        {internalName:"TwitchProvider",name:"Twitch",description:"Transmisiones y canales de Twitch",status:1}
+      ];
+      state.cloudStreamProvidersReady=true;
+    }
   }
   function cloudCatalogCard(item) {
     const key=esc(itemKey(item));
@@ -358,85 +382,153 @@
     const image=poster
       ? '<img src="'+esc(poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer">'
       : '<span class="xcs-poster-fallback">▶</span>';
-    const source=item.archiveId?"Internet Archive":String(item.sourceName||"YouTube oficial");
+    const source=item.pelisflixSlug?"PELISFLIX":String(item.sourceName||"CANAL OFICIAL");
     const meta=[item.year,item.runtime,item.language].filter(Boolean).slice(0,2).join(" · ");
+    const action=item.freeVideoId
+      ? '<button class="xcs-media-play" type="button" data-cloud-play="'+key+'" aria-label="Reproducir '+esc(item.title)+'">▶</button>'
+      : '<button class="xcs-media-play" type="button" data-cloud-open="'+key+'" aria-label="Abrir '+esc(item.title)+'">›</button>';
     return '<article class="xcs-media-card"><button class="xcs-media-open" type="button" data-cloud-open="'+key+'">'+
-      '<span class="xcs-media-poster">'+image+'<span class="xcs-media-preview">Vista previa</span></span>'+
-      '<span class="xcs-media-copy"><small>'+esc(source)+'</small><strong>'+esc(item.title)+'</strong><span>'+esc(meta||"Película · Español")+'</span></span></button>'+
-      '<button class="xcs-media-play" type="button" data-cloud-play="'+key+'" aria-label="Reproducir '+esc(item.title)+'">▶</button></article>';
+      '<span class="xcs-media-poster">'+image+'<span class="xcs-media-preview">Ver ficha</span></span>'+
+      '<span class="xcs-media-copy"><small>'+esc(source)+'</small><strong>'+esc(item.title)+'</strong><span>'+esc(meta||"Película · Español")+'</span></span></button>'+action+'</article>';
+  }
+  function cloudPluginCard(plugin) {
+    const name=cloudPluginName(plugin);
+    const description=String(plugin.description||"Extensión publicada en el repositorio oficial de CloudStream.");
+    return '<article class="xcs-provider-card"><span class="xcs-provider-mark">'+esc(name.slice(0,2).toUpperCase())+'</span>'+
+      '<div><strong>'+esc(name)+'</strong><small>'+esc(description)+'</small></div><span class="xcs-provider-state">CloudStream Android</span></article>';
   }
   function renderCloudStreamPage() {
     const all=cloudCatalogItems();
-    const query=norm(state.cloudArchiveQuery);
-    const filtered=all.filter(item=>{
-      const sourceOk=state.cloudArchiveSource==="all"||
-        (state.cloudArchiveSource==="archive"?Boolean(item.archiveId):Boolean(item.freeVideoId));
-      const queryOk=!query||norm(item.title).includes(query)||norm(item.synopsis).includes(query)||norm(item.sourceName).includes(query);
-      return sourceOk&&queryOk;
-    });
-    const filters=[["all","Todo"],["youtube","YouTube oficial"],["archive","Internet Archive"]];
-    const filterHtml=filters.map(([value,label])=>'<button type="button" class="xcs-filter'+(state.cloudArchiveSource===value?" active":"")+'" data-xcs-source="'+value+'">'+label+'</button>').join("");
-    const cards=filtered.length?'<div class="xcs-media-grid">'+filtered.map(cloudCatalogCard).join("")+'</div>':
-      '<div class="xcat-empty"><strong>No encontramos títulos con esos filtros.</strong><p>Probá con otro nombre o cambiá el idioma.</p></div>';
-    const pagination=(state.cloudArchivePage>1||state.cloudArchiveHasMore)
-      ? '<div class="xcs-pagination"><button class="xcat-secondary" type="button" data-cloud-page="prev" '+(state.cloudArchivePage<=1?"disabled":"")+'>'+"← Anterior"+'</button>'+
-        '<span>Página '+state.cloudArchivePage+'</span><button class="xcat-secondary" type="button" data-cloud-page="next" '+(!state.cloudArchiveHasMore?"disabled":"")+'>'+"Siguiente →"+'</button></div>'
+    const query=norm(state.cloudStreamQuery);
+    const sourceOk=item=>state.cloudStreamSource==="all"||
+      (state.cloudStreamSource==="pelisflix"?Boolean(item.pelisflixSlug):Boolean(item.freeVideoId));
+    const filtered=all.filter(item=>sourceOk(item)&&(!query||
+      norm(item.title).includes(query)||norm(item.synopsis).includes(query)));
+    const filters=[["all","Todo"],["pelisflix","PeliculasFlix"],["official","Videos oficiales"]];
+    const chips=filters.map(([id,label])=>'<button type="button" class="xcs-filter'+(state.cloudStreamSource===id?" active":"")+'" data-xcs-source="'+id+'">'+label+'</button>').join("");
+    const tabs=[["latest","Novedades"],["popular","Populares"],...[
+      ["accion","Acción"],["aventura","Aventura"],["comedia","Comedia"],["drama","Drama"],
+      ["terror","Terror"],["ciencia-ficcion","Ciencia ficción"],["animacion","Animación"],["romance","Romance"]
+    ].map(([id,label])=>["genre:"+id,label])];
+    const tabHtml=tabs.map(([id,label])=>'<button type="button" class="xcs-tab'+(state.cloudStreamTab===id?" active":"")+'" data-cloud-tab="'+id+'">'+label+'</button>').join("");
+    const cards=filtered.length
+      ? '<div class="xcs-media-grid">'+filtered.map(cloudCatalogCard).join("")+'</div>'
+      : '<div class="xcat-empty"><strong>No encontramos títulos.</strong><p>Probá con otro nombre o cambiá de fuente.</p></div>';
+    const busy=state.cloudStreamBusy?'<div class="xcs-loading"><span class="xcat-spinner"></span><strong>Actualizando PeliculasFlix…</strong></div>':"";
+    const error=state.cloudStreamError?'<div class="xcs-warning">'+esc(state.cloudStreamError)+' <button class="xcat-secondary" type="button" data-cloud-retry>Reintentar</button></div>':"";
+    const providers=state.cloudStreamProviders.length
+      ? state.cloudStreamProviders.map(cloudPluginCard).join("")
+      : '<div class="xcs-provider-card"><div><strong>Consultando proveedores oficiales…</strong></div></div>';
+    const more=state.cloudStreamPage>1||state.cloudStreamHasMore
+      ? '<div class="xcs-pagination"><button class="xcat-secondary" type="button" data-cloud-page="prev" '+(state.cloudStreamPage<=1?"disabled":"")+'>'+"← Anterior"+'</button>'+
+        '<span>Página '+state.cloudStreamPage+'</span><button class="xcat-secondary" type="button" data-cloud-page="next" '+(!state.cloudStreamHasMore?"disabled":"")+'>'+"Siguiente →"+'</button></div>'
       : "";
-    return '<section class="xcs-page xcs-unified"><header class="xcs-heading"><div><span class="xcat-kicker">UNA SOLA BIBLIOTECA</span><h2>Catálogo unificado</h2>'+
-      '<p>Películas y episodios con sus carátulas; abrí una ficha y elegí qué reproducir.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">CloudStream oficial ↗</a></header>'+
-      '<div class="xcs-note"><strong>Fuentes combinadas:</strong> videos de canales oficiales y películas verificadas de Internet Archive. Las extensiones originales de CloudStream son complementos para su app Android; XuperTV reúne aquí las fuentes web compatibles en una misma grilla.</div>'+
-      '<form class="xcs-search" id="xcat-cloudstream-search-form"><input id="xcat-cloudstream-query" type="search" value="'+esc(state.cloudArchiveQuery)+'" placeholder="Buscar películas, anime o episodios…">'+
-      '<select id="xcat-cloudstream-language" class="xcat-select"><option value="es"'+(state.cloudArchiveLanguage==="es"?" selected":"")+'>'+"Español"+'</option><option value="all"'+(state.cloudArchiveLanguage==="all"?" selected":"")+'>'+"Todos los idiomas"+'</option></select>'+
+    return '<section class="xcs-page xcs-unified"><header class="xcs-heading"><div><span class="xcat-kicker">EXPLORAR · CATÁLOGO</span><h2>CloudStream</h2>'+
+      '<p>PeliculasFlix y videos publicados por canales oficiales, reunidos en una sola biblioteca.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">Repositorio oficial ↗</a></header>'+
+      '<div class="xcs-note"><strong>Cómo está integrado:</strong> se usa el catálogo web de PeliculasFlix y los videos oficiales que XuperTV puede insertar. Los plugins CloudStream originales se ejecutan dentro de la aplicación CloudStream para Android; no se instalan ni ejecutan como extensiones web.</div>'+
+      '<form class="xcs-search" id="xcat-cloudstream-search-form"><input id="xcat-cloudstream-query" type="search" value="'+esc(state.cloudStreamQuery)+'" placeholder="Buscar películas y anime…">'+
       '<button class="xcat-primary" type="submit">Buscar</button></form>'+
-      '<div class="xcs-filter-row">'+filterHtml+'</div>'+
-      '<div class="xcs-results-meta">'+filtered.length+' títulos visibles · '+state.cloudArchiveItems.length+' películas de Internet Archive verificadas'+
-      (state.cloudArchiveBusy?' · Actualizando catálogo…':"")+'</div>'+
-      (state.cloudArchiveError?'<div class="xcs-warning">'+esc(state.cloudArchiveError)+' <button type="button" class="xcat-secondary" data-cloud-retry>Reintentar</button></div>':"")+
-      cards+pagination+
-      '<p class="xcs-legal-foot">Las películas de Internet Archive solo aparecen cuando la ficha declara una licencia abierta, el archivo supera el filtro de duración/tamaño y el servidor confirma que entrega datos de video. Aun así, la reproducción depende del navegador y del códec del archivo.</p></section>';
+      '<div class="xcs-filter-row">'+chips+'</div><div class="xcs-tabs">'+tabHtml+'</div>'+
+      '<div class="xcs-results-meta">'+filtered.length+' títulos visibles · '+state.cloudStreamItems.length+' resultados de PeliculasFlix'+
+      (state.cloudStreamBusy?" · sincronizando…":"")+'</div>'+busy+error+cards+more+
+      '<section class="xcs-provider-section"><div class="xcs-section-head"><div><h3>Proveedores oficiales de CloudStream</h3><small>Fuentes activas del manifiesto oficial, sin Internet Archive.</small></div></div>'+
+      '<div class="xcs-provider-grid">'+providers+'</div>'+
+      '<p class="xcs-legal-foot">El manifiesto oficial publica metadatos de extensiones, no los videos en sí. PeliculasFlix muestra fichas y enlaces que la API expone; los servidores que necesitan el motor Kino Resolver no se presentan como reproducibles en esta versión web.</p></section></section>';
   }
-  async function loadCloudStreamArchive(resetPage) {
-    if(state.cloudArchiveBusy)return;
-    if(resetPage)state.cloudArchivePage=1;
-    state.cloudArchiveBusy=true;state.cloudArchiveError="";
+  async function loadCloudStreamPage(resetPage) {
+    if(state.cloudStreamBusy)return;
+    if(resetPage)state.cloudStreamPage=1;
+    state.cloudStreamBusy=true;state.cloudStreamError="";
     if(state.screen==="cloudstream")renderContentOnly();
     try {
-      const url=new URL("/api/xupertv/catalog",location.origin);
-      url.searchParams.set("action","search");
-      url.searchParams.set("language",state.cloudArchiveLanguage);
-      url.searchParams.set("page",String(state.cloudArchivePage));
-      if(state.cloudArchiveQuery)url.searchParams.set("q",state.cloudArchiveQuery);
+      const url=new URL("/api/xupertv/peliculasflix",location.origin);
+      url.searchParams.set("action",state.cloudStreamQuery?"search":"list");
+      if(state.cloudStreamQuery)url.searchParams.set("q",state.cloudStreamQuery);
+      else url.searchParams.set("tab",state.cloudStreamTab);
+      url.searchParams.set("page",String(state.cloudStreamPage));
       const data=await fetchJson(url.href);
-      state.cloudArchiveItems=Array.isArray(data.items)?data.items:[];
-      state.cloudArchiveTotal=Number(data.total||0);
-      state.cloudArchiveHasMore=Boolean(data.hasMore);
-      state.cloudArchiveReady=true;
+      state.cloudStreamItems=Array.isArray(data.items)?data.items:[];
+      state.cloudStreamHasMore=Boolean(data.hasMore);
+      state.cloudStreamReady=true;
     } catch(error) {
-      state.cloudArchiveError=error&&error.message?error.message:"No se pudo consultar el catálogo verificado.";
+      state.cloudStreamError=error&&error.message?error.message:"No se pudo consultar el catálogo de PeliculasFlix.";
     } finally {
-      state.cloudArchiveBusy=false;
+      state.cloudStreamBusy=false;
       if(state.screen==="cloudstream")renderContentOnly();
     }
+    void loadCloudStreamProviders();
   }
-  async function playCloudStreamArchive(item) {
-    const id=String(item&&item.archiveId||"");
-    if(!id)return setStatus("Este título no tiene un identificador de Internet Archive válido.");
+  async function openPeliculasFlixDetail(item) {
+    state.detail=Object.assign({},item,{type:"movie",peliculasFlixBusy:true,servers:[]});
+    state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";
+    renderDetail();
     try {
-      setStatus("Comprobando el archivo completo y la compatibilidad del video…");
-      const url=new URL("/api/xupertv/catalog",location.origin);
-      url.searchParams.set("action","resolve");
-      url.searchParams.set("id",id);
+      const url=new URL("/api/xupertv/peliculasflix",location.origin);
+      url.searchParams.set("action","detail");
+      url.searchParams.set("slug",item.pelisflixSlug);
       const data=await fetchJson(url.href);
-      if(!data.streamUrl||!/^https:\/\//i.test(data.streamUrl))throw new Error("No encontramos un video directo compatible para esta película.");
-      state.sourceLabel="Internet Archive";
-      await startPlayback(data.streamUrl,item.title||data.title,"Internet Archive · "+(data.licenseLabel||"Licencia abierta"),{
-        minimumDurationSeconds:180
-      });
+      if(data&&data.slug)state.detail=Object.assign({},item,data,{type:"movie",peliculasFlixBusy:false});
+      else throw new Error("No se encontró la ficha de esta película.");
+      state.detailBusy=false;renderDetail();
     } catch(error) {
-      setStatus(error&&error.message?error.message:"No se pudo preparar este archivo. Elegí otro título.");
+      state.detailBusy=false;state.detailError=error&&error.message?error.message:"No se pudo abrir la ficha de PeliculasFlix.";
+      renderDetail();
     }
   }
-
+  async function playPeliculasFlix(item) {
+    try {
+      setStatus("Buscando un enlace directo compatible de PeliculasFlix…");
+      const url=new URL("/api/xupertv/peliculasflix",location.origin);
+      url.searchParams.set("action","resolve");
+      url.searchParams.set("slug",item.pelisflixSlug);
+      const result=await fetchJson(url.href);
+      if(result.unavailable) {
+        state.detailError=result.message||"Este título necesita Kino Resolver y no se puede reproducir directamente en la web.";
+        renderDetail();setStatus(state.detailError);return;
+      }
+      if(!result.url)throw new Error("PeliculasFlix no devolvió un enlace directo.");
+      state.sourceLabel="PeliculasFlix";
+      await startPlayback(result.url,result.title||item.title,"PeliculasFlix · "+(result.server||"Servidor compatible"));
+    } catch(error) {
+      setStatus(error&&error.message?error.message:"No se pudo reproducir este título desde PeliculasFlix.");
+    }
+  }
+  function argentinaChannels() {
+    const extra=state.providerLive.concat(state.m3uLive).map((item,index)=>Object.assign({
+      id:"external-tv-"+index,code:"TV",sourceType:"external"
+    },item));
+    return ARGENTINA_CHANNELS.concat(extra);
+  }
+  function renderArgentinaChannels() {
+    const items=argentinaChannels();
+    const rows=items.map(item=>{
+      const id=esc(item.id);
+      const mark=item.poster
+        ? '<img src="'+esc(item.poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer">'
+        : '<span class="xcat-channel-mark">'+esc(item.code||String(item.title||"TV").slice(0,3).toUpperCase())+'</span>';
+      return '<button type="button" class="xcat-channel-item'+(state.livePlaying&&state.livePlaying.id===item.id?" active":"")+'" data-tv-channel="'+id+'">'+
+        mark+'<span class="xcat-channel-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.group||"En vivo")+'</small></span><span class="xcat-channel-play">▶</span></button>';
+    }).join("");
+    return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO</span><h2>TV Argentina</h2><small>'+items.length+' señales y listas</small></div>'+
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools"><button type="button" data-load-argentina="country">Argentina IPTV</button><button type="button" data-load-argentina="laplata">La Plata</button></div>'+
+      '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">Señales públicas y fuentes enlazadas. Algunas transmisiones solo están disponibles cuando el canal emite en vivo.</div></aside>';
+  }
+  async function loadArgentinaPlaylist(kind) {
+    const url=kind==="laplata"?IPTV_LAPLATA_URL:IPTV_ARGENTINA_URL;
+    const label=kind==="laplata"?"IPTV · La Plata":"IPTV · Argentina";
+    try {
+      setStatus("Cargando la lista pública de "+(kind==="laplata"?"La Plata":"Argentina")+"…");
+      const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
+      if(!response.ok)throw new Error("La lista IPTV respondió HTTP "+response.status+".");
+      const text=await response.text();
+      if(text.length>12*1024*1024)throw new Error("La lista IPTV es demasiado grande.");
+      importM3U(text,label,url);
+      state.screen="live";render();
+      setStatus("Lista "+label+" cargada. Elegí un canal de la derecha.");
+    } catch(error) {
+      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés usar los canales oficiales ya incluidos.");
+    }
+  }
   function renderPlayer() {
     return '<section class="xcat-player'+(state.playerVisible?"":" hidden")+'" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">REPRODUCIENDO</span><strong id="xcat-player-title">Contenido</strong></div>'+
       '<button class="xcat-icon-button" type="button" data-close-player>×</button></div><div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video></div>'+
