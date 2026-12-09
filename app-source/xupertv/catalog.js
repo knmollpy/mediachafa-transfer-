@@ -975,7 +975,7 @@
       ["cloudstream","⌕","EXPLORAR"]
     ];
     root.innerHTML='<div class="xcat-tv-layout'+(state.playerVisible?" is-playing":"")+'"><aside class="xcat-sidebar">'+
-      '<div class="xcat-brand-tv"><div class="xcat-brand-mark xcat-xuper-mark">X</div><div><strong>XUPER</strong><small>TV</small></div></div>'+
+      '<div class="xcat-brand-tv"><div class="xcat-brand-mark xcat-xuper-mark">X</div><div><strong>UPER</strong><small>TV</small></div></div>'+
       '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
       '</aside>'+
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"KNMOLLPY")+'</strong></div>'+
