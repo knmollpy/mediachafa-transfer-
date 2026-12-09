@@ -1039,6 +1039,8 @@
     // de MediaChafa cree otra capa por encima del video en navegadores móviles.
     if(root.parentNode!==document.body)document.body.appendChild(root);
     state.playbackImmersive=true;
+    document.documentElement.classList.add("xcat-video-lock");
+    document.body.classList.add("xcat-video-lock");
     root.classList.add("is-video-fullscreen");
     try {
       if(window.screen&&window.screen.orientation&&window.screen.orientation.lock) {
