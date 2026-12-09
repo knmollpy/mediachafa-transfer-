@@ -143,7 +143,7 @@
     else if(screen==="mylist")items=mergeItems("movie").concat(mergeItems("series")).filter(x=>state.favorites.has(itemKey(x)));
     else if(screen==="search")items=mergeItems("movie",state.searchMovies).concat(mergeItems("series",state.searchSeries));
     else items=[];
-    const query=norm(state.screen==="search"?"":state.query);
+    const query=norm(state.query);
     return items.filter(item=>{
       const favOk=screen!=="mylist"||state.favorites.has(itemKey(item));
       const searchOk=!query||norm(item.title).includes(query)||norm(item.synopsis).includes(query);
