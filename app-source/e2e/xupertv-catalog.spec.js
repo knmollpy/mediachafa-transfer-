@@ -39,7 +39,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   expect(unlp.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
   expect(unlp.title).toContain("UNLP");
 
-  await page.route("https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ar.m3u", route =>
+  await page.route(""https://iptv-org.github.io/iptv/countries/ar.m3u"", route =>
     route.fulfill({
       status: 200,
       contentType: "audio/x-mpegurl",
