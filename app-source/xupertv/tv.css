@@ -130,3 +130,19 @@
 @media(prefers-reduced-motion:reduce){#xupertv-root .xcat-app *{animation:none!important;transition:none!important}}
 
 .xcat-player.hidden{display:none!important}
+
+/* Android / mobile full-screen XuperTV */
+.xcat-fullscreen-button{white-space:nowrap;flex:0 0 auto}
+.xcat-official-embed{display:block;width:100%;height:100%;min-height:220px;border:0;background:#000}
+.xcat-player-frame:has(.xcat-official-embed){aspect-ratio:16/9;height:auto}
+#xupertv-root:fullscreen,#xupertv-root.is-fullscreen{position:fixed;inset:0;z-index:2147483000;width:100vw;height:100dvh;max-width:none;max-height:100dvh;margin:0;padding:0!important;overflow:hidden;border-radius:0!important;background:#050b17}
+#xupertv-root:fullscreen .xcat-app,#xupertv-root.is-fullscreen .xcat-app{width:100%;height:100dvh;min-height:100dvh;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-bottom:env(safe-area-inset-bottom)}
+#xupertv-root:fullscreen .xcat-header,#xupertv-root.is-fullscreen .xcat-header{position:sticky;top:0;z-index:50}
+#xupertv-root:fullscreen .xcat-bottom-nav,#xupertv-root.is-fullscreen .xcat-bottom-nav{position:sticky;bottom:0;z-index:50}
+@media(max-width:640px){
+ .xcat-header-actions{flex-wrap:wrap}
+ .xcat-search-wrap{flex:1 1 100%;max-width:none}
+ .xcat-connect-button,.xcat-fullscreen-button{flex:1 1 calc(50% - 5px)}
+ #xupertv-root:fullscreen .xcat-header,#xupertv-root.is-fullscreen .xcat-header{padding-top:max(10px,env(safe-area-inset-top))}
+ #xupertv-root:fullscreen .xcat-main,#xupertv-root.is-fullscreen .xcat-main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
+}
