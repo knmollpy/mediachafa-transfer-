@@ -430,16 +430,16 @@
         '<span>Página '+state.cloudStreamPage+'</span><button class="xcat-secondary" type="button" data-cloud-page="next" '+(!state.cloudStreamHasMore?"disabled":"")+'>'+"Siguiente →"+'</button></div>'
       : "";
     return '<section class="xcs-page xcs-unified"><header class="xcs-heading"><div><span class="xcat-kicker">EXPLORAR · CATÁLOGO</span><h2>CloudStream</h2>'+
-      '<p>PeliculasFlix y videos publicados por canales oficiales, reunidos en una sola biblioteca.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">Repositorio oficial ↗</a></header>'+
-      '<div class="xcs-note"><strong>Cómo está integrado:</strong> se usa el catálogo web de PeliculasFlix y los videos oficiales que XuperTV puede insertar. Los plugins CloudStream originales se ejecutan dentro de la aplicación CloudStream para Android; no se instalan ni ejecutan como extensiones web.</div>'+
+      '<p>Películas, anime y videos compatibles en una misma biblioteca.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">Repositorio oficial ↗</a></header>'+
+      '<div class="xcs-note"><strong>Cómo está integrado:</strong> CloudStream es un reproductor Android extensible, no un catálogo único. Esta pantalla reúne el catálogo web de PeliculasFlix y videos publicados por canales oficiales. Las extensiones oficiales se muestran abajo, pero sus plugins Android no se ejecutan directamente dentro de esta página. Cada película sólo muestra reproducir cuando se obtiene un enlace directo compatible; los servidores que dependen de Kino Resolver quedan limitados a la app nativa.</div>'+
       '<form class="xcs-search" id="xcat-cloudstream-search-form"><input id="xcat-cloudstream-query" type="search" value="'+esc(state.cloudStreamQuery)+'" placeholder="Buscar películas y anime…">'+
       '<button class="xcat-primary" type="submit">Buscar</button></form>'+
       '<div class="xcs-filter-row">'+chips+'</div><div class="xcs-tabs">'+tabHtml+'</div>'+
       '<div class="xcs-results-meta">'+filtered.length+' títulos visibles · '+state.cloudStreamItems.length+' resultados de PeliculasFlix'+
       (state.cloudStreamBusy?" · sincronizando…":"")+'</div>'+busy+error+cards+more+
-      '<section class="xcs-provider-section"><div class="xcs-section-head"><div><h3>Proveedores oficiales de CloudStream</h3><small>Fuentes activas del manifiesto oficial.</small></div></div>'+
+      '<section class="xcs-provider-section"><div class="xcs-section-head"><div><h3>Extensiones oficiales de CloudStream · Android</h3><small>Proveedores activos del manifiesto oficial.</small></div></div>'+
       '<div class="xcs-provider-grid">'+providers+'</div>'+
-      '<p class="xcs-legal-foot">El manifiesto oficial publica metadatos de extensiones, no los videos en sí. PeliculasFlix muestra fichas y enlaces que la API expone; los servidores que necesitan el motor Kino Resolver no se presentan como reproducibles en esta versión web.</p></section></section>';
+      '<p class="xcs-legal-foot">El manifiesto oficial publica metadatos de extensiones, no los videos en sí. PeliculasFlix muestra fichas y prueba sólo los enlaces que el reproductor web admite. Los servidores que necesitan el motor nativo de Kino Resolver no se anuncian como compatibles con esta página.</p></section></section>';
   }
   async function loadCloudStreamPage(resetPage) {
     if(state.cloudStreamBusy)return;
