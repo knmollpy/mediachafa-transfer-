@@ -114,7 +114,6 @@
       synopsis:"Continúa la aventura de Sonic en el mundo humano. Episodio completo publicado por TMS Anime Latino.",
       language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"lrt5wk34UGg"
     },
-,
     {
       id:"free-rplay-vengar-punos",type:"movie",category:"movie",title:"Vengar Puños Errantes",
       year:"2026",runtime:"1 h 37 min",genres:["Acción","Artes marciales"],
