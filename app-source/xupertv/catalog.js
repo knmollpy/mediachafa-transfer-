@@ -987,7 +987,9 @@
       else live.push({title:channel.name,poster:safeHttp(channel.logo),group:channel.group,providerData:{url:channel.url,sourceName:name},sourceType:"m3u"});
     });
     state.m3uMovies=movies;state.m3uSeries=series;state.m3uLive=live;
-    render();setStatus("Lista importada: "+movies.length+" películas, "+series.length+" series y "+live.length+" canales.");
+    updateChannelRail();
+    renderContentOnly();
+    setStatus("Lista importada: "+movies.length+" películas, "+series.length+" series y "+live.length+" canales.");
   }
   async function runSearch(query) {
     try {
