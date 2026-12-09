@@ -665,7 +665,7 @@
       setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés elegir otra lista o importar una M3U propia.");
     } finally {
       state.iptvLoading=false;
-      renderContentOnly();
+      render();
     }
   }
   function systemStatusMarkup() {
