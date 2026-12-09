@@ -26,3 +26,12 @@ Electron main-process APIs, local Node.js services, FFmpeg remux/transcoding, DL
 No channels, provider credentials, streams or third-party catalog sources are bundled. Use only playlists and streams you are authorized to access. Playback may fail when a provider blocks cross-origin requests or uses unsupported codecs/DRM.
 
 The original project's MIT license text is preserved in LICENSE-MIT.txt. Third-party libraries are loaded from their respective CDNs at runtime and remain subject to their own licenses.
+
+
+## Personal MP4Upload / UPnShare embeds
+
+- The Explore view includes a local library for user-supplied MP4Upload and UPnShare embed-player URLs.
+- Entries stay in the browser's local storage; they are not uploaded to MediaChafa.
+- The player opens the provider's original embed in an iframe and preserves its controls and notices.
+- MP4Upload entries must use the provider's embed URL. Direct file hotlinking and source extraction are not used.
+- Add only videos you own or have permission to display. This is not a public index of MP4Upload or UPnShare files and it does not scrape third-party catalogs.
