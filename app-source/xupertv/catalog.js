@@ -317,15 +317,7 @@
       (state.screen==="mylist"?"Guardá películas o series con el botón + para verlas acá.":"Probá otra búsqueda o conectá una fuente con tu catálogo.")+'</p></div>';
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
-  function renderLive() {
-    const selected=state.livePlaying;
-    return '<section class="xcat-tv-info"><span class="xcat-kicker">TELEVISIÓN EN VIVO · ARGENTINA</span><h2>'+(selected?esc(selected.title):"Elegí una señal para empezar")+'</h2>'+
-      '<p>'+(selected?"Estás viendo una señal de "+esc(selected.group||"TV Argentina")+".":"Seleccioná uno de los canales de la lista a la derecha. También podés cargar la lista IPTV nacional o la de La Plata.")+'</p>'+
-      '<div class="xcat-tv-actions"><button class="xcat-secondary" type="button" data-load-argentina="country">Cargar canales de Argentina</button>'+
-      '<button class="xcat-secondary" type="button" data-load-argentina="laplata">Canales de La Plata</button>'+
-      '<button class="xcat-secondary" type="button" data-open-source>Conectar otra lista M3U / Xtream</button></div>'+
-      '<small>Las señales de YouTube se abren en el reproductor oficial del canal; los enlaces HLS se reproducen con el reproductor de XuperTV. La disponibilidad depende de cada emisora.</small></section>';
-  }
+  function renderLive() { return ""; }
   function renderContent() {
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="home"){
@@ -536,13 +528,67 @@
       setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés usar los canales oficiales ya incluidos.");
     }
   }
+  function systemStatusMarkup() {
+    return '<div class="xcat-system-status" aria-label="Estado del dispositivo">'+
+      '<button class="xcat-system-icon" type="button" data-system-action="clock" title="Fecha y hora" aria-label="Fecha y hora">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" opacity=".2"/><path d="M12 6.5v5.8l4 2.3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>'+
+      '<button class="xcat-system-icon" type="button" data-system-action="profile" title="Cuenta knmollpy" aria-label="Cuenta knmollpy">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4.2 20c.4-4.1 3.5-6.4 7.8-6.4s7.4 2.3 7.8 6.4" fill="currentColor"/></svg></button>'+
+      '<button class="xcat-system-icon" type="button" data-system-action="notifications" title="Notificaciones" aria-label="Notificaciones">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></button>'+
+      '<span class="xcat-system-divider" aria-hidden="true"></span>'+
+      '<div class="xcat-network-state" id="xcat-network-state" title="Estado de conexión">'+
+        '<span class="xcat-wifi-bars" id="xcat-wifi-bars" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'+
+        '<span class="xcat-network-copy"><strong id="xcat-network-label">Comprobando</strong><small id="xcat-network-detail">Estado de red</small></span></div>'+
+      '<time class="xcat-system-clock" id="xcat-system-clock" aria-label="Hora local">--:--</time>'+
+      '<button class="xcat-system-icon xcat-accessibility" type="button" data-system-action="accessibility" aria-pressed="false" title="Accesibilidad" aria-label="Activar modo de accesibilidad">'+
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.2" fill="currentColor"/><path d="M4 8.5h16M12 8.5v5.1m0 0-4.2 6.1m4.2-6.1 4.2 6.1M7.5 8.5l-1.7 5m10.7-5 1.7 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+
+      '<button class="xcat-system-icon xcat-system-exit" type="button" data-system-action="exit" title="Volver a MediaChafa" aria-label="Volver a MediaChafa">‹</button></div>';
+  }
+  function updateSystemStatus() {
+    const clock=$("xcat-system-clock");
+    if(clock) {
+      const now=new Date();
+      clock.textContent=new Intl.DateTimeFormat("es-AR",{hour:"2-digit",minute:"2-digit",hour12:false}).format(now);
+      clock.dateTime=now.toISOString();
+    }
+    const nav=window.navigator||navigator;
+    const connection=nav.connection||nav.mozConnection||nav.webkitConnection||null;
+    const online=nav.onLine!==false;
+    const type=String(connection&&connection.type||"").toLowerCase();
+    const effective=String(connection&&connection.effectiveType||"").toLowerCase();
+    const level=!online?0:(effective==="slow-2g"||effective==="2g"?1:effective==="3g"?2:4);
+    const bars=$("xcat-wifi-bars");if(bars)bars.dataset.level=String(level);
+    const label=$("xcat-network-label");
+    if(label)label.textContent=!online?"Sin conexión":type==="wifi"?"Wi-Fi":type==="cellular"?(effective?effective.toUpperCase():"Datos móviles"):(effective?effective.toUpperCase():"Conectado");
+    const detail=$("xcat-network-detail");
+    if(detail) {
+      const downlink=Number(connection&&connection.downlink||0),rtt=Number(connection&&connection.rtt||0);
+      detail.textContent=!online?"Sin acceso a la red":downlink>0?downlink.toFixed(1)+" Mb/s aprox.":rtt>0?"RTT "+Math.round(rtt)+" ms":"Red disponible";
+    }
+    const state=$("xcat-network-state");
+    if(state)state.setAttribute("aria-label",!online?"Sin conexión":(type==="wifi"?"Wi-Fi conectado":"Conexión disponible")+(connection&&connection.downlink?" · "+connection.downlink+" Mb/s":""));
+  }
+  function startSystemStatus() {
+    updateSystemStatus();
+    if(window.__knmollpyXuperStatusTimer)clearInterval(window.__knmollpyXuperStatusTimer);
+    window.__knmollpyXuperStatusTimer=setInterval(updateSystemStatus,1000);
+    window.addEventListener("online",updateSystemStatus);
+    window.addEventListener("offline",updateSystemStatus);
+    const connection=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+    if(connection&&connection.addEventListener)connection.addEventListener("change",updateSystemStatus);
+  }
+
   function renderPlayer() {
-    const idle=state.playerVisible?"":'<div class="xcat-tv-idle"><span class="xcat-tv-idle-mark">K</span><strong>XuperTV</strong><span>Elegí una señal de TV o una película</span></div>';
-    return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"REPRODUCTOR")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"XuperTV")+'</strong></div>'+
-      '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+'>×</button></div><div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video>'+idle+'</div>'+
+    const idle=state.playerVisible?"":'<div class="xcat-tv-idle"><div class="xcat-loading-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>Esperando señal</strong><small>Elegí un canal de la lista de TV</small></div>';
+    return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player">'+
+      '<div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video>'+idle+'</div>'+
+      '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"XUPER TV")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
+      '<div class="xcat-player-controls"><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa" title="Pantalla completa">⛶</button>'+
+      '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+' aria-label="Detener reproducción" title="Detener">×</button></div></div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
-      '<div class="xcat-player-status" id="xt-status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
-      '<div class="xcat-player-extra"><strong id="xt-now-title">'+esc(state.livePlaying&&state.livePlaying.title||"Seleccioná un contenido")+'</strong><small id="xt-now-subtitle">'+esc(state.livePlaying&&state.livePlaying.group||"TV Argentina · Películas · Series · Anime")+'</small></div></section>';
+      '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
+      '<div class="xcat-player-extra"><strong id="xt-now-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong><small id="xt-now-subtitle">'+esc(state.livePlaying&&state.livePlaying.group||"TV Argentina · Películas · Series · Anime")+'</small></div></section>';
   }
   function hiddenPlayerNodes() {
     return '<div class="xcat-hidden-player" aria-hidden="true"><span id="xt-source-name"></span><span id="xt-total-channels"></span><span id="xt-channel-count"></span>'+
@@ -576,13 +622,14 @@
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
       '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
-      '<span class="xcat-owner-pill">XUPER TV</span></header>'+
+      '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'</header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · XuperTV · Señales de emisoras y fuentes públicas.</footer></main></section>'+
-      renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'<div class="xcat-rotate-hint" aria-hidden="true"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>XuperTV est&aacute; diseñado para verse en horizontal.</small></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
+    updateSystemStatus();
     if(!state.catalogReady&&!state.catalogBusy)void loadCatalogs();
     if(state.screen==="cloudstream"&&!state.cloudStreamReady)void loadCloudStreamPage(true);
     if(state.detail)renderDetail();
@@ -1300,6 +1347,24 @@
   function bindRoot() {
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
+      if(button.dataset.systemAction){
+        const action=button.dataset.systemAction;
+        if(action==="clock"){setStatus(new Intl.DateTimeFormat("es-AR",{dateStyle:"full"}).format(new Date()));return;}
+        if(action==="profile"){setStatus("Sesión local de XuperTV: knmollpy.");return;}
+        if(action==="notifications"){setStatus("No hay notificaciones nuevas.");return;}
+        if(action==="accessibility"){
+          const enabled=root.classList.toggle("xcat-accessibility");
+          button.setAttribute("aria-pressed",String(enabled));
+          setStatus(enabled?"Accesibilidad activada: controles y textos ampliados.":"Accesibilidad desactivada.");
+          return;
+        }
+        if(action==="exit"){
+          if(document.fullscreenElement&&document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+          try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}
+          const tab=$("files-tab");if(tab)tab.click();
+          return;
+        }
+      }
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
         const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
@@ -1391,6 +1456,7 @@
   }
   function init() {
     renderShell();
+    startSystemStatus();
     bindRoot();
     document.addEventListener("fullscreenchange",()=>{syncFullscreenButton();if(document.fullscreenElement!==root){try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}}});
     bindSourceForms();
