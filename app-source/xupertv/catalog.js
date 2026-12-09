@@ -752,13 +752,13 @@
       '<div class="xcat-brand-tv"><div class="xcat-brand-mark">K</div><div><strong>knmollpy</strong></div></div>'+
       '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
       '</aside>'+
-      '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
+      '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"KNMOLLPY")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
       '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
-      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>XuperTV est&aacute; diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
@@ -955,7 +955,7 @@
       : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
     const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
     const note=item.pelisflixSlug
-      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con XuperTV.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
+      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con knmollpy.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
       : (item.freeVideoId?"Reproducción desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Conectá una fuente para reproducir."));
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
@@ -1024,7 +1024,7 @@
       try{await document.exitFullscreen();}catch(error){setStatus("No se pudo cerrar la pantalla completa.");}
       return;
     }
-    if(!root.requestFullscreen){setStatus("Este navegador no permite pantalla completa. Girá el teléfono para usar XuperTV en horizontal.");return;}
+    if(!root.requestFullscreen){setStatus("Este navegador no permite pantalla completa. Girá el teléfono para usar knmollpy en horizontal.");return;}
     try{
       try{await root.requestFullscreen({navigationUI:"hide"});}
       catch(_error){await root.requestFullscreen();}
@@ -1330,7 +1330,7 @@
       : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
     const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
     const note=item.pelisflixSlug
-      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con XuperTV.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
+      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con knmollpy.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
       : (item.freeVideoId?"Reproducción desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Conectá una fuente para reproducir."));
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
@@ -1501,7 +1501,7 @@
       if(button.dataset.systemAction){
         const action=button.dataset.systemAction;
         if(action==="clock"){setStatus(new Intl.DateTimeFormat("es-AR",{dateStyle:"full"}).format(new Date()));return;}
-        if(action==="profile"){setStatus("Sesión local de XuperTV: knmollpy.");return;}
+        if(action==="profile"){setStatus("Sesión local de knmollpy.");return;}
         if(action==="notifications"){setStatus("No hay notificaciones nuevas.");return;}
         if(action==="accessibility"){
           const enabled=root.classList.toggle("xcat-accessibility");
