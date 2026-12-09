@@ -1,0 +1,312 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { channels: [], current: null, hls: null, shaka: null, favorites: new Set(), category: "all", query: "", lowResource: false, active: false, sourceName: "" };
+
+  function esc(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[char]);
+  }
+  function safeUrl(value, base) {
+    try {
+      const url = base ? new URL(value, base) : new URL(value);
+      return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
+    } catch { return null; }
+  }
+  function parseAttrs(line) {
+    const attrs = {};
+    for (const match of line.matchAll(/([\w-]+)="([^"]*)"/g)) attrs[match[1].toLowerCase()] = match[2];
+    return attrs;
+  }
+  function parseM3U(text, baseUrl) {
+    const result = [];
+    let pending = null;
+    let groupFallback = "";
+    for (const raw of String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/)) {
+      const line = raw.trim();
+      if (!line) continue;
+      if (line.startsWith("#EXTINF:")) {
+        const comma = line.indexOf(",");
+        const meta = comma < 0 ? line : line.slice(0, comma);
+        const attrs = parseAttrs(meta);
+        pending = {
+          name: (comma >= 0 ? line.slice(comma + 1).trim() : "") || attrs["tvg-name"] || attrs["tvg-id"] || "Canal sin nombre",
+          logo: safeUrl(attrs["tvg-logo"] || ""),
+          group: attrs["group-title"] || groupFallback || "Sin categoría",
+          tvgId: attrs["tvg-id"] || ""
+        };
+        groupFallback = "";
+        continue;
+      }
+      if (line.startsWith("#EXTGRP:")) {
+        groupFallback = line.slice(8).trim();
+        if (pending && pending.group === "Sin categoría") pending.group = groupFallback;
+        continue;
+      }
+      if (line.startsWith("#")) continue;
+      if (!/^https?:\/\//i.test(line) && !baseUrl) { pending = null; continue; }
+      const url = safeUrl(line, baseUrl);
+      if (!url) { pending = null; continue; }
+      const info = pending || {};
+      result.push({
+        id: result.length,
+        name: info.name || "Canal " + (result.length + 1),
+        logo: info.logo || "",
+        group: info.group || "Sin categoría",
+        tvgId: info.tvgId || "",
+        url
+      });
+      pending = null;
+    }
+    return result;
+  }
+  function status(message, tone) {
+    const node = $("xt-status");
+    if (node) { node.textContent = message; node.dataset.tone = tone || "info"; }
+  }
+  function renderCategories() {
+    const select = $("xt-category");
+    if (!select) return;
+    const groups = Array.from(new Set(state.channels.map((item) => item.group))).sort((a,b) => a.localeCompare(b,"es"));
+    const prior = state.category;
+    select.innerHTML = '<option value="all">Todas las categorías</option><option value="favorites">★ Favoritos</option>' +
+      groups.map((g) => '<option value="' + esc(g) + '">' + esc(g) + '</option>').join("");
+    select.value = prior === "favorites" || groups.includes(prior) ? prior : "all";
+    state.category = select.value;
+  }
+  function renderChannels() {
+    const list = $("xt-channel-list");
+    if (!list) return;
+    const query = state.query.toLocaleLowerCase("es");
+    const matches = state.channels.filter((item) => {
+      const categoryOk = state.category === "all" || (state.category === "favorites" ? state.favorites.has(item.id) : item.group === state.category);
+      const searchOk = !query || item.name.toLocaleLowerCase("es").includes(query) || item.group.toLocaleLowerCase("es").includes(query) || item.tvgId.toLocaleLowerCase("es").includes(query);
+      return categoryOk && searchOk;
+    });
+    $("xt-channel-count").textContent = matches.length + (matches.length === 1 ? " canal" : " canales");
+    const limit = state.lowResource ? 120 : 350;
+    const shown = matches.slice(0, limit);
+    if (!shown.length) {
+      list.innerHTML = '<div class="xt-empty"><span>▣</span><strong>No hay canales para mostrar</strong><small>Probá otra búsqueda o categoría, o cargá una lista M3U.</small></div>';
+      return;
+    }
+    list.innerHTML = shown.map((item) => {
+      const selected = state.current && state.current.id === item.id;
+      const favorite = state.favorites.has(item.id);
+      const logo = !state.lowResource && item.logo
+        ? '<img class="xt-channel-logo" src="' + esc(item.logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer">'
+        : '<span class="xt-channel-placeholder">TV</span>';
+      return '<article class="xt-channel-row' + (selected ? ' is-playing' : '') + '">' +
+        '<button class="xt-channel-main" type="button" data-xt-play="' + item.id + '" aria-label="Reproducir ' + esc(item.name) + '">' +
+        logo + '<span class="xt-channel-copy"><strong>' + esc(item.name) + '</strong><small>' + esc(item.group) + '</small></span><span class="xt-play-mark" aria-hidden="true">▶</span></button>' +
+        '<button class="xt-favorite' + (favorite ? ' is-favorite' : '') + '" type="button" data-xt-favorite="' + item.id + '" aria-label="' + (favorite ? 'Quitar de favoritos' : 'Agregar a favoritos') + '">' + (favorite ? "★" : "☆") + '</button></article>';
+    }).join("");
+    if (matches.length > limit) list.insertAdjacentHTML("beforeend", '<p class="xt-list-limit">Se muestran los primeros ' + limit + ' resultados. Usá la búsqueda para encontrar otros canales.</p>');
+  }
+  async function loadScript(url, globalName) {
+    if (globalName && window[globalName]) return window[globalName];
+    const existing = Array.from(document.scripts).find((node) => node.src === url);
+    if (existing) {
+      await new Promise((resolve, reject) => {
+        if (globalName && window[globalName]) return resolve();
+        existing.addEventListener("load", resolve, { once: true });
+        existing.addEventListener("error", reject, { once: true });
+      });
+      return globalName ? window[globalName] : true;
+    }
+    await new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = url; script.async = true; script.crossOrigin = "anonymous";
+      script.onload = resolve;
+      script.onerror = () => reject(new Error("No se pudo cargar el reproductor auxiliar."));
+      document.head.appendChild(script);
+    });
+    return globalName ? window[globalName] : true;
+  }
+  async function releasePlayers(clearVideo) {
+    const video = $("xt-video");
+    if (state.hls) { try { state.hls.destroy(); } catch {} state.hls = null; }
+    if (state.shaka) { try { await state.shaka.destroy(); } catch {} state.shaka = null; }
+    if (video) {
+      try { video.pause(); } catch {}
+      if (clearVideo) { video.removeAttribute("src"); video.load(); }
+      if (video.parentElement) video.parentElement.classList.remove("is-playing");
+    }
+  }
+  function kindOf(url) {
+    const path = new URL(url).pathname.toLowerCase();
+    return path.endsWith(".m3u8") ? "hls" : path.endsWith(".mpd") ? "dash" : "file";
+  }
+  async function playChannel(channel) {
+    if (!channel) return;
+    const video = $("xt-video");
+    state.current = channel;
+    $("xt-now-title").textContent = channel.name;
+    $("xt-now-subtitle").textContent = channel.group + " · Lista: " + state.sourceName;
+    renderChannels();
+    status("Preparando " + channel.name + "…", "loading");
+    await releasePlayers(true);
+    try {
+      const kind = kindOf(channel.url);
+      if (kind === "hls") {
+        if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          video.src = channel.url;
+        } else {
+          const Hls = await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "Hls");
+          if (!Hls || !Hls.isSupported()) throw new Error("Este navegador no ofrece soporte HLS compatible.");
+          state.hls = new Hls({
+            enableWorker: !state.lowResource, lowLatencyMode: false, capLevelToPlayerSize: true,
+            backBufferLength: state.lowResource ? 8 : 30,
+            maxBufferLength: state.lowResource ? 10 : 30,
+            maxMaxBufferLength: state.lowResource ? 18 : 60
+          });
+          state.hls.on(Hls.Events.ERROR, (_event, data) => {
+            if (data && data.fatal) status("Error al reproducir este canal. Revisá la fuente o probá otro.", "error");
+          });
+          state.hls.loadSource(channel.url);
+          state.hls.attachMedia(video);
+        }
+      } else if (kind === "dash") {
+        const shaka = await loadScript("https://cdn.jsdelivr.net/npm/shaka-player@5.3.7/dist/shaka-player.compiled.js", "shaka");
+        if (!shaka || !shaka.Player) throw new Error("No se pudo iniciar Shaka Player.");
+        state.shaka = new shaka.Player();
+        await state.shaka.attach(video);
+        state.shaka.configure({ streaming: {
+          bufferingGoal: state.lowResource ? 12 : 30, rebufferingGoal: 2,
+          retryParameters: { maxAttempts: 2, baseDelay: 500, maxDelay: 1800 }
+        }});
+        state.shaka.addEventListener("error", () => status("Shaka Player no pudo reproducir esta fuente DASH.", "error"));
+        await state.shaka.load(channel.url);
+      } else {
+        video.src = channel.url;
+      }
+      if (kind !== "dash") video.load();
+      try {
+        await video.play();
+        status("Reproduciendo · " + channel.name, "success");
+      } catch (error) {
+        status(error && error.name === "NotAllowedError"
+          ? "La fuente está preparada. Tocá reproducir en el control del video."
+          : "No se pudo iniciar automáticamente. Probá el botón reproducir o revisá la compatibilidad de la fuente.", "info");
+      }
+    } catch (error) {
+      status(error && error.message ? error.message : "No se pudo iniciar este canal.", "error");
+    }
+  }
+  function setLowResource(enabled) {
+    state.lowResource = Boolean(enabled);
+    $("xupertv-root").classList.toggle("is-low-resource", state.lowResource);
+    const button = $("xt-low-resource");
+    button.setAttribute("aria-pressed", String(state.lowResource));
+    button.textContent = state.lowResource ? "Modo ligero: activado" : "Modo ligero: desactivado";
+    $("xt-mode-label").textContent = state.lowResource ? "Modo ligero" : "Modo normal";
+    status(state.lowResource
+      ? "Modo ligero: menos efectos, sin logotipos y buffers de reproducción reducidos."
+      : "Modo normal activado.", "info");
+    if (state.current) void playChannel(state.current);
+    renderChannels();
+  }
+  function loadPlaylist(text, name, baseUrl) {
+    const channels = parseM3U(text, baseUrl);
+    if (!channels.length) {
+      status("No encontramos canales válidos. La lista debe contener direcciones HTTP o HTTPS.", "error");
+      return;
+    }
+    void releasePlayers(true);
+    state.channels = channels; state.current = null; state.favorites.clear(); state.category = "all"; state.query = "";
+    state.sourceName = name || "lista M3U";
+    $("xt-search").value = "";
+    $("xt-source-name").textContent = state.sourceName;
+    $("xt-total-channels").textContent = String(channels.length);
+    $("xt-now-title").textContent = "Elegí un canal";
+    $("xt-now-subtitle").textContent = "Tu lista está cargada en esta sesión.";
+    $("xt-video").poster = "";
+    $("xt-video").removeAttribute("src"); $("xt-video").load();
+    renderCategories(); renderChannels();
+    status("Lista cargada: " + channels.length + " canales. Elegí uno para reproducir.", "success");
+  }
+  function init() {
+    const root = $("xupertv-root");
+    if (!root) return;
+    root.innerHTML = [
+      '<div class="xt-hero"><div><div class="xt-kicker">MEDIA CHAFA · REPRODUCTOR WEB</div><h2 id="xt-title">XuperTV</h2><p>Televisión en vivo desde tus propias listas y fuentes autorizadas.</p></div><div class="xt-hero-mark" aria-hidden="true">XT</div></div>',
+      '<div class="xt-toolbar"><button class="xt-button xt-button-primary" id="xt-show-url" type="button">＋ Agregar lista M3U</button><label class="xt-button xt-file-button" for="xt-file">↑ Importar archivo</label><input class="xt-hidden-input" id="xt-file" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain"><button class="xt-button" id="xt-low-resource" type="button" aria-pressed="false">Modo ligero: desactivado</button><button class="xt-button xt-button-muted" id="xt-stop" type="button">Detener</button></div>',
+      '<form class="xt-url-form xt-hidden" id="xt-url-form"><label for="xt-url">Dirección de tu lista M3U/M3U8</label><div class="xt-url-row"><input id="xt-url" type="url" inputmode="url" autocomplete="off" placeholder="https://tu-proveedor/lista.m3u"><button class="xt-button xt-button-primary" id="xt-connect" type="submit">Cargar lista</button></div><small>La dirección se usa solo en esta pestaña; no se guarda en MediaChafa ni se envía a nuestros servidores. El proveedor debe permitir acceso desde el navegador (CORS).</small></form>',
+      '<div class="xt-status" id="xt-status" role="status" aria-live="polite">Cargá una lista M3U o M3U8 para empezar.</div>',
+      '<div class="xt-layout"><aside class="xt-channels"><div class="xt-list-head"><div><strong>Canales</strong><small id="xt-channel-count">0 canales</small></div><span class="xt-source-badge" id="xt-total-channels">0</span></div><input class="xt-search" id="xt-search" type="search" placeholder="Buscar canal o categoría…" autocomplete="off"><select class="xt-category" id="xt-category" aria-label="Filtrar por categoría"><option value="all">Todas las categorías</option></select><div class="xt-channel-list" id="xt-channel-list"><div class="xt-empty"><span>▣</span><strong>Tu lista está vacía</strong><small>Importá un archivo M3U o pegá la dirección de una lista que tengas autorizada.</small></div></div></aside>',
+      '<section class="xt-player-column" aria-label="Reproductor de televisión"><div class="xt-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload noplaybackrate"></video><div class="xt-player-overlay" id="xt-player-overlay"><span>XT</span><strong>Listo para reproducir</strong><small>Seleccioná un canal de tu lista.</small></div></div>',
+      '<div class="xt-now-playing"><div><span class="xt-now-kicker">REPRODUCIENDO</span><h3 id="xt-now-title">Elegí un canal</h3><p id="xt-now-subtitle">Todavía no hay ninguna fuente cargada.</p></div><span class="xt-live-pill"><i></i> EN VIVO</span></div>',
+      '<div class="xt-info-grid"><div><span>Lista activa</span><strong id="xt-source-name">Ninguna</strong></div><div><span>Compatibilidad</span><strong>HLS · DASH · MP4</strong></div><div><span>Preferencias</span><strong id="xt-mode-label">Modo normal</strong></div></div>',
+      '<div class="xt-notes"><strong>Sobre esta versión web</strong><p>Es una adaptación para navegador: no ejecuta Electron, FFmpeg, DLNA ni procesos locales de Windows. Algunas fuentes pueden fallar por CORS, códecs o restricciones del proveedor. No incluye canales ni listas preinstaladas.</p></div>',
+      '<div class="xt-credit">Adaptación web para MediaChafa · Proyecto original: <a href="https://github.com/Jeremy200045/XuperTV-webOS-Desktop" target="_blank" rel="noopener noreferrer">XuperTV / Super TV PC Edition</a> · <a href="/app-source/xupertv/LICENSE-MIT.txt" target="_blank" rel="noopener noreferrer">Licencia MIT</a></div></section></div>'
+    ].join("");
+
+    $("xt-show-url").addEventListener("click", () => {
+      $("xt-url-form").classList.toggle("xt-hidden");
+      if (!$("xt-url-form").classList.contains("xt-hidden")) $("xt-url").focus();
+    });
+    $("xt-url-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = safeUrl($("xt-url").value.trim());
+      if (!url) return status("Pegá una dirección HTTP o HTTPS válida.", "error");
+      const button = $("xt-connect");
+      button.disabled = true; button.textContent = "Cargando…";
+      status("Descargando la lista desde el proveedor…", "loading");
+      try {
+        const response = await fetch(url, { method: "GET", mode: "cors", credentials: "omit", cache: "no-store" });
+        if (!response.ok) throw new Error("El servidor respondió con estado " + response.status + ".");
+        const text = await response.text();
+        if (text.length > 8 * 1024 * 1024) throw new Error("La lista supera el límite de 8 MB.");
+        loadPlaylist(text, new URL(url).hostname, url);
+        $("xt-url-form").classList.add("xt-hidden");
+      } catch (error) {
+        status((error && error.message ? error.message : "No se pudo cargar la lista.") + " Si el navegador informa CORS, importá el archivo M3U descargado en tu dispositivo.", "error");
+      } finally { button.disabled = false; button.textContent = "Cargar lista"; }
+    });
+    $("xt-file").addEventListener("change", async (event) => {
+      const file = event.target.files && event.target.files[0]; event.target.value = "";
+      if (!file) return;
+      if (file.size > 8 * 1024 * 1024) return status("El archivo de lista supera el límite de 8 MB.", "error");
+      try { loadPlaylist(await file.text(), file.name, null); }
+      catch { status("No se pudo leer el archivo seleccionado.", "error"); }
+    });
+    $("xt-search").addEventListener("input", (event) => { state.query = event.target.value; renderChannels(); });
+    $("xt-category").addEventListener("change", (event) => { state.category = event.target.value; renderChannels(); });
+    $("xt-channel-list").addEventListener("click", (event) => {
+      const favorite = event.target.closest("[data-xt-favorite]");
+      if (favorite) {
+        const id = Number(favorite.dataset.xtFavorite);
+        if (state.favorites.has(id)) state.favorites.delete(id); else state.favorites.add(id);
+        renderChannels(); return;
+      }
+      const play = event.target.closest("[data-xt-play]");
+      if (play) {
+        const channel = state.channels.find((item) => item.id === Number(play.dataset.xtPlay));
+        if (channel) void playChannel(channel);
+      }
+    });
+    $("xt-low-resource").addEventListener("click", () => setLowResource(!state.lowResource));
+    $("xt-stop").addEventListener("click", async () => {
+      await releasePlayers(true); state.current = null;
+      $("xt-now-title").textContent = "Reproducción detenida";
+      $("xt-now-subtitle").textContent = "Elegí otro canal cuando quieras.";
+      renderChannels(); status("Reproducción detenida.", "info");
+    });
+    $("xt-video").addEventListener("error", () => {
+      if (state.current) status("El navegador no pudo reproducir esta fuente. Puede usar un códec no compatible o bloquear la reproducción web.", "error");
+    });
+    $("xt-video").addEventListener("playing", () => {
+      $("xt-video").parentElement.classList.add("is-playing");
+      if (state.current) status("Reproduciendo · " + state.current.name, "success");
+    });
+    $("xt-video").addEventListener("waiting", () => { if (state.current) status("Esperando datos del canal…", "loading"); });
+    window.mediaChafaTV = {
+      setActive(active) {
+        state.active = Boolean(active);
+        if (!state.active) { const video = $("xt-video"); if (video && !video.paused) video.pause(); }
+      },
+      stop() { return releasePlayers(true); }
+    };
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once: true });
+  else init();
+})();
