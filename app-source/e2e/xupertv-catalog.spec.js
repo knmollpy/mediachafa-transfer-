@@ -98,6 +98,45 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   expect(pageErrors).toEqual([]);
 });
 
+test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 1365, height: 768 });
+  await openXuperTV(page);
+  await page.locator('[data-go-screen="cloudstream"]').click();
+
+  await expect(page.locator("#xcat-user-media-form")).toBeVisible();
+  await page.locator("#xcat-user-media-title").fill("Anime de prueba");
+  await page.locator("#xcat-user-media-server").selectOption("MP4Upload");
+  await page.locator("#xcat-user-media-language").selectOption("Español subtitulado");
+  await page.locator("#xcat-user-media-url").fill("https://www.mp4upload.com/embed-test123.html");
+  await page.locator("#xcat-user-media-form button[type=submit]").click();
+
+  await expect(page.locator(".xcs-user-card")).toContainText("Anime de prueba");
+  await expect(page.locator(".xcs-user-card")).toContainText("MP4Upload");
+  await page.locator("[data-user-media-play]").click();
+  await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toHaveAttribute(
+    "src",
+    "https://www.mp4upload.com/embed-test123.html"
+  );
+  await expect(page.locator("#xt-now-subtitle")).toContainText("Español subtitulado");
+
+  await page.locator('[data-go-screen="cloudstream"]').click();
+  await page.locator("#xcat-user-media-title").fill("Video doblado");
+  await page.locator("#xcat-user-media-server").selectOption("UPnShare");
+  await page.locator("#xcat-user-media-language").selectOption("Español doblado");
+  await page.locator("#xcat-user-media-url").fill("https://upnshare.com/embed/authorized-video");
+  await page.locator("#xcat-user-media-form button[type=submit]").click();
+  await expect(page.locator(".xcs-user-card")).toContainText("Video doblado");
+  await expect(page.locator(".xcs-user-card")).toContainText("UPnShare");
+
+  await page.locator('[data-user-media-remove]').first().click();
+  await expect(page.locator(".xcs-user-card")).toHaveCount(1);
+  await page.locator('[data-user-media-remove]').first().click();
+  await expect(page.locator(".xcs-user-card")).toHaveCount(0);
+  expect(pageErrors).toEqual([]);
+});
+
 test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de CloudStream", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
