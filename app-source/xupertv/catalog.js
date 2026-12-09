@@ -865,6 +865,7 @@
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){state.playerVisible=false;if(window.mediaChafaTV)void window.mediaChafaTV.stop();render();return;}
