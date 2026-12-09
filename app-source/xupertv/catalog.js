@@ -570,7 +570,7 @@
     const online=nav.onLine!==false;
     const type=String(connection&&connection.type||"").toLowerCase();
     const effective=String(connection&&connection.effectiveType||"").toLowerCase();
-    const level=!online?0:(effective==="slow-2g"||effective==="2g"?1:effective==="3g"?2:4);
+    const level=!online?0:!effective?2:(effective==="slow-2g"||effective==="2g"?1:effective==="3g"?2:effective==="4g"?4:2);
     const bars=$("xcat-wifi-bars");if(bars)bars.dataset.level=String(level);
     const label=$("xcat-network-label");
     if(label)label.textContent=!online?"Sin conexión":type==="wifi"?"Wi-Fi":type==="cellular"?(effective?effective.toUpperCase():"Datos móviles"):(effective?effective.toUpperCase():"Conectado");
@@ -580,7 +580,7 @@
       detail.textContent=!online?"Sin acceso a la red":downlink>0?downlink.toFixed(1)+" Mb/s aprox.":rtt>0?"RTT "+Math.round(rtt)+" ms":"Red disponible";
     }
     const state=$("xcat-network-state");
-    if(state)state.setAttribute("aria-label",!online?"Sin conexión":(type==="wifi"?"Wi-Fi conectado":"Conexión disponible")+(connection&&connection.downlink?" · "+connection.downlink+" Mb/s":""));
+    if(state){state.setAttribute("aria-label",!online?"Sin conexión":(type==="wifi"?"Wi-Fi conectado":"Conexión disponible")+(connection&&connection.downlink?" · "+connection.downlink+" Mb/s":""));state.title=type==="wifi"?"Wi-Fi conectado. La intensidad exacta no está disponible en el navegador.":"El navegador informa el estado y la velocidad estimada, no la potencia física de la señal."; }
   }
   function startSystemStatus() {
     updateSystemStatus();
