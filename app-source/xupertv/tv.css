@@ -1758,3 +1758,43 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 #xupertv-root .xcat-status-top {
   display: none !important;
 }
+
+
+/* Pantalla completa móvil: el modo se activa sin esperar que el teléfono rote. */
+@media(max-width:760px) and (orientation:portrait){
+  #xupertv-root.is-fullscreen{
+    position:fixed!important;inset:0!important;z-index:2147483000!important;
+    display:block!important;width:100vw!important;height:100dvh!important;
+    min-height:100dvh!important;max-height:100dvh!important;margin:0!important;
+    padding:0!important;overflow:hidden!important;border:0!important;border-radius:0!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-tv-layout{
+    display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:auto minmax(0,1fr) minmax(130px,30dvh)!important;
+    width:100%!important;height:100dvh!important;min-height:100dvh!important;
+    max-height:100dvh!important;overflow:hidden!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-tv-layout>.xcat-sidebar{
+    display:flex!important;grid-column:1!important;grid-row:1!important;
+    height:auto!important;min-height:0!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-tv-layout>.xcat-main-column{
+    display:flex!important;grid-column:1!important;grid-row:2!important;
+    width:100%!important;height:100%!important;min-height:0!important;
+    max-height:none!important;padding-top:40px!important;overflow:hidden!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-tv-layout>.xcat-channel-rail{
+    display:flex!important;grid-column:1!important;grid-row:3!important;
+    width:100%!important;height:100%!important;min-height:0!important;
+    max-height:none!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-main-scroll{
+    min-height:0!important;height:100%!important;overflow:hidden!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-player-frame{
+    max-height:calc(100dvh - 175px)!important;
+  }
+  #xupertv-root.is-fullscreen .xcat-rotate-hint{
+    display:none!important;
+  }
+}
