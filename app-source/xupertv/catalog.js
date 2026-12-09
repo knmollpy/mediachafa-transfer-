@@ -5,23 +5,22 @@
   const $ = (id) => document.getElementById(id);
   const CINEMETA = "https://v3-cinemeta.strem.io";
   const ARGENTINA_CHANNELS = [
-    {id:"tv-publica",title:"TV Pública",group:"Pública",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP"},
-    {id:"tn",title:"TN · Todo Noticias",group:"Noticias",channelId:"UCj6PcyLvpnIRT_2W_mwa9Aw",poster:"https://www.google.com/s2/favicons?domain=tn.com.ar&sz=128",code:"TN"},
-    {id:"c5n",title:"C5N",group:"Noticias",channelId:"UCFgk2Q2mVO1BklRQhSv6p0w",poster:"https://www.google.com/s2/favicons?domain=c5n.com&sz=128",code:"C5N"},
-    {id:"a24",title:"A24",group:"Noticias",channelId:"UCR9120YBAqMfntqgRTKmkjQ",poster:"https://www.google.com/s2/favicons?domain=a24.com&sz=128",code:"A24"},
-    {id:"cronica",title:"Crónica TV",group:"Noticias",channelId:"UCT7KFGv6s2a-rh2Jq8ZdM1g",poster:"https://www.google.com/s2/favicons?domain=cronica.com.ar&sz=128",code:"CR"},
-    {id:"canal26",title:"Canal 26",group:"Noticias",channelId:"UCrpMfcQNog595v5gAS-oUsQ",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26"},
-    {id:"lnmas",title:"LN+",group:"Noticias",channelId:"UCba3hpU7EFBSk817y9qZkiA",poster:"https://www.google.com/s2/favicons?domain=lanacion.com.ar&sz=128",code:"LN+"},
-    {id:"eldestape",title:"El Destape",group:"Noticias",channelId:"UC5wAqJ9NF0fpGH9dVf3h6HA",poster:"https://www.google.com/s2/favicons?domain=eldestapeweb.com&sz=128",code:"ED"},
-    {id:"encuentro",title:"Canal Encuentro",group:"Cultura",channelId:"UC1zLDoKL-eKmd_K7qkUZ-ow",poster:"https://www.google.com/s2/favicons?domain=encuentro.gob.ar&sz=128",code:"EN"},
-    {id:"pakapaka",title:"Pakapaka",group:"Infantil",channelId:"UCVVNYxncuD4EfHpKDlPIYcQ",poster:"https://www.google.com/s2/favicons?domain=pakapaka.gob.ar&sz=128",code:"PK"},
-    {id:"deportv",title:"DeporTV",group:"Deportes",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/deportv/playlist.m3u8",sourceLabel:"IPTV Argentina",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT"},
-    {id:"tectv",title:"TECtv",group:"Ciencia",url:"https://tv.initium.net.ar:3939/live/tectvmainlive.m3u8",sourceLabel:"IPTV Argentina",poster:"https://www.google.com/s2/favicons?domain=tectv.gob.ar&sz=128",code:"TEC"},
-    {id:"cinear",title:"CINE.AR",group:"Cultura",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/cinear/playlist.m3u8",poster:"https://www.google.com/s2/favicons?domain=cine.ar&sz=128",code:"CA"},
-    {id:"aunar",title:"AUNAR",group:"Pública",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/mirador/playlist.m3u8",code:"AU"},
-    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"UNLP",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UN"},
-    {id:"nettv",title:"NET TV",group:"Señal abierta",url:"https://unlimited1-us.dps.live/nettv/nettv.smil/playlist.m3u8",sourceLabel:"IPTV Argentina",poster:"https://www.google.com/s2/favicons?domain=nettv.com.ar&sz=128",code:"NET"},
-    {id:"perfil",title:"+Perfil",group:"Noticias",url:"https://unlimited1-us.dps.live/perfiltv/perfiltv.smil/perfiltv/livestream2/chunks.m3u8",sourceLabel:"IPTV Argentina",poster:"https://www.google.com/s2/favicons?domain=perfil.com&sz=128",code:"+P"}
+    {id:"tv-publica",title:"TV Pública",group:"Aire · Pública",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP",sourceLabel:"YouTube oficial"},
+    {id:"telefe",title:"Telefe",group:"Aire",channelId:"UCHc3el42hXKKhjs_1vzWk9A",poster:"https://www.google.com/s2/favicons?domain=telefe.com&sz=128",code:"TE",sourceLabel:"YouTube oficial"},
+    {id:"eltrece",title:"eltrece",group:"Aire",channelId:"UC0DM_mHV2u6dj8ig51GkQwg",poster:"https://www.google.com/s2/favicons?domain=eltrecetv.com.ar&sz=128",code:"13",sourceLabel:"YouTube oficial"},
+    {id:"america",title:"América TV",group:"Aire",channelId:"UC6NVDkuzY2exMOVFw4i9oHw",poster:"https://www.google.com/s2/favicons?domain=americatv.com.ar&sz=128",code:"AM",sourceLabel:"YouTube oficial"},
+    {id:"tn",title:"TN · Todo Noticias",group:"Noticias",channelId:"UCj6PcyLvpnIRT_2W_mwa9Aw",poster:"https://www.google.com/s2/favicons?domain=tn.com.ar&sz=128",code:"TN",sourceLabel:"YouTube oficial"},
+    {id:"c5n",title:"C5N",group:"Noticias",channelId:"UCFgk2Q2mVO1BklRQhSv6p0w",poster:"https://www.google.com/s2/favicons?domain=c5n.com&sz=128",code:"C5N",sourceLabel:"YouTube oficial"},
+    {id:"a24",title:"A24",group:"Noticias",channelId:"UCR9120YBAqMfntqgRTKmkjQ",poster:"https://www.google.com/s2/favicons?domain=a24.com&sz=128",code:"A24",sourceLabel:"YouTube oficial"},
+    {id:"cronica",title:"Crónica TV",group:"Noticias",channelId:"UCT7KFGv6s2a-rh2Jq8ZdM1g",poster:"https://www.google.com/s2/favicons?domain=cronica.com.ar&sz=128",code:"CR",sourceLabel:"YouTube oficial"},
+    {id:"canal26",title:"Canal 26",group:"Noticias",channelId:"UCrpMfcQNog595v5gAS-oUsQ",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26",sourceLabel:"YouTube oficial"},
+    {id:"senado",title:"Senado TV",group:"Congreso",channelId:"UCStm2uvQKowSXrnCzTWAn6Q",poster:"https://www.google.com/s2/favicons?domain=senado.gob.ar&sz=128",code:"SEN",sourceLabel:"YouTube oficial"},
+    {id:"diputados",title:"Diputados TV",group:"Congreso",channelId:"UC5KfW9_wv4tqbIPgY8tMG-w",poster:"https://www.google.com/s2/favicons?domain=hcdn.gob.ar&sz=128",code:"DIP",sourceLabel:"YouTube oficial"},
+    {id:"eldestape",title:"El Destape",group:"Noticias",channelId:"UC5wAqJ9NF0fpGH9dVf3h6HA",poster:"https://www.google.com/s2/favicons?domain=eldestapeweb.com&sz=128",code:"ED",sourceLabel:"YouTube oficial"},
+    {id:"deportv",title:"DeporTV",group:"Deportes",channelId:"UCSmh3DFxBwFurMttT60PQ1g",poster:"https://www.google.com/s2/favicons?domain=deportv.gob.ar&sz=128",code:"DT",sourceLabel:"YouTube oficial"},
+    {id:"pakapaka",title:"Pakapaka",group:"Infantil",channelId:"UCVVNYxncuD4EfHpKDlPIYcQ",poster:"https://www.google.com/s2/favicons?domain=pakapaka.gob.ar&sz=128",code:"PK",sourceLabel:"YouTube oficial"},
+    {id:"ciudad",title:"Canal de la Ciudad",group:"CABA",channelId:"UCOV_Vx1baZJY9Tfvgm-UI3w",poster:"https://www.google.com/s2/favicons?domain=buenosaires.gob.ar&sz=128",code:"CBA",sourceLabel:"YouTube oficial"},
+    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata · Universidad",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"Señal de la UNLP",poster:"https://www.google.com/s2/favicons?domain=unlp.edu.ar&sz=128",code:"UNLP"}
   ];
   const FREE_CATALOG = [
     {
@@ -347,8 +346,7 @@
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
-  const IPTV_ARGENTINA_URL="https://iptv-org.github.io/iptv/countries/ar.m3u";
-  const IPTV_LAPLATA_URL="https://iptv-org.github.io/iptv/cities/arlpg.m3u";
+  const IPTV_ARGENTINA_URL="https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ar.m3u";
 
   function cloudCatalogItems() {
     const pflix=state.cloudStreamItems.map(item=>Object.assign({},item,{
@@ -518,27 +516,28 @@
         mark+'<span class="xcat-channel-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.group||"En vivo")+'</small></span><span class="xcat-channel-play">▶</span></button>';
     }).join("");
     return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO</span><h2>TV Argentina</h2><small>'+items.length+' señales y listas</small></div>'+
-      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools"><button type="button" data-load-argentina="country">Argentina IPTV</button><button type="button" data-load-argentina="laplata">La Plata</button></div>'+
-      '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">Señales públicas y fuentes enlazadas. Algunas transmisiones solo están disponibles cuando el canal emite en vivo.</div></aside>';
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools"><button type="button" data-load-argentina="country">IPTV comunitaria</button><button type="button" data-tv-channel="unlp">UNLP · La Plata</button></div>'+
+      '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">Canales de emisoras y organismos argentinos. YouTube reproduce la señal oficial si está al aire; la lista IPTV comunitaria puede incluir enlaces que fallen o tengan restricciones.</div></aside>';
   }
   async function loadArgentinaPlaylist(kind) {
-    const url=kind==="laplata"?IPTV_LAPLATA_URL:IPTV_ARGENTINA_URL;
-    const label=kind==="laplata"?"IPTV · La Plata":"IPTV · Argentina";
+    if(kind!=="country")return setStatus("Para La Plata usá la señal oficial de TV Universidad · UNLP en la lista de canales.");
+    const url=IPTV_ARGENTINA_URL;
+    const label="IPTV comunitaria · Argentina";
     try {
-      setStatus("Cargando la lista pública de "+(kind==="laplata"?"La Plata":"Argentina")+"…");
+      setStatus("Cargando la lista IPTV comunitaria de Argentina…");
       const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("La lista IPTV respondió HTTP "+response.status+".");
       const text=await response.text();
       if(text.length>12*1024*1024)throw new Error("La lista IPTV es demasiado grande.");
       importM3U(text,label,url);
       state.screen="live";render();
-      setStatus("Lista "+label+" cargada. Elegí un canal de la derecha.");
+      setStatus("Lista comunitaria de Argentina cargada. La disponibilidad y los derechos dependen de cada emisor.");
     } catch(error) {
       setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés usar los canales oficiales ya incluidos.");
     }
   }
   function renderPlayer() {
-    const idle=state.playerVisible?"":'<div class="xcat-tv-idle"><span class="xcat-tv-idle-mark">XT</span><strong>XuperTV</strong><span>Elegí una señal de TV o una película</span></div>';
+    const idle=state.playerVisible?"":'<div class="xcat-tv-idle"><span class="xcat-tv-idle-mark">K</span><strong>XuperTV</strong><span>Elegí una señal de TV o una película</span></div>';
     return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player"><div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"REPRODUCTOR")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"XuperTV")+'</strong></div>'+
       '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+'>×</button></div><div class="xcat-player-frame"><video id="xt-video" controls playsinline preload="none" controlslist="nodownload"></video>'+idle+'</div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
@@ -571,15 +570,15 @@
       ["cloudstream","⌕","EXPLORAR"]
     ];
     root.innerHTML='<div class="xcat-tv-layout"><aside class="xcat-sidebar">'+
-      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER TV</strong><small>knmollpy</small></div></div>'+
+      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">K</div><div><strong>knmollpy</strong><small>XUPER TV</small></div></div>'+
       '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
       '<div class="xcat-sidebar-bottom"><button class="xcat-sidebar-connect" type="button" data-open-source>＋ Conectar IPTV</button><small>MediaChafa · XuperTV</small></div></aside>'+
-      '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">MEDIA CHAFA</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
+      '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
       '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
-      '<span class="xcat-owner-pill">knmollpy</span></header>'+
+      '<span class="xcat-owner-pill">XUPER TV</span></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
-      '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">XuperTV · Fuentes públicas y contenidos que tenés autorización para reproducir.</footer></main></section>'+
+      '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · XuperTV · Señales de emisoras y fuentes públicas.</footer></main></section>'+
       renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
