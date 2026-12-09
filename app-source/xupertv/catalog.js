@@ -254,7 +254,20 @@
       renderContentOnly();setStatus(state.catalogError+" Revisá tu conexión.");
     } finally {state.catalogBusy=false;}
   }
-  function setStatus(message) {const node=$("xcat-status-top");if(node)node.textContent=message||"";}
+  function setStatus(message) {
+    const value=message||"";
+    const node=$("xcat-status-top");if(node)node.textContent=value;
+    const toast=$("xcat-system-toast");
+    if(toast){
+      toast.textContent=value;
+      toast.classList.toggle("is-visible",Boolean(value));
+      if(window.__knmollpyXuperToastTimer)clearTimeout(window.__knmollpyXuperToastTimer);
+      if(value)window.__knmollpyXuperToastTimer=setTimeout(()=>{
+        const current=$("xcat-system-toast");
+        if(current)current.classList.remove("is-visible");
+      },3800);
+    }
+  }
   function setScreen(screen) {
     state.screen=screen;state.detail=null;state.genre="all";render();
     if(screen==="cloudstream"){
@@ -622,7 +635,7 @@
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"XUPER TV")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
       '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
-      '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'</header>'+
+      '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · XuperTV · Señales de emisoras y fuentes públicas.</footer></main></section>'+
       renderArgentinaChannels()+'<div class="xcat-rotate-hint" aria-hidden="true"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>XuperTV est&aacute; diseñado para verse en horizontal.</small></div></div></div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
