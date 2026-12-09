@@ -224,7 +224,7 @@ test("XuperTV integra PeliculasFlix y filtra las extensiones no activas de Cloud
   await expect(page.locator(".xcs-media-card").filter({ hasText: "Película de prueba" })).toHaveCount(1);
   await expect(page.locator(".xcs-media-card").filter({ hasText: "Quién Mató a Bruce Lee" })).toHaveCount(1);
   await expect(page.locator(".xcs-provider-card")).toHaveCount(3);
-  await expect(page.locator(".xcs-provider-card")).not.toContainText("InternetArchiveProvider");
+  await expect(page.locator(".xcs-provider-card").filter({hasText:"InternetArchiveProvider"})).toHaveCount(0);
 
   await page.locator("#xcat-user-media-title").fill("Video propio de prueba");
   await page.locator("#xcat-user-media-server").selectOption("MP4Upload");
