@@ -146,9 +146,9 @@
     detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null,
-    cloudPlugins:[],cloudPluginsReady:false,cloudPluginsBusy:false,cloudPluginsError:"",
     cloudArchiveItems:[],cloudArchiveQuery:"",cloudArchiveLanguage:"es",cloudArchivePage:1,
-    cloudArchiveTotal:0,cloudArchiveBusy:false,cloudArchiveReady:false,cloudArchiveError:""
+    cloudArchiveTotal:0,cloudArchiveHasMore:false,cloudArchiveBusy:false,cloudArchiveReady:false,cloudArchiveError:"",
+    cloudArchiveSource:"all"
   };
 
   function readFavorites() {
@@ -239,10 +239,7 @@
   function setStatus(message) {const node=$("xcat-status-top");if(node)node.textContent=message||"";}
   function setScreen(screen) {
     state.screen=screen;state.detail=null;state.genre="all";render();
-    if(screen==="cloudstream"){
-      void loadCloudStreamPlugins();
-      if(!state.cloudArchiveReady)void loadCloudStreamArchive(true);
-    }
+    if(screen==="cloudstream"&&!state.cloudArchiveReady)void loadCloudStreamArchive(true);
   }
   function favButton(item) {
     const active=state.favorites.has(itemKey(item));
@@ -324,90 +321,62 @@
       ["Acción","Aventura","Animación","Comedia","Crimen","Documental","Drama","Familia","Fantasía","Historia","Terror","Misterio","Romance","Ciencia ficción","Suspenso"].map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
       '</select></div>'+renderGrid(items);
   }
-  const CLOUDSTREAM_REPO_MANIFEST="https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json";
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
 
-  function csFirst(value) {
-    return Array.isArray(value)?(value[0]||""):String(value||"");
+  function cloudCatalogItems() {
+    const archive=state.cloudArchiveItems.map(item=>Object.assign({},item,{
+      id:"archive:"+String(item.id),archiveId:String(item.id),type:"movie",category:"movie",
+      synopsis:String(item.description||""),source:"Internet Archive",sourceName:"Internet Archive",
+      genres:[],director:[],cast:[],backdrop:item.poster||"",poster:item.poster||"",
+      language:item.language||"Licencia abierta"
+    }));
+    return FREE_CATALOG.concat(archive);
   }
-  function cloudStreamPluginTitle(plugin) {
-    const names={DailymotionProvider:"Dailymotion",InternetArchiveProvider:"Internet Archive",InvidiousProvider:"Invidious",TwitchProvider:"Twitch",YoutubeProvider:"YouTube"};
-    return names[plugin&&plugin.internalName]||String(plugin&&plugin.name||plugin&&plugin.internalName||"Extensión oficial");
+  function findCloudCatalogItem(key) {
+    return cloudCatalogItems().find(item=>itemKey(item)===String(key))||null;
   }
-  function cloudStreamPluginCard(plugin) {
-    const name=cloudStreamPluginTitle(plugin);
-    const version=plugin&&plugin.version?" · v"+esc(plugin.version):"";
-    const description=String(plugin&&plugin.description||"Extensión del repositorio oficial de CloudStream.");
-    return '<article class="xcs-plugin-card"><div class="xcs-plugin-top"><span class="xcs-plugin-mark">CS</span><div><strong>'+esc(name)+'</strong><small>Repositorio oficial'+version+'</small></div></div>'+
-      '<p>'+esc(description)+'</p><a href="'+esc(CLOUDSTREAM_OFFICIAL_REPO)+'" target="_blank" rel="noopener noreferrer">Ver proyecto oficial ↗</a></article>';
-  }
-  async function loadCloudStreamPlugins(force) {
-    if(state.cloudPluginsBusy||(state.cloudPluginsReady&&!force))return;
-    state.cloudPluginsBusy=true;state.cloudPluginsError="";
-    try {
-      const manifest=await fetchJson(CLOUDSTREAM_REPO_MANIFEST);
-      const lists=Array.isArray(manifest.pluginLists)?manifest.pluginLists:[];
-      if(!lists.length)throw new Error("El manifiesto oficial no incluye listas de extensiones.");
-      const outputs=await Promise.all(lists.map(url=>fetchJson(url)));
-      state.cloudPlugins=outputs.flatMap(x=>Array.isArray(x)?x:[]).filter(plugin=>plugin&&plugin.internalName);
-      state.cloudPluginsReady=true;
-      if(!state.cloudPlugins.length)throw new Error("El repositorio oficial no devolvió extensiones.");
-    } catch(error) {
-      state.cloudPluginsError=error&&error.message?error.message:"No se pudo consultar el repositorio oficial.";
-    } finally {
-      state.cloudPluginsBusy=false;
-      if(state.screen==="cloudstream")renderContentOnly();
-    }
-  }
-  function cloudStreamLicenseUrl(value) {
-    const url=csFirst(value).trim();
-    return /^https?:\/\//i.test(url)?url:"";
-  }
-  function isCloudStreamOpenLicense(value) {
-    const url=cloudStreamLicenseUrl(value).toLowerCase();
-    return /creativecommons\.org\/licenses\/(by|by-sa|by-nc|by-nc-sa|by-nd|by-nc-nd)\//.test(url)||
-      /creativecommons\.org\/publicdomain\/(zero|mark)\//.test(url);
-  }
-  function cloudStreamLicenseLabel(value) {
-    const url=cloudStreamLicenseUrl(value).toLowerCase();
-    if(url.includes("/publicdomain/zero/"))return "CC0 · Dominio público";
-    if(url.includes("/publicdomain/mark/"))return "Public Domain Mark";
-    const match=url.match(/\/licenses\/(by(?:-nc)?(?:-sa|-nd)?)(?:\/|$)([^/?#]*)/);
-    if(match)return "CC "+match[1].toUpperCase()+(match[2]?" "+match[2]:"");
-    return "Licencia abierta declarada";
-  }
-  function cloudStreamArchiveCard(item) {
-    const image=item.poster?'<img src="'+esc(item.poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<div class="xcs-poster-placeholder">▶</div>';
-    const meta=[item.year,item.language].filter(Boolean).join(" · ");
-    return '<article class="xcs-archive-card"><div class="xcs-archive-poster">'+image+'</div><div class="xcs-archive-copy"><strong>'+esc(item.title)+'</strong>'+
-      '<small>'+esc(meta||"Película · Internet Archive")+'</small><span class="xcs-license">'+esc(item.licenseLabel)+'</span>'+
-      '<button class="xcat-primary" type="button" data-ia-play="'+esc(item.id)+'" data-ia-title="'+esc(item.title)+'">▶ Reproducir</button>'+
-      '<a href="'+esc(item.pageUrl)+'" target="_blank" rel="noopener noreferrer">Ficha y licencia ↗</a></div></article>';
+  function cloudCatalogCard(item) {
+    const key=esc(itemKey(item));
+    const poster=safeHttp(item.poster);
+    const image=poster
+      ? '<img src="'+esc(poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer">'
+      : '<span class="xcs-poster-fallback">▶</span>';
+    const source=item.archiveId?"Internet Archive":String(item.sourceName||"YouTube oficial");
+    const meta=[item.year,item.runtime,item.language].filter(Boolean).slice(0,2).join(" · ");
+    return '<article class="xcs-media-card"><button class="xcs-media-open" type="button" data-cloud-open="'+key+'">'+
+      '<span class="xcs-media-poster">'+image+'<span class="xcs-media-preview">Vista previa</span></span>'+
+      '<span class="xcs-media-copy"><small>'+esc(source)+'</small><strong>'+esc(item.title)+'</strong><span>'+esc(meta||"Película · Español")+'</span></span></button>'+
+      '<button class="xcs-media-play" type="button" data-cloud-play="'+key+'" aria-label="Reproducir '+esc(item.title)+'">▶</button></article>';
   }
   function renderCloudStreamPage() {
-    const pluginLoading=state.cloudPluginsBusy?'<div class="xcs-muted">Consultando el repositorio oficial…</div>':"";
-    const pluginError=state.cloudPluginsError?'<div class="xcs-warning">'+esc(state.cloudPluginsError)+'</div>':"";
-    const pluginCards=state.cloudPlugins.length?state.cloudPlugins.map(cloudStreamPluginCard).join(""):pluginLoading||pluginError||
-      '<div class="xcs-muted">Cargando las extensiones del repositorio oficial…</div>';
-    const items=state.cloudArchiveItems;
-    const archiveBody=state.cloudArchiveBusy?'<div class="xcat-loading"><span class="xcat-spinner"></span><strong>Buscando en Internet Archive…</strong><small>Filtrando películas con licencias Creative Commons o de dominio público.</small></div>':
-      state.cloudArchiveError?'<div class="xcat-empty"><strong>No pudimos consultar Internet Archive.</strong><p>'+esc(state.cloudArchiveError)+'</p><button class="xcat-secondary" type="button" data-cloudstream-reload>Reintentar</button></div>':
-      items.length?'<div class="xcs-archive-grid">'+items.map(cloudStreamArchiveCard).join("")+'</div>':
-      '<div class="xcat-empty"><strong>No encontramos películas con esos filtros.</strong><p>Probá otro título o cambiá el idioma a “Todos”. El archivo depende de los metadatos y licencias declarados por cada publicación.</p></div>';
-    const pages=Math.max(1,Math.ceil(state.cloudArchiveTotal/20));
-    const pagination=items.length?'<div class="xcs-pagination"><button class="xcat-secondary" type="button" data-ia-page="prev" '+(state.cloudArchivePage<=1?"disabled":"")+'>← Anterior</button><span>Página '+state.cloudArchivePage+' de '+pages+'</span><button class="xcat-secondary" type="button" data-ia-page="next" '+(state.cloudArchivePage>=pages?"disabled":"")+'>Siguiente →</button></div>':"";
-    return '<section class="xcs-page"><header class="xcs-heading"><div><span class="xcat-kicker">FUENTES DEL PROYECTO</span><h2>CloudStream oficial</h2>'+
-      '<p>Extensiones oficiales del equipo reCloudStream, consultadas desde su manifiesto público.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">Repositorio oficial ↗</a></header>'+
-      '<div class="xcs-note"><strong>Qué se integra:</strong> CloudStream distribuye extensiones, no una lista propia de películas. Sus complementos son para la app Android y no se pueden ejecutar como archivos de extensión dentro del navegador. Esta pantalla muestra las fuentes oficiales y adapta la biblioteca pública de Internet Archive.</div>'+
-      '<div class="xcs-section-head"><div><h3>Extensiones del repositorio oficial</h3><small>'+state.cloudPlugins.length+' extensiones encontradas</small></div><button class="xcat-link-button" type="button" data-cloudstream-refresh>Actualizar</button></div>'+
-      (pluginError?pluginError:"")+'<div class="xcs-plugin-grid">'+pluginCards+'</div>'+
-      '<div class="xcs-section-head xcs-archive-head"><div><span class="xcat-kicker">INTERNET ARCHIVE · FUENTE OFICIAL</span><h3>Películas con licencia abierta</h3><small>Resultados de archive.org · solo Creative Commons y dominio público</small></div></div>'+
-      '<form class="xcs-search" id="xcat-cloudstream-search-form"><input id="xcat-cloudstream-query" type="search" value="'+esc(state.cloudArchiveQuery)+'" placeholder="Buscar película, director o tema…">'+
-      '<select id="xcat-cloudstream-language" class="xcat-select"><option value="es"'+(state.cloudArchiveLanguage==="es"?" selected":"")+'>Español</option><option value="all"'+(state.cloudArchiveLanguage==="all"?" selected":"")+'>Todos los idiomas</option></select>'+
+    const all=cloudCatalogItems();
+    const query=norm(state.cloudArchiveQuery);
+    const filtered=all.filter(item=>{
+      const sourceOk=state.cloudArchiveSource==="all"||
+        (state.cloudArchiveSource==="archive"?Boolean(item.archiveId):Boolean(item.freeVideoId));
+      const queryOk=!query||norm(item.title).includes(query)||norm(item.synopsis).includes(query)||norm(item.sourceName).includes(query);
+      return sourceOk&&queryOk;
+    });
+    const filters=[["all","Todo"],["youtube","YouTube oficial"],["archive","Internet Archive"]];
+    const filterHtml=filters.map(([value,label])=>'<button type="button" class="xcs-filter'+(state.cloudArchiveSource===value?" active":"")+'" data-xcs-source="'+value+'">'+label+'</button>').join("");
+    const cards=filtered.length?'<div class="xcs-media-grid">'+filtered.map(cloudCatalogCard).join("")+'</div>':
+      '<div class="xcat-empty"><strong>No encontramos títulos con esos filtros.</strong><p>Probá con otro nombre o cambiá el idioma.</p></div>';
+    const pagination=(state.cloudArchivePage>1||state.cloudArchiveHasMore)
+      ? '<div class="xcs-pagination"><button class="xcat-secondary" type="button" data-cloud-page="prev" '+(state.cloudArchivePage<=1?"disabled":"")+'>'+"← Anterior"+'</button>'+
+        '<span>Página '+state.cloudArchivePage+'</span><button class="xcat-secondary" type="button" data-cloud-page="next" '+(!state.cloudArchiveHasMore?"disabled":"")+'>'+"Siguiente →"+'</button></div>'
+      : "";
+    return '<section class="xcs-page xcs-unified"><header class="xcs-heading"><div><span class="xcat-kicker">UNA SOLA BIBLIOTECA</span><h2>Catálogo unificado</h2>'+
+      '<p>Películas y episodios con sus carátulas; abrí una ficha y elegí qué reproducir.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">CloudStream oficial ↗</a></header>'+
+      '<div class="xcs-note"><strong>Fuentes combinadas:</strong> videos de canales oficiales y películas verificadas de Internet Archive. Las extensiones originales de CloudStream son complementos para su app Android; XuperTV reúne aquí las fuentes web compatibles en una misma grilla.</div>'+
+      '<form class="xcs-search" id="xcat-cloudstream-search-form"><input id="xcat-cloudstream-query" type="search" value="'+esc(state.cloudArchiveQuery)+'" placeholder="Buscar películas, anime o episodios…">'+
+      '<select id="xcat-cloudstream-language" class="xcat-select"><option value="es"'+(state.cloudArchiveLanguage==="es"?" selected":"")+'>'+"Español"+'</option><option value="all"'+(state.cloudArchiveLanguage==="all"?" selected":"")+'>'+"Todos los idiomas"+'</option></select>'+
       '<button class="xcat-primary" type="submit">Buscar</button></form>'+
-      '<div class="xcs-results-meta">'+(state.cloudArchiveBusy?"Buscando…":(items.length+" películas encontradas en esta página · "+state.cloudArchiveTotal+" resultados indexados"))+'</div>'+
-      archiveBody+pagination+
-      '<p class="xcs-legal-foot">La licencia se muestra según los metadatos del publicador en Internet Archive; MediaChafa no certifica la titularidad de cada carga. Revisá la ficha y las condiciones antes de reutilizar o compartir un video.</p></section>';
+      '<div class="xcs-filter-row">'+filterHtml+'</div>'+
+      '<div class="xcs-results-meta">'+filtered.length+' títulos visibles · '+state.cloudArchiveItems.length+' películas de Internet Archive verificadas'+
+      (state.cloudArchiveBusy?' · Actualizando catálogo…':"")+'</div>'+
+      (state.cloudArchiveError?'<div class="xcs-warning">'+esc(state.cloudArchiveError)+' <button type="button" class="xcat-secondary" data-cloud-retry>Reintentar</button></div>':"")+
+      cards+pagination+
+      '<p class="xcs-legal-foot">Las películas de Internet Archive solo aparecen cuando la ficha declara una licencia abierta, el archivo supera el filtro de duración/tamaño y el servidor confirma que entrega datos de video. Aun así, la reproducción depende del navegador y del códec del archivo.</p></section>';
   }
   async function loadCloudStreamArchive(resetPage) {
     if(state.cloudArchiveBusy)return;
@@ -415,60 +384,39 @@
     state.cloudArchiveBusy=true;state.cloudArchiveError="";
     if(state.screen==="cloudstream")renderContentOnly();
     try {
-      const queryParts=["mediatype:movies","licenseurl:http*creativecommons.org*"];
-      if(state.cloudArchiveLanguage==="es")queryParts.push("(language:Spanish OR language:spa OR language:es)");
-      const term=String(state.cloudArchiveQuery||"").trim().replace(/[\x00-\x1F"\\]/g," ").replace(/\s+/g," ").slice(0,100);
-      if(term)queryParts.push('title:"'+term+'"');
-      const url=new URL("https://archive.org/advancedsearch.php");
-      url.searchParams.set("q",queryParts.join(" AND "));
-      ["identifier","title","year","date","language","licenseurl","description","creator","runtime"].forEach(field=>url.searchParams.append("fl[]",field));
-      url.searchParams.append("sort[]","downloads desc");
-      url.searchParams.set("rows","20");
+      const url=new URL("/api/xupertv/catalog",location.origin);
+      url.searchParams.set("action","search");
+      url.searchParams.set("language",state.cloudArchiveLanguage);
       url.searchParams.set("page",String(state.cloudArchivePage));
-      url.searchParams.set("output","json");
+      if(state.cloudArchiveQuery)url.searchParams.set("q",state.cloudArchiveQuery);
       const data=await fetchJson(url.href);
-      const response=data&&data.response||{};
-      const docs=Array.isArray(response.docs)?response.docs:[];
-      state.cloudArchiveTotal=Number(response.numFound||0);
-      state.cloudArchiveItems=docs.filter(item=>item&&item.identifier&&isCloudStreamOpenLicense(item.licenseurl)).map(item=>({
-        id:String(item.identifier),title:String(csFirst(item.title)||item.identifier),
-        year:String(csFirst(item.year||item.date)||""),
-        language:String(csFirst(item.language)||""),
-        description:String(csFirst(item.description)||""),
-        licenseUrl:cloudStreamLicenseUrl(item.licenseurl),
-        licenseLabel:cloudStreamLicenseLabel(item.licenseurl),
-        poster:"https://archive.org/services/img/"+encodeURIComponent(item.identifier),
-        pageUrl:"https://archive.org/details/"+encodeURIComponent(item.identifier)
-      }));
+      state.cloudArchiveItems=Array.isArray(data.items)?data.items:[];
+      state.cloudArchiveTotal=Number(data.total||0);
+      state.cloudArchiveHasMore=Boolean(data.hasMore);
       state.cloudArchiveReady=true;
     } catch(error) {
-      state.cloudArchiveError=error&&error.message?error.message:"Internet Archive no respondió.";
+      state.cloudArchiveError=error&&error.message?error.message:"No se pudo consultar el catálogo verificado.";
     } finally {
       state.cloudArchiveBusy=false;
       if(state.screen==="cloudstream")renderContentOnly();
     }
   }
-  async function playCloudStreamArchive(id,title) {
+  async function playCloudStreamArchive(item) {
+    const id=String(item&&item.archiveId||"");
+    if(!id)return setStatus("Este título no tiene un identificador de Internet Archive válido.");
     try {
-      setStatus("Comprobando la licencia y buscando el archivo de video…");
-      const data=await fetchJson("https://archive.org/metadata/"+encodeURIComponent(id));
-      const metadata=data&&data.metadata||{};
-      if(!isCloudStreamOpenLicense(metadata.licenseurl))throw new Error("Este elemento no declara una licencia Creative Commons reconocida o dominio público.");
-      const files=Array.isArray(data.files)?data.files:[];
-      const playable=files.filter(file=>{
-        const name=String(file.name||"");
-        return /\.(mp4|m4v|webm|ogv|ogg|mov)$/i.test(name)&&!file.private&&String(file.source||"").toLowerCase()!=="metadata";
-      }).sort((a,b)=>{
-        const rank=file=>/\.mp4$/i.test(file.name)?0:/\.webm$/i.test(file.name)?1:/\.m4v$/i.test(file.name)?2:3;
-        return rank(a)-rank(b);
+      setStatus("Comprobando el archivo completo y la compatibilidad del video…");
+      const url=new URL("/api/xupertv/catalog",location.origin);
+      url.searchParams.set("action","resolve");
+      url.searchParams.set("id",id);
+      const data=await fetchJson(url.href);
+      if(!data.streamUrl||!/^https:\\/\\//i.test(data.streamUrl))throw new Error("No encontramos un video directo compatible para esta película.");
+      state.sourceLabel="Internet Archive";
+      await startPlayback(data.streamUrl,item.title||data.title,"Internet Archive · "+(data.licenseLabel||"Licencia abierta"),{
+        minimumDurationSeconds:180
       });
-      if(!playable.length)throw new Error("La publicación no contiene un MP4/WebM reproducible directamente.");
-      const filename=String(playable[0].name).split("/").map(encodeURIComponent).join("/");
-      const url="https://archive.org/download/"+encodeURIComponent(id)+"/"+filename;
-      state.sourceLabel="CloudStream · Internet Archive";
-      await startPlayback(url,title||String(metadata.title||id),"Internet Archive · "+cloudStreamLicenseLabel(metadata.licenseurl));
     } catch(error) {
-      setStatus(error&&error.message?error.message:"No se pudo preparar este video desde Internet Archive.");
+      setStatus(error&&error.message?error.message:"No se pudo preparar este archivo. Elegí otro título.");
     }
   }
 
@@ -498,7 +446,7 @@
     root.innerHTML='<div class="xcat-app"><header class="xcat-header"><div class="xcat-brand"><span class="xcat-brand-mark">XT</span><div><strong>XuperTV</strong><small>Películas · Series · TV</small></div></div>'+
       '<div class="xcat-header-actions"><label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
       '<button class="xcat-secondary xcat-connect-button" type="button" data-open-source>＋ Fuente</button><button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Horizontal</button></div></header>'+
-      '<div class="xcat-subnav"><button type="button" data-go-screen="anime" class="'+(state.screen==="anime"?"active":"")+'">Anime</button><button type="button" data-go-screen="kids" class="'+(state.screen==="kids"?"active":"")+'">Infantil</button><button type="button" data-go-screen="free" class="'+(state.screen==="free"?"active":"")+'">Gratis</button><button type="button" data-go-screen="cloudstream" class="'+(state.screen==="cloudstream"?"active":"")+'">CloudStream</button>'+
+      '<div class="xcat-subnav"><button type="button" data-go-screen="anime" class="'+(state.screen==="anime"?"active":"")+'">Anime</button><button type="button" data-go-screen="kids" class="'+(state.screen==="kids"?"active":"")+'">Infantil</button><button type="button" data-go-screen="free" class="'+(state.screen==="free"?"active":"")+'">Gratis</button><button type="button" data-go-screen="cloudstream" class="'+(state.screen==="cloudstream"?"active":"")+'">Catálogo</button>'+
       '<span class="xcat-source-status" id="xcat-source-status">'+esc(state.xtream?state.sourceLabel:"Catálogo")+'</span></div>'+
       renderPlayer()+'<main class="xcat-main"><div class="xcat-status" id="xcat-status-top"></div><div id="xcat-content">'+renderContent()+'</div>'+
       '<footer class="xcat-footer">Catálogo gratuito integrado desde canales oficiales · También podés usar tus propias fuentes autorizadas.</footer></main>'+
@@ -640,7 +588,7 @@
     } catch(error) {setStatus("No se completó la búsqueda: "+(error.message||error));}
   }
   function findItem(key) {
-    return FREE_CATALOG.concat(mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
+    return cloudCatalogItems().concat(mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
   }
   async function openDetail(item) {
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";renderDetail();
@@ -675,7 +623,7 @@
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
     const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
-    const hasSource=Boolean(item.providerData);
+    const hasSource=Boolean(item.providerData||item.freeVideoId||item.archiveId);
     let episodesHtml="";
     if(item.type==="series"&&state.seriesInfo) {
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
@@ -764,7 +712,7 @@
     syncFullscreenButton();
   }
   async function playDetail(item) {
-    if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    if(item&&item.archiveId)return playCloudStreamArchive(item);\n    if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie") {
@@ -799,13 +747,13 @@
       return startPlayback(channel.providerData.url,channel.title,channel.group);
     }
   }
-  async function startPlayback(url,title,group) {
+  async function startPlayback(url,title,group,playerOptions) {
     state.playerVisible=true;render();
     const titleNode=$("xcat-player-title");if(titleNode)titleNode.textContent=title;
     const subtitle=$("xt-now-subtitle");if(subtitle)subtitle.textContent=group+" · "+state.sourceLabel;
     const player=window.mediaChafaTV;
     if(!player||!player.playUrl)return setStatus("El reproductor todavía no está disponible.");
-    try{await player.playUrl(url,title,group);}
+    try{await player.playUrl(url,title,group,playerOptions);}
     catch(error){setStatus(error.message||"No se pudo iniciar la reproducción.");}
     if($("xcat-player"))$("xcat-player").scrollIntoView({behavior:"smooth",block:"start"});
   }
@@ -814,6 +762,11 @@
       const button=event.target.closest("button");
       if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item){if(item.archiveId)void playCloudStreamArchive(item);else if(item.freeVideoId)startOfficialPlayback(item);}return;}
+      if(button.dataset.xcsSource){state.cloudArchiveSource=button.dataset.xcsSource;renderContentOnly();return;}
+      if(button.dataset.cloudPage){state.cloudArchivePage=button.dataset.cloudPage==="next"?state.cloudArchivePage+1:Math.max(1,state.cloudArchivePage-1);void loadCloudStreamArchive(false);return;}
+      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamArchive(false);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
@@ -979,7 +932,7 @@
   function renderDetail() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId);
+    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId||item.archiveId);
     let episodeHtml="";
     if(item.type==="series"&&state.seriesInfo){
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
@@ -993,18 +946,18 @@
     const play=available?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>';
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"))+'</span>'+
+      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.archiveId?" · ARCHIVO VERIFICADO":(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO")))+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
       '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
       '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
       (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
       '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodeHtml+'<div class="xcat-detail-foot">'+(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción."))+'</div>';
+      episodeHtml+'<div class="xcat-detail-foot">'+(item.archiveId?"Película verificada en Internet Archive · "+esc(item.licenseLabel||"Licencia abierta"):(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción.")))+'</div>';
     panel.classList.remove("hidden");
   }
   async function playDetail(item) {
-    if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    if(item&&item.archiveId)return playCloudStreamArchive(item);\n    if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie"){
@@ -1034,7 +987,7 @@
       state.livePlaying=channel;state.playerVisible=true;render();return startPlayback(channel.providerData.url,channel.title,channel.group);
     }
   }
-  async function startPlayback(url,title,group) {
+  async function startPlayback(url,title,group,playerOptions) {
     // La ficha es un modal de pantalla completa: cerrarla evita que cubra el video.
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     state.playerVisible=true;render();
@@ -1043,7 +996,7 @@
     if(!window.mediaChafaTV||!window.mediaChafaTV.playUrl)return setStatus("El reproductor todavía no está disponible.");
     try{
       if(window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
-      await window.mediaChafaTV.playUrl(url,title,group);
+      await window.mediaChafaTV.playUrl(url,title,group,playerOptions);
       renderTrackControls();
     }catch(error){setStatus(error.message||"No se pudo iniciar la reproducción.");}
     if($("xcat-player"))$("xcat-player").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1052,14 +1005,11 @@
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
-      if(button.dataset.iaPlay){void playCloudStreamArchive(button.dataset.iaPlay,button.dataset.iaTitle||"Internet Archive");return;}
-      if(button.dataset.iaPage){
-        const maxPage=Math.max(1,Math.ceil(state.cloudArchiveTotal/20));
-        state.cloudArchivePage=button.dataset.iaPage==="next"?Math.min(maxPage,state.cloudArchivePage+1):Math.max(1,state.cloudArchivePage-1);
-        void loadCloudStreamArchive(false);return;
-      }
-      if(button.hasAttribute("data-cloudstream-reload")){void loadCloudStreamArchive(false);return;}
-      if(button.hasAttribute("data-cloudstream-refresh")){state.cloudPluginsReady=false;void loadCloudStreamPlugins(true);return;}
+      if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item){if(item.archiveId)void playCloudStreamArchive(item);else if(item.freeVideoId)startOfficialPlayback(item);}return;}
+      if(button.dataset.xcsSource){state.cloudArchiveSource=button.dataset.xcsSource;renderContentOnly();return;}
+      if(button.dataset.cloudPage){state.cloudArchivePage=button.dataset.cloudPage==="next"?state.cloudArchivePage+1:Math.max(1,state.cloudArchivePage-1);void loadCloudStreamArchive(false);return;}
+      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamArchive(false);return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){state.playerVisible=false;if(window.mediaChafaTV)void window.mediaChafaTV.stop();render();return;}
@@ -1133,14 +1083,11 @@
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
-      if(button.dataset.iaPlay){void playCloudStreamArchive(button.dataset.iaPlay,button.dataset.iaTitle||"Internet Archive");return;}
-      if(button.dataset.iaPage){
-        const maxPage=Math.max(1,Math.ceil(state.cloudArchiveTotal/20));
-        state.cloudArchivePage=button.dataset.iaPage==="next"?Math.min(maxPage,state.cloudArchivePage+1):Math.max(1,state.cloudArchivePage-1);
-        void loadCloudStreamArchive(false);return;
-      }
-      if(button.hasAttribute("data-cloudstream-reload")){void loadCloudStreamArchive(false);return;}
-      if(button.hasAttribute("data-cloudstream-refresh")){state.cloudPluginsReady=false;void loadCloudStreamPlugins(true);return;}
+      if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item){if(item.archiveId)void playCloudStreamArchive(item);else if(item.freeVideoId)startOfficialPlayback(item);}return;}
+      if(button.dataset.xcsSource){state.cloudArchiveSource=button.dataset.xcsSource;renderContentOnly();return;}
+      if(button.dataset.cloudPage){state.cloudArchivePage=button.dataset.cloudPage==="next"?state.cloudArchivePage+1:Math.max(1,state.cloudArchivePage-1);void loadCloudStreamArchive(false);return;}
+      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamArchive(false);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
@@ -1185,7 +1132,7 @@
   function renderDetail() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId);
+    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId||item.archiveId);
     let episodeHtml="";
     if(item.type==="series"&&state.seriesInfo){
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
@@ -1199,14 +1146,14 @@
     const play=available?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>';
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"))+'</span>'+
+      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.archiveId?" · ARCHIVO VERIFICADO":(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO")))+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
       '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
       '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
       (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
       '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodeHtml+'<div class="xcat-detail-foot">'+(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción."))+'</div>';
+      episodeHtml+'<div class="xcat-detail-foot">'+(item.archiveId?"Película verificada en Internet Archive · "+esc(item.licenseLabel||"Licencia abierta"):(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción.")))+'</div>';
     panel.classList.remove("hidden");
   }
   function init() {
