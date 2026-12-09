@@ -1078,23 +1078,55 @@ async function loadGoogleDriveStatus() {
     $('#notes-tab').onclick=()=>switchView('notes');
     $('#android-tab').onclick=()=>{switchView('android');if(Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();if(ownerMode)void loadAndroidReports();};
 
-    // Notas rápidas: persistencia local separada por cuenta.
+    // Notas rápidas: sincronización en Supabase por usuario autenticado.
     (() => {
       const $n = id => document.getElementById(id);
       const keyForAccount = () => 'mediachafa-quick-notes:' + (($n('welcome-name')?.textContent || 'personal').trim().toLowerCase());
       let storageKey = keyForAccount();
       let notes = [];
       let editingId = null;
-      const load = () => { try { const parsed=JSON.parse(localStorage.getItem(storageKey)||'[]'); notes=Array.isArray(parsed)?parsed.filter(n=>n&&typeof n.text==='string'):[]; } catch { notes=[]; } };
-      const persist = () => { try { localStorage.setItem(storageKey,JSON.stringify(notes)); return true; } catch { alert('No se pudieron guardar las notas en este navegador.'); return false; } };
-      const resetEditor = () => { editingId=null; $n('notes-title-input').value=''; $n('notes-body-input').value=''; $n('notes-save').textContent='Guardar nota'; $n('notes-cancel').classList.add('hidden'); $n('notes-editor-status').textContent='Las notas se guardan en este navegador.'; };
-      const copyText = async text => { try { await navigator.clipboard.writeText(text); } catch { const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove(); } };
+      let syncing = false;
+      const readLocal = () => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(storageKey) || '[]');
+          return Array.isArray(parsed) ? parsed.filter(n => n && typeof n.text === 'string' && n.text.trim()) : [];
+        } catch { return []; }
+      };
+      const persistLocal = () => {
+        try { localStorage.setItem(storageKey, JSON.stringify(notes)); return true; }
+        catch { return false; }
+      };
+      const getAccount = async () => {
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        const user = data?.session?.user;
+        return user && !user.is_anonymous ? user : null;
+      };
+      const setStatus = message => { $n('notes-editor-status').textContent = message; };
+      const resetEditor = () => {
+        editingId=null;
+        $n('notes-title-input').value='';
+        $n('notes-body-input').value='';
+        $n('notes-save').textContent='Guardar nota';
+        $n('notes-cancel').classList.add('hidden');
+        setStatus('Las notas se sincronizan con tu cuenta en todos tus dispositivos.');
+      };
+      const copyText = async text => {
+        try { await navigator.clipboard.writeText(text); }
+        catch {
+          const ta=document.createElement('textarea');ta.value=text;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+        }
+      };
       const render = () => {
         const q=$n('notes-search').value.trim().toLowerCase();
         const shown=notes.filter(n=>(n.title||'').toLowerCase().includes(q)||n.text.toLowerCase().includes(q)).sort((a,b)=>(b.updated||0)-(a.updated||0));
         $n('notes-count').textContent=notes.length+' '+(notes.length===1?'nota':'notas');
         const list=$n('notes-list');list.replaceChildren();
-        if(!shown.length){const empty=document.createElement('div');empty.className='notes-empty';empty.textContent=notes.length?'No hay notas que coincidan con la búsqueda.':'Todavía no guardaste notas. Tocá “Nueva nota” para crear la primera.';list.append(empty);return;}
+        if(!shown.length){
+          const empty=document.createElement('div');empty.className='notes-empty';
+          empty.textContent=syncing?'Sincronizando tus notas…':(notes.length?'No hay notas que coincidan con la búsqueda.':'Todavía no guardaste notas. Tocá “Nueva nota” para crear la primera.');
+          list.append(empty);return;
+        }
         shown.forEach(note=>{
           const card=document.createElement('article');card.className='note-card';
           const heading=document.createElement('h3');heading.textContent=note.title||'Sin título';
@@ -1102,25 +1134,71 @@ async function loadGoogleDriveStatus() {
           const meta=document.createElement('div');meta.className='note-meta';meta.textContent='Actualizada '+new Date(note.updated||Date.now()).toLocaleString();
           const actions=document.createElement('div');actions.className='note-actions';
           const copy=document.createElement('button');copy.type='button';copy.textContent='Copiar texto';copy.onclick=()=>copyText(note.text).then(()=>{copy.textContent='¡Copiado!';setTimeout(()=>copy.textContent='Copiar texto',1300);});
-          const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.onclick=()=>{editingId=note.id;$n('notes-title-input').value=note.title||'';$n('notes-body-input').value=note.text;$n('notes-save').textContent='Guardar cambios';$n('notes-cancel').classList.remove('hidden');$n('notes-editor-status').textContent='Editando esta nota.';$n('notes-title-input').focus();};
-          const del=document.createElement('button');del.type='button';del.textContent='Eliminar';del.onclick=()=>{if(!confirm('¿Eliminar esta nota?'))return;notes=notes.filter(n=>n.id!==note.id);persist();if(editingId===note.id)resetEditor();render();};
+          const edit=document.createElement('button');edit.type='button';edit.textContent='Editar';edit.onclick=()=>{editingId=note.id;$n('notes-title-input').value=note.title||'';$n('notes-body-input').value=note.text;$n('notes-save').textContent='Guardar cambios';$n('notes-cancel').classList.remove('hidden');setStatus('Editando esta nota.');$n('notes-title-input').focus();};
+          const del=document.createElement('button');del.type='button';del.textContent='Eliminar';del.onclick=async()=>{
+            if(!confirm('¿Eliminar esta nota?'))return;
+            try {
+              const user=await getAccount();if(!user)throw new Error('Iniciá sesión para administrar tus notas.');
+              const {error}=await client.from('quick_notes').delete().eq('user_id',user.id).eq('client_id',note.id);
+              if(error)throw error;
+              notes=notes.filter(n=>n.id!==note.id);persistLocal();if(editingId===note.id)resetEditor();render();setStatus('Nota eliminada y sincronizada.');
+            } catch(error) { setStatus('No se pudo eliminar: '+(error.message||'Error de conexión')); }
+          };
           actions.append(copy,edit,del);card.append(heading,body,meta,actions);list.append(card);
         });
       };
-      $n('notes-save').addEventListener('click',()=>{
+      const syncFromCloud = async () => {
+        if(syncing)return;
+        syncing=true;render();setStatus('Conectando con tu cuenta…');
+        try {
+          const user=await getAccount();
+          if(!user){notes=[];render();setStatus('Iniciá sesión con tu cuenta para ver y sincronizar tus notas.');return;}
+          storageKey=keyForAccount();
+          const local=readLocal();
+          if(local.length){
+            const payload=local.map(n=>({
+              user_id:user.id,
+              client_id:String(n.id || (crypto.randomUUID?crypto.randomUUID():Date.now()+Math.random())),
+              title:String(n.title||'').slice(0,80),
+              content:n.text.slice(0,20000),
+              updated_at:new Date(Number(n.updated)||Date.now()).toISOString()
+            }));
+            const {error}=await client.from('quick_notes').upsert(payload,{onConflict:'user_id,client_id'});
+            if(error)throw error;
+          }
+          const {data,error}=await client.from('quick_notes').select('client_id,title,content,updated_at').eq('user_id',user.id).order('updated_at',{ascending:false});
+          if(error)throw error;
+          notes=(data||[]).map(row=>({id:row.client_id,title:row.title||'',text:row.content,updated:Date.parse(row.updated_at)||Date.now()}));
+          persistLocal();render();setStatus('Notas sincronizadas con tu cuenta. Ya aparecen en tus otros dispositivos.');
+        } catch(error) {
+          render();setStatus('No se pudieron sincronizar las notas: '+(error.message||'revisá tu conexión e intentá de nuevo.'));
+        } finally { syncing=false; }
+      };
+      $n('notes-save').addEventListener('click',async()=>{
         const title=$n('notes-title-input').value.trim(),text=$n('notes-body-input').value.trim();
         if(!text){$n('notes-body-input').focus();return;}
-        const now=Date.now();
-        if(editingId){const n=notes.find(x=>x.id===editingId);if(n){n.title=title;n.text=text;n.updated=now;}}
-        else notes.push({id:(crypto.randomUUID?crypto.randomUUID():String(now)+Math.random()),title,text,updated:now});
-        if(persist()){resetEditor();render();}
+        const button=$n('notes-save');button.disabled=true;setStatus('Guardando en tu cuenta…');
+        try {
+          const user=await getAccount();if(!user)throw new Error('Iniciá sesión para guardar notas en la nube.');
+          const now=Date.now();
+          const note=editingId?notes.find(x=>x.id===editingId):null;
+          const id=note?.id||(crypto.randomUUID?crypto.randomUUID():String(now)+Math.random());
+          const {error}=await client.from('quick_notes').upsert({
+            user_id:user.id,client_id:id,title:title.slice(0,80),content:text.slice(0,20000),updated_at:new Date(now).toISOString()
+          },{onConflict:'user_id,client_id'});
+          if(error)throw error;
+          if(note){note.title=title;note.text=text;note.updated=now;}
+          else notes.push({id,title,text,updated:now});
+          persistLocal();resetEditor();render();setStatus('Nota guardada y sincronizada con tu cuenta.');
+        } catch(error) { setStatus('No se pudo guardar la nota: '+(error.message||'revisá tu conexión.')); }
+        finally { button.disabled=false; }
       });
       $n('notes-new').addEventListener('click',()=>{resetEditor();$n('notes-title-input').focus();});
       $n('notes-cancel').addEventListener('click',resetEditor);
       $n('notes-search').addEventListener('input',render);
-      $n('notes-copy-all').addEventListener('click',()=>{if(!notes.length)return;copyText([...notes].sort((a,b)=>(b.updated||0)-(a.updated||0)).map(n=>(n.title?n.title+'\n':'')+n.text).join('\n\n──────────\n\n'));$n('notes-copy-all').textContent='¡Copiadas!';setTimeout(()=>$n('notes-copy-all').textContent='Copiar todas',1400);});
-      load();render();
-      $n('notes-tab').addEventListener('click',()=>{const nextKey=keyForAccount();if(nextKey!==storageKey){storageKey=nextKey;load();render();resetEditor();}});
+      $n('notes-copy-all').addEventListener('click',()=>{if(!notes.length)return;copyText([...notes].sort((a,b)=>(b.updated||0)-(a.updated||0)).map(n=>(n.title?n.title+'\\n':'')+n.text).join('\\n\\n──────────\\n\\n'));$n('notes-copy-all').textContent='¡Copiadas!';setTimeout(()=>$n('notes-copy-all').textContent='Copiar todas',1400);});
+      $n('notes-tab').addEventListener('click',()=>{const nextKey=keyForAccount();if(nextKey!==storageKey){storageKey=nextKey;notes=[];resetEditor();}void syncFromCloud();});
+      render();
     })();
 
     const downloaderForm=$('#downloader-form');
