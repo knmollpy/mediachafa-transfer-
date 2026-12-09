@@ -4,7 +4,7 @@ const JSON_HEADERS = {
   "Cache-Control": "public, max-age=120",
   "X-Content-Type-Options": "nosniff"
 };
-const ROWS_PER_PAGE = 24;
+const ROWS_PER_PAGE = 12;
 const MIN_MOVIE_SECONDS = 180;
 const MIN_FILE_BYTES_WITHOUT_DURATION = 24 * 1024 * 1024;
 
@@ -106,11 +106,11 @@ async function probeFile(url) {
       method: "GET",
       headers: { "Range": "bytes=0-1023", "Accept": "video/mp4, video/webm, application/octet-stream;q=0.9, */*;q=0.5" },
       redirect: "follow",
-      signal: AbortSignal.timeout(12000)
+      signal: AbortSignal.timeout(8000)
     });
     const type = String(response.headers.get("content-type") || "").toLowerCase();
     const validStatus = response.status === 206 || response.status === 200;
-    const validType = !type.includes("text/html") && !type.includes("application/json");
+    const validType = !type.includes("text/html") && !type.includes("application/json") && !type.startsWith("audio/");
     const ok = validStatus && validType;
     try { await response.body?.cancel(); } catch {}
     return ok;
@@ -119,7 +119,7 @@ async function probeFile(url) {
     return false;
   }
 }
-async function getJson(url, timeout = 14000) {
+async function getJson(url, timeout = 8000) {
   const response = await fetch(url, {
     headers: { "Accept": "application/json", "User-Agent": "MediaChafa-XuperTV/1.0" },
     redirect: "follow",
@@ -195,10 +195,10 @@ async function searchArchive(url) {
   search.searchParams.set("rows", String(ROWS_PER_PAGE));
   search.searchParams.set("page", String(page));
   search.searchParams.set("output", "json");
-  const data = await getJson(search.href, 18000);
+  const data = await getJson(search.href, 10000);
   const response = data && data.response || {};
   const docs = Array.isArray(response.docs) ? response.docs : [];
-  const items = await mapLimit(docs, 4, doc => verifyArchiveItem(doc.identifier, doc));
+  const items = await mapLimit(docs, 6, doc => verifyArchiveItem(doc.identifier, doc));
   return {
     items,
     total: Number(response.numFound || 0),
