@@ -1413,6 +1413,7 @@
 
 
 /* IPTV sources selector and locked XuperTV video layer */
+#xupertv-root .xcat-immersive-exit{display:none!important}
 .xcat-channel-tools{
   display:flex!important;flex-wrap:wrap!important;gap:6px!important;
   max-height:118px;overflow:auto;overscroll-behavior:contain;
