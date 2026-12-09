@@ -71,6 +71,49 @@
       synopsis:"Kenichi conoce a Miu y a los maestros de Ryozanpaku, dando comienzo a su entrenamiento. Episodio completo de TMS Anime Latino.",
       language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"YC0ZguDO6gg"
     }
+,
+    {
+      id:"free-filmix-final-exam",type:"movie",category:"movie",title:"Examen Final (1981)",
+      year:"1981",runtime:"1 h 29 min",genres:["Terror","Suspenso"],
+      synopsis:"Un grupo de estudiantes queda atrapado en una situación mortal durante un examen. Película completa en español publicada por el canal oficial FILMIX en Español.",
+      language:"Español",sourceName:"FILMIX en Español",freeVideoId:"wMq6i7FGpbc"
+    },
+    {
+      id:"free-filmix-cthulhu",type:"movie",category:"movie",title:"La Mansión de los Cthulhu (1992)",
+      year:"1992",runtime:"1 h 31 min",genres:["Terror","Fantasía","Suspenso"],
+      synopsis:"Película completa de terror en español, publicada por el canal oficial FILMIX en Español.",
+      language:"Español",sourceName:"FILMIX en Español",freeVideoId:"dlfNV8XxhQM"
+    },
+    {
+      id:"free-fff-hearse",type:"movie",category:"movie",title:"Pasaje para un Coche Fúnebre",
+      year:"1980",runtime:"Película completa",genres:["Terror","Suspenso"],
+      synopsis:"Película completa en español publicada por FFF | Películas con indicación de distribución bajo licencia.",
+      language:"Español",sourceName:"FFF | Películas (bajo licencia)",freeVideoId:"NDfcv5rlH0s"
+    },
+    {
+      id:"free-todopelis-justice",type:"movie",category:"movie",title:"Misión de Justicia",
+      year:"1992",runtime:"Película completa",genres:["Acción","Artes marciales","Crimen"],
+      synopsis:"Película completa de acción en español. El canal indica que sus películas se publican bajo licencia de sus titulares y distribuidores.",
+      language:"Español",sourceName:"Todo Pelis (licenciado)",freeVideoId:"l68LzvDezGA"
+    },
+    {
+      id:"free-tms-red-baron",type:"series",category:"anime",title:"El Barón Rojo · Episodio 1",
+      year:"1994",runtime:"21 min",genres:["Anime","Acción","Ciencia ficción"],
+      synopsis:"Episodio de la serie de mechas publicado en el canal oficial TMS Anime Latino.",
+      language:"Doblaje en español",sourceName:"TMS Anime Latino",freeVideoId:"CwTmQjaDfCQ"
+    },
+    {
+      id:"free-tms-catseye",type:"series",category:"anime",title:"Ojos de Gato · Episodio 1",
+      year:"1983",runtime:"24 min",genres:["Anime","Misterio","Acción"],
+      synopsis:"Las hermanas Kisugi llevan una doble vida mientras intentan recuperar obras de arte. Episodio publicado por TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"wEmJdYzPv9M"
+    },
+    {
+      id:"free-tms-sonicx-ep2",type:"series",category:"anime",title:"Sonic X · Episodio 2",
+      year:"2003",runtime:"21 min",genres:["Anime","Aventura","Ciencia ficción"],
+      synopsis:"Continúa la aventura de Sonic en el mundo humano. Episodio completo publicado por TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"lrt5wk34UGg"
+    },
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
   const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId));
   const state = {
@@ -481,6 +524,8 @@
   function startOfficialPlayback(item) {
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
+    // Cerrar la ficha antes de reconstruir la interfaz; si queda activa tapa al reproductor.
+    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     state.playerVisible=true;render();
     const frame=root.querySelector(".xcat-player-frame");
     if(!frame)return setStatus("No se pudo abrir el reproductor.");
@@ -808,6 +853,8 @@
     }
   }
   async function startPlayback(url,title,group) {
+    // La ficha es un modal de pantalla completa: cerrarla evita que cubra el video.
+    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     state.playerVisible=true;render();
     const heading=$("xcat-player-title");if(heading)heading.textContent=title;
     const sub=$("xt-now-subtitle");if(sub)sub.textContent=group+" · "+state.sourceLabel;
