@@ -658,6 +658,14 @@
       if(text.length>12*1024*1024)throw new Error("La lista IPTV supera el límite de 12 MB.");
       if(!/^\s*#EXTM3U/i.test(text))throw new Error("El servidor no devolvió una lista M3U válida.");
       importM3U(text,"IPTV · "+playlist.label,playlist.url);
+      // Las listas de categorías (Noticias, Cine, Deportes, etc.) también son canales en vivo.
+      const parsedChannels=window.mediaChafaTV&&window.mediaChafaTV.getChannels?window.mediaChafaTV.getChannels():[];
+      state.m3uLive=parsedChannels.map(channel=>({
+        title:channel.name,poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
+        providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label},sourceType:"m3u"
+      }));
+      state.m3uMovies=[];
+      state.m3uSeries=[];
       state.screen="live";
       render();
       setStatus("Lista IPTV cargada: "+playlist.label+". Elegí un canal para reproducir.");
