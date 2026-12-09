@@ -425,3 +425,33 @@
  .xcs-provider-grid{grid-template-columns:1fr}
 }
 @media(prefers-reduced-motion:reduce){#xupertv-root .xcat-tv-layout *{animation:none!important;transition:none!important}}
+
+/* Full-screen landscape treatment for TV-style XuperTV */
+#xupertv-root:fullscreen .xcat-tv-layout,
+#xupertv-root.is-fullscreen .xcat-tv-layout{
+  width:100vw;
+  height:100dvh;
+  min-height:100dvh;
+  max-height:100dvh;
+}
+#xupertv-root:fullscreen .xcat-sidebar,
+#xupertv-root.is-fullscreen .xcat-sidebar,
+#xupertv-root:fullscreen .xcat-channel-rail,
+#xupertv-root.is-fullscreen .xcat-channel-rail{
+  min-height:100dvh;
+}
+#xupertv-root:fullscreen .xcat-main-column,
+#xupertv-root.is-fullscreen .xcat-main-column{
+  height:100dvh;
+  min-height:100dvh;
+}
+#xupertv-root:fullscreen .xcat-main-scroll,
+#xupertv-root.is-fullscreen .xcat-main-scroll{
+  min-height:0;
+  overflow-y:auto;
+}
+#xupertv-root:fullscreen .xcat-channel-list,
+#xupertv-root.is-fullscreen .xcat-channel-list{
+  min-height:0;
+  overflow-y:auto;
+}
