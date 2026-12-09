@@ -416,6 +416,11 @@
       return false;
     }
   }
+  function isCoreArgentinaChannel(channel) {
+    const title = norm(channel && channel.name);
+    if (/geo blocked|not 24 7|offline|temporarily unavailable/.test(title)) return false;
+    return /\\b(el trece|telefe|america tv|el nueve|canal 10 cordoba|canal 10 goya|canal 10 mar del plata|canal 26|deportv|net tv|television publica|tn|a24)\\b/.test(title);
+  }
 
   const IPTV_PLAYLISTS = {
     argentina: { label:"Argentina", url:"https://iptv-org.github.io/iptv/countries/ar.m3u" },
@@ -709,7 +714,16 @@
         throw new Error("El parser IPTV todavía no está disponible. Actualizá la página e intentá de nuevo.");
       }
       const parsedChannels=window.mediaChafaTV.parsePlaylist(text,playlist.url);
-      const supportedChannels=parsedChannels.filter(channel=>isPlayableHlsUrl(channel.url));
+      const argentinaSource=["argentina","laplata","buenosaires"].includes(source);
+      const seenStreamUrls=new Set();
+      const supportedChannels=parsedChannels.filter(channel=>{
+        if(!isPlayableHlsUrl(channel.url))return false;
+        if(argentinaSource&&!isCoreArgentinaChannel(channel))return false;
+        const url=safeHttp(channel.url);
+        if(seenStreamUrls.has(url))return false;
+        seenStreamUrls.add(url);
+        return true;
+      });
       const nextChannels=supportedChannels.map((channel,index)=>({
         id:"iptv-"+index,code:"TV",title:channel.name,
         poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
