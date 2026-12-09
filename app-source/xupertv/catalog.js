@@ -31,7 +31,7 @@
     },
     {
       id:"free-digimon-2020-ep1",type:"series",category:"anime",title:"Digimon Adventure (2020) · Episodio 1",
-      year:"2026",runtime:"Episodio completo",genres:["Anime","Aventura","Familia"],
+      year:"2020",runtime:"Episodio completo",genres:["Anime","Aventura","Familia"],
       synopsis:"Episodio completo oficial de Toei Animation. El video indica subtítulos en español; la disponibilidad puede variar según el país.",
       language:"Subtítulos en español",sourceName:"Toei Animation",freeVideoId:"m113fYKxJk0"
     },
@@ -731,6 +731,7 @@
     panel.classList.remove("hidden");
   }
   async function playDetail(item) {
+    if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie"){
