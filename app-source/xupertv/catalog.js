@@ -756,29 +756,35 @@
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
     const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
-    const hasSource=Boolean(item.providerData||item.freeVideoId||item.archiveId);
+    const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
+    const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
     let episodesHtml="";
     if(item.type==="series"&&state.seriesInfo) {
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
       if(!state.season&&seasons.length)state.season=seasons[0];
       const list=Array.isArray(episodes[state.season])?episodes[state.season]:[];
       episodesHtml='<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select">'+
-        seasons.map(s=>'<option value="'+esc(s)+'"'+(String(s)===String(state.season)?" selected":"")+'>Temporada '+esc(s)+'</option>').join("")+
+        seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+ 'Temporada '+esc(season)+'</option>').join("")+
         '</select></div><div class="xcat-episode-list">'+list.map(ep=>'<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||"")))+'</strong><small>'+esc(ep.info&&(ep.info.plot||ep.info.duration)||"")+'</small></div>'+
         '<button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>').join("")+'</div></section>';
     }
-    const playButton=hasSource?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>':
-      '<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>';
+    const play=available
+      ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
+      : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
+    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
+    const note=item.pelisflixSlug
+      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con XuperTV.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
+      : (item.freeVideoId?"Reproducción desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Conectá una fuente para reproducir."));
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(hasSource?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO")+'</span>'+
+      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
-      '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+playButton+
+      '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
       '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
       (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
       '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodesHtml+'<div class="xcat-detail-foot">'+(hasSource?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Para reproducir, conectá tu servidor o importá una lista que incluya este contenido.")+'</div>';
+      episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
     panel.classList.remove("hidden");
   }
   function startOfficialPlayback(item) {
@@ -917,51 +923,58 @@
   }
   function bindRoot() {
     root.addEventListener("click",event=>{
-      const button=event.target.closest("button");
-      if(!button)return;
+      const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.tvChannel){
+        const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
+        if(channel)void playLive(channel);return;
+      }
+      if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
       if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
-      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item){if(item.archiveId)void playCloudStreamArchive(item);else if(item.freeVideoId)startOfficialPlayback(item);}return;}
-      if(button.dataset.xcsSource){state.cloudArchiveSource=button.dataset.xcsSource;renderContentOnly();return;}
-      if(button.dataset.cloudPage){state.cloudArchivePage=button.dataset.cloudPage==="next"?state.cloudArchivePage+1:Math.max(1,state.cloudArchivePage-1);void loadCloudStreamArchive(false);return;}
-      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamArchive(false);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId)startOfficialPlayback(item);else if(item)void openDetail(item);return;}
+      if(button.dataset.xcsSource){state.cloudStreamSource=button.dataset.xcsSource;renderContentOnly();return;}
+      if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
+      if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
+      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
-      if(button.hasAttribute("data-close-player")){state.playerVisible=false;if(window.mediaChafaTV)void window.mediaChafaTV.stop();render();return;}
+      if(button.hasAttribute("data-close-player")){
+        state.playerVisible=false;state.livePlaying=null;
+        if(window.mediaChafaTV)void window.mediaChafaTV.stop();
+        render();return;
+      }
       if(button.dataset.openItem){const item=findItem(button.dataset.openItem);if(item)void openDetail(item);return;}
       if(button.dataset.favorite){
         const key=button.dataset.favorite;if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
         saveFavorites();renderContentOnly();if(state.detail)renderDetail();return;
       }
       if(button.dataset.liveIndex!==undefined){const list=state.providerLive.concat(state.m3uLive);const item=list[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
-      if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){state.detail=null;const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");return;}
+      if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){state.detail=null;const p=$("xcat-detail");if(p)p.classList.add("hidden");return;}
       if(button.hasAttribute("data-detail-fav")){
         const key=itemKey(state.detail);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
         saveFavorites();renderDetail();return;
       }
       if(button.hasAttribute("data-play-detail")){void playDetail(state.detail);return;}
       if(button.dataset.playEpisode){
-        const episodes=state.seriesInfo&&state.seriesInfo.episodes||{};
-        const ep=Object.values(episodes).flat().find(x=>String(x.id)===String(button.dataset.playEpisode));
+        const ep=Object.values(state.seriesInfo&&state.seriesInfo.episodes||{}).flat().find(x=>String(x.id)===String(button.dataset.playEpisode));
         if(ep)void playEpisode(state.detail,ep);return;
       }
       if(button.hasAttribute("data-reload")){void loadCatalogs(true);return;}
     });
     root.addEventListener("submit",event=>{
       if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
-      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl(event.target);}
+      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
       if(event.target.id==="xcat-cloudstream-search-form"){
         event.preventDefault();
-        state.cloudArchiveQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
-        void loadCloudStreamArchive(true);
+        state.cloudStreamQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
+        void loadCloudStreamPage(true);
       }
     });
     root.addEventListener("change",event=>{
+      if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
+      if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-cloudstream-language"){
-        state.cloudArchiveLanguage=event.target.value;void loadCloudStreamArchive(true);
-      }
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
   }
@@ -1101,28 +1114,36 @@
   function renderDetail() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId||item.archiveId);
-    let episodeHtml="";
-    if(item.type==="series"&&state.seriesInfo){
+    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
+    const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
+    const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
+    let episodesHtml="";
+    if(item.type==="series"&&state.seriesInfo) {
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
       if(!state.season&&seasons.length)state.season=seasons[0];
       const list=Array.isArray(episodes[state.season])?episodes[state.season]:[];
-      episodeHtml='<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select">'+
-        seasons.map(s=>'<option value="'+esc(s)+'"'+(String(s)===String(state.season)?" selected":"")+'>Temporada '+esc(s)+'</option>').join("")+
+      episodesHtml='<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select">'+
+        seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+ 'Temporada '+esc(season)+'</option>').join("")+
         '</select></div><div class="xcat-episode-list">'+list.map(ep=>'<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||"")))+'</strong><small>'+esc(ep.info&&(ep.info.plot||ep.info.duration)||"")+'</small></div>'+
         '<button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>').join("")+'</div></section>';
     }
-    const play=available?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>';
+    const play=available
+      ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
+      : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
+    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
+    const note=item.pelisflixSlug
+      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con XuperTV.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
+      : (item.freeVideoId?"Reproducción desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Conectá una fuente para reproducir."));
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.archiveId?" · ARCHIVO VERIFICADO":(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO")))+'</span>'+
+      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
       '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
       '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
       (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
       '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodeHtml+'<div class="xcat-detail-foot">'+(item.archiveId?"Película verificada en Internet Archive · "+esc(item.licenseLabel||"Licencia abierta"):(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción.")))+'</div>';
+      episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
     panel.classList.remove("hidden");
   }
   async function playDetail(item) {
@@ -1181,20 +1202,31 @@
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.tvChannel){
+        const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
+        if(channel)void playLive(channel);return;
+      }
+      if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
       if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
-      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item){if(item.archiveId)void playCloudStreamArchive(item);else if(item.freeVideoId)startOfficialPlayback(item);}return;}
-      if(button.dataset.xcsSource){state.cloudArchiveSource=button.dataset.xcsSource;renderContentOnly();return;}
-      if(button.dataset.cloudPage){state.cloudArchivePage=button.dataset.cloudPage==="next"?state.cloudArchivePage+1:Math.max(1,state.cloudArchivePage-1);void loadCloudStreamArchive(false);return;}
-      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamArchive(false);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId)startOfficialPlayback(item);else if(item)void openDetail(item);return;}
+      if(button.dataset.xcsSource){state.cloudStreamSource=button.dataset.xcsSource;renderContentOnly();return;}
+      if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
+      if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
+      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
+      if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
-      if(button.hasAttribute("data-close-player")){state.playerVisible=false;if(window.mediaChafaTV)void window.mediaChafaTV.stop();render();return;}
+      if(button.hasAttribute("data-close-player")){
+        state.playerVisible=false;state.livePlaying=null;
+        if(window.mediaChafaTV)void window.mediaChafaTV.stop();
+        render();return;
+      }
       if(button.dataset.openItem){const item=findItem(button.dataset.openItem);if(item)void openDetail(item);return;}
       if(button.dataset.favorite){
         const key=button.dataset.favorite;if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
         saveFavorites();renderContentOnly();if(state.detail)renderDetail();return;
       }
-      if(button.dataset.liveIndex!==undefined){const item=state.providerLive.concat(state.m3uLive)[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
+      if(button.dataset.liveIndex!==undefined){const list=state.providerLive.concat(state.m3uLive);const item=list[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
       if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){state.detail=null;const p=$("xcat-detail");if(p)p.classList.add("hidden");return;}
       if(button.hasAttribute("data-detail-fav")){
         const key=itemKey(state.detail);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
@@ -1212,11 +1244,13 @@
       if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
       if(event.target.id==="xcat-cloudstream-search-form"){
         event.preventDefault();
-        state.cloudArchiveQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
-        void loadCloudStreamArchive(true);
+        state.cloudStreamQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
+        void loadCloudStreamPage(true);
       }
     });
     root.addEventListener("change",event=>{
+      if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
+      if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
@@ -1255,25 +1289,35 @@
   function bindSourceForms(){
     root.querySelectorAll("[data-close-source]").forEach(node=>{if(!node.dataset.bound){node.dataset.bound="1";node.addEventListener("click",closeSource);}});
   }
-  function bindRoot(){
+  function bindRoot() {
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.tvChannel){
+        const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
+        if(channel)void playLive(channel);return;
+      }
+      if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
       if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
-      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item){if(item.archiveId)void playCloudStreamArchive(item);else if(item.freeVideoId)startOfficialPlayback(item);}return;}
-      if(button.dataset.xcsSource){state.cloudArchiveSource=button.dataset.xcsSource;renderContentOnly();return;}
-      if(button.dataset.cloudPage){state.cloudArchivePage=button.dataset.cloudPage==="next"?state.cloudArchivePage+1:Math.max(1,state.cloudArchivePage-1);void loadCloudStreamArchive(false);return;}
-      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamArchive(false);return;}
+      if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId)startOfficialPlayback(item);else if(item)void openDetail(item);return;}
+      if(button.dataset.xcsSource){state.cloudStreamSource=button.dataset.xcsSource;renderContentOnly();return;}
+      if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
+      if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
+      if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleXuperFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
-      if(button.hasAttribute("data-close-player")){state.playerVisible=false;if(window.mediaChafaTV)void window.mediaChafaTV.stop();render();return;}
+      if(button.hasAttribute("data-close-player")){
+        state.playerVisible=false;state.livePlaying=null;
+        if(window.mediaChafaTV)void window.mediaChafaTV.stop();
+        render();return;
+      }
       if(button.dataset.openItem){const item=findItem(button.dataset.openItem);if(item)void openDetail(item);return;}
       if(button.dataset.favorite){
         const key=button.dataset.favorite;if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
         saveFavorites();renderContentOnly();if(state.detail)renderDetail();return;
       }
-      if(button.dataset.liveIndex!==undefined){const item=state.providerLive.concat(state.m3uLive)[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
+      if(button.dataset.liveIndex!==undefined){const list=state.providerLive.concat(state.m3uLive);const item=list[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
       if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){state.detail=null;const p=$("xcat-detail");if(p)p.classList.add("hidden");return;}
       if(button.hasAttribute("data-detail-fav")){
         const key=itemKey(state.detail);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
@@ -1291,45 +1335,50 @@
       if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
       if(event.target.id==="xcat-cloudstream-search-form"){
         event.preventDefault();
-        state.cloudArchiveQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
-        void loadCloudStreamArchive(true);
+        state.cloudStreamQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
+        void loadCloudStreamPage(true);
       }
     });
     root.addEventListener("change",event=>{
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-cloudstream-language"){
-        state.cloudArchiveLanguage=event.target.value;void loadCloudStreamArchive(true);
-      }
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
   }
   function renderDetail() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId||item.archiveId);
-    let episodeHtml="";
-    if(item.type==="series"&&state.seriesInfo){
+    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
+    const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
+    const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
+    let episodesHtml="";
+    if(item.type==="series"&&state.seriesInfo) {
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
       if(!state.season&&seasons.length)state.season=seasons[0];
       const list=Array.isArray(episodes[state.season])?episodes[state.season]:[];
-      episodeHtml='<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select">'+
-        seasons.map(s=>'<option value="'+esc(s)+'"'+(String(s)===String(state.season)?" selected":"")+'>Temporada '+esc(s)+'</option>').join("")+
+      episodesHtml='<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select">'+
+        seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+ 'Temporada '+esc(season)+'</option>').join("")+
         '</select></div><div class="xcat-episode-list">'+list.map(ep=>'<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||"")))+'</strong><small>'+esc(ep.info&&(ep.info.plot||ep.info.duration)||"")+'</small></div>'+
         '<button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>').join("")+'</div></section>';
     }
-    const play=available?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>';
+    const play=available
+      ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
+      : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
+    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
+    const note=item.pelisflixSlug
+      ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con XuperTV.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
+      : (item.freeVideoId?"Reproducción desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Conectá una fuente para reproducir."));
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.archiveId?" · ARCHIVO VERIFICADO":(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO")))+'</span>'+
+      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
       '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
       '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
       (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
       '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodeHtml+'<div class="xcat-detail-foot">'+(item.archiveId?"Película verificada en Internet Archive · "+esc(item.licenseLabel||"Licencia abierta"):(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción.")))+'</div>';
+      episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
     panel.classList.remove("hidden");
   }
   function init() {
