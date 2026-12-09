@@ -146,3 +146,11 @@
  #xupertv-root:fullscreen .xcat-header,#xupertv-root.is-fullscreen .xcat-header{padding-top:max(10px,env(safe-area-inset-top))}
  #xupertv-root:fullscreen .xcat-main,#xupertv-root.is-fullscreen .xcat-main{padding-bottom:calc(18px + env(safe-area-inset-bottom))}
 }
+
+/* XuperTV: genuine audio/subtitle track selectors */
+.xcat-track-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;margin-top:8px;border:1px solid rgba(91,196,255,.18);border-radius:9px;background:rgba(7,20,36,.92)}
+.xcat-track-controls[hidden]{display:none!important}
+.xcat-track-controls label{display:flex;align-items:center;gap:8px;color:#b9d5ea;font-size:11px;font-weight:700}
+.xcat-track-controls select{max-width:min(54vw,260px);min-height:34px;padding:6px 28px 6px 9px;border:1px solid rgba(91,196,255,.35);border-radius:7px;background:#0b1b30;color:#eef7ff;font:inherit}
+.xcat-track-label{color:#a9c3d9;font-size:11px;line-height:1.5}
+@media(max-width:640px){.xcat-track-controls{align-items:stretch;flex-direction:column}.xcat-track-controls label{justify-content:space-between}.xcat-track-controls select{max-width:68%}}
