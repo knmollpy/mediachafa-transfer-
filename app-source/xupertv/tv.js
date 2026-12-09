@@ -402,17 +402,26 @@
     };
     video.onwaiting=()=>{if(state.current)status("Esperando datos de "+channel.name+"…","loading");};
     video.onerror=()=>{if(state.current)status("El navegador no pudo decodificar esta señal. Probá otra fuente o canal.","error");};
+    let hlsReady = null;
     try {
       if (kind === "hls") {
-        if (video.canPlayType("application/vnd.apple.mpegurl")) {
-          video.src = channel.url;
-        } else {
-          const Hls = window.Hls || await loadScript(["https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"], "Hls");
-          if (!Hls || !Hls.isSupported()) throw new Error("Este navegador no ofrece soporte HLS compatible.");
+        // En Chrome/Android priorizamos Hls.js (MSE). canPlayType() puede
+        // devolver "maybe" aunque el navegador luego rechace la fuente HLS.
+        let Hls = window.Hls || null;
+        if (!Hls) {
+          try {
+            Hls = await loadScript([
+              "https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js",
+              "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"
+            ], "Hls");
+          } catch {}
+        }
+
+        if (Hls && typeof Hls.isSupported === "function" && Hls.isSupported()) {
           const profile=channel.bufferProfile||"balanced";
           const light=state.lowResource||profile==="light";
           const stable=profile==="compatibility";
-          state.hls = new Hls({
+          const hls = new Hls({
             enableWorker: !light, lowLatencyMode: false, capLevelToPlayerSize: true,
             backBufferLength: light ? 8 : stable ? 60 : 30,
             maxBufferLength: light ? 10 : stable ? 50 : 30,
@@ -422,9 +431,45 @@
             levelLoadingMaxRetry: 3,
             fragLoadingMaxRetry: 4
           });
-          state.hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
-          state.hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
-          state.hls.on(Hls.Events.ERROR, (_event, data) => {
+          state.hls = hls;
+
+          // Esperar al manifiesto y a MediaSource antes de llamar video.play().
+          // Si se reproduce antes, Chrome puede devolver NotSupportedError.
+          hlsReady = new Promise((resolve, reject) => {
+            let settled = false;
+            const cleanup = () => {
+              clearTimeout(timer);
+              hls.off(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+              hls.off(Hls.Events.ERROR, onFatalError);
+              if (Hls.Events.DESTROYING) hls.off(Hls.Events.DESTROYING, onDestroying);
+            };
+            const finish = (error) => {
+              if (settled) return;
+              settled = true;
+              cleanup();
+              if (error) reject(error);
+              else resolve();
+            };
+            const onManifestParsed = () => finish();
+            const onDestroying = () => finish();
+            const onFatalError = (_event, data) => {
+              if (!data || !data.fatal) return;
+              if (data.type === Hls.ErrorTypes.NETWORK_ERROR && state.hlsRecoveryAttempts < 2) return;
+              if (data.type === Hls.ErrorTypes.MEDIA_ERROR && state.hlsRecoveryAttempts < 3) return;
+              finish(new Error("La señal HLS no pudo cargar un manifiesto reproducible. Probá otro canal."));
+            };
+            const timer = setTimeout(
+              () => finish(new Error("La señal HLS tardó demasiado en preparar el video. Probá otro canal.")),
+              25000
+            );
+            hls.on(Hls.Events.MANIFEST_PARSED, onManifestParsed);
+            hls.on(Hls.Events.ERROR, onFatalError);
+            if (Hls.Events.DESTROYING) hls.on(Hls.Events.DESTROYING, onDestroying);
+          });
+
+          hls.on(Hls.Events.AUDIO_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
+          hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED,()=>{applyPlaybackPreferences(channel);notifyTracks();});
+          hls.on(Hls.Events.ERROR, (_event, data) => {
             if (!data || !data.fatal || !state.hls || state.current !== channel) return;
             if (data.type === Hls.ErrorTypes.NETWORK_ERROR && state.hlsRecoveryAttempts < 2) {
               state.hlsRecoveryAttempts++;
@@ -440,8 +485,13 @@
             }
             status("La señal HLS no responde o el servidor bloquea la reproducción web.", "error");
           });
-          state.hls.loadSource(channel.url);
-          state.hls.attachMedia(video);
+          hls.loadSource(channel.url);
+          hls.attachMedia(video);
+        } else if (video.canPlayType("application/vnd.apple.mpegurl")) {
+          // Safari/iOS conserva el HLS nativo como alternativa.
+          video.src = channel.url;
+        } else {
+          throw new Error("Este navegador no ofrece soporte HLS compatible. Probá abrir Xuper TV en Safari o Chrome actualizado.");
         }
       } else if (kind === "mpegts" || kind === "flv") {
         const Mpegts = await loadScript([
@@ -497,6 +547,10 @@
       } else {
         video.src = channel.url;
       }
+      if (hlsReady) {
+        await hlsReady;
+        if (state.current !== channel) return;
+      }
       if (kind === "file" || (kind === "hls" && !state.hls) || ((kind === "mpegts" || kind === "flv") && !state.mpegts)) video.load();
       if(channel.minimumDurationSeconds){
         const duration=await waitForVerifiedVideo(video,channel.minimumDurationSeconds,20000);
@@ -514,9 +568,9 @@
           : "No se pudo iniciar la señal (" + errorName + "). Revisá la conexión o probá otro canal." + detail, "error");
       }
     } catch (error) {
-      if(channel.minimumDurationSeconds){
+      if (state.current === channel) {
         await releasePlayers(true);
-        state.current=null;
+        state.current = null;
       }
       status(error && error.message ? error.message : "No se pudo iniciar este canal.", "error");
     }
