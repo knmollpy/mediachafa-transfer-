@@ -1107,27 +1107,6 @@
   #xupertv-root .xcat-channel-copy strong{font-size:7px!important}
   #xupertv-root .xcat-channel-copy small{font-size:6px!important}
 }
-@media(max-width:760px) and (orientation:portrait){
-  #xupertv-root .xcat-rotate-hint{
-    position:fixed!important;
-    z-index:100001!important;
-    inset:0!important;
-    display:grid!important;
-    place-items:center!important;
-    padding:25px!important;
-    background:linear-gradient(145deg,#0b3d78,#041a38)!important;
-    color:#eff8ff!important;
-    text-align:center!important;
-  }
-  #xupertv-root .xcat-rotate-hint>div{display:grid;justify-items:center;gap:12px;max-width:260px}
-  #xupertv-root .xcat-rotate-hint span{font-size:46px;color:#68c2ff;animation:xcat-rotate-hint 1.8s ease-in-out infinite}
-  #xupertv-root .xcat-rotate-hint strong{font:850 19px Manrope,sans-serif}
-  #xupertv-root .xcat-rotate-hint small{font-size:11px;line-height:1.6;color:#b6d6f2}
-}
-@keyframes xcat-rotate-hint{0%,100%{transform:rotate(0)}50%{transform:rotate(-90deg)}}
-@media(prefers-reduced-motion:reduce){.xcat-loading-orbit,.xcat-rotate-hint span{animation:none!important}}
-
-
 /* Small native-style status toast for system controls and player messages */
 #xupertv-root .xcat-topbar{position:absolute!important}
 #xupertv-root .xcat-system-toast{
@@ -1585,88 +1564,6 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 @media(max-width:390px){#xupertv-root .xcat-network-copy{display:none!important}}
 
 
-/* Xuper TV: en móvil nunca se apila en vertical; pedir giro a horizontal */
-@media (max-width:760px) and (orientation:portrait){
-  #xupertv-root .xcat-tv-layout{
-    display:block!important;
-    width:100%!important;
-    min-height:100dvh!important;
-    height:100dvh!important;
-    overflow:hidden!important;
-    background:#050505!important;
-  }
-  #xupertv-root .xcat-tv-layout>.xcat-sidebar,
-  #xupertv-root .xcat-tv-layout>.xcat-main-column,
-  #xupertv-root .xcat-tv-layout>.xcat-channel-rail{
-    display:none!important;
-  }
-  #xupertv-root .xcat-rotate-hint{
-    display:flex!important;
-    position:fixed!important;
-    inset:0!important;
-    z-index:2147483646!important;
-    width:100vw!important;
-    height:100dvh!important;
-    min-height:100dvh!important;
-    align-items:center!important;
-    justify-content:center!important;
-    padding:24px!important;
-    background:#050505!important;
-    color:#f4f4f4!important;
-    text-align:center!important;
-  }
-  #xupertv-root .xcat-rotate-hint>div{
-    display:flex!important;
-    flex-direction:column!important;
-    align-items:center!important;
-    justify-content:center!important;
-    gap:12px!important;
-    width:min(100%,330px)!important;
-    padding:26px 20px!important;
-    border:1px solid #292929!important;
-    border-radius:16px!important;
-    background:#101010!important;
-    box-shadow:0 18px 55px rgba(0,0,0,.5)!important;
-  }
-  #xupertv-root .xcat-rotate-hint span{
-    display:block!important;
-    color:#e33b46!important;
-    font-size:54px!important;
-    line-height:1!important;
-    animation:xcat-rotate-pulse 1.8s ease-in-out infinite!important;
-  }
-  #xupertv-root .xcat-rotate-hint strong{
-    color:#fff!important;
-    font-size:18px!important;
-    font-weight:850!important;
-  }
-  #xupertv-root .xcat-rotate-hint small{
-    max-width:270px!important;
-    color:#aaa!important;
-    font-size:12px!important;
-    line-height:1.5!important;
-  }
-  #xupertv-root .xcat-rotate-hint .xcat-rotate-action{
-    display:inline-flex!important;
-    align-items:center!important;
-    justify-content:center!important;
-    min-height:44px!important;
-    margin-top:7px!important;
-    padding:10px 17px!important;
-    border:1px solid #a82d37!important;
-    border-radius:9px!important;
-    background:#c22d38!important;
-    color:#fff!important;
-    font-size:12px!important;
-    font-weight:800!important;
-  }
-}
-@keyframes xcat-rotate-pulse{
-  0%,100%{transform:rotate(0deg) scale(1)}
-  50%{transform:rotate(90deg) scale(1.08)}
-}
-
-
 /* Teléfonos horizontales con viewport ancho y poca altura */
 @media (orientation:landscape) and (max-height:520px){
   #xupertv-root .xcat-tv-layout{
@@ -1797,4 +1694,18 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root.is-fullscreen .xcat-rotate-hint{
     display:none!important;
   }
+}
+
+
+/* La orientación horizontal es opcional: botón junto al reproductor, sin bloquear la vista vertical. */
+#xupertv-root .xcat-player-landscape{display:none!important}
+@media(max-width:760px) and (orientation:portrait){
+  #xupertv-root .xcat-player-landscape{
+    display:inline-flex!important;align-items:center!important;justify-content:center!important;
+    min-height:29px!important;padding:4px 8px!important;margin:0!important;
+    border:1px solid rgba(100,185,255,.38)!important;border-radius:7px!important;
+    background:rgba(12,62,110,.88)!important;color:#e8f5ff!important;
+    font:800 8px Manrope,sans-serif!important;white-space:nowrap!important;
+  }
+  #xupertv-root .xcat-rotate-hint{display:none!important}
 }
