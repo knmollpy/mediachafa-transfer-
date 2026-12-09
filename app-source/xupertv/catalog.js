@@ -712,7 +712,8 @@
     syncFullscreenButton();
   }
   async function playDetail(item) {
-    if(item&&item.archiveId)return playCloudStreamArchive(item);\n    if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    if(item&&item.archiveId)return playCloudStreamArchive(item);
+    if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie") {
@@ -957,7 +958,8 @@
     panel.classList.remove("hidden");
   }
   async function playDetail(item) {
-    if(item&&item.archiveId)return playCloudStreamArchive(item);\n    if(item&&item.freeVideoId)return startOfficialPlayback(item);
+    if(item&&item.archiveId)return playCloudStreamArchive(item);
+    if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="movie"){
