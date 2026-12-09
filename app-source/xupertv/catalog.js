@@ -380,6 +380,7 @@
       ];
       state.cloudStreamProvidersReady=true;
     }
+    if(state.screen==="cloudstream")renderContentOnly();
   }
   function cloudCatalogCard(item) {
     const key=esc(itemKey(item));
@@ -492,7 +493,7 @@
         renderDetail();setStatus(state.detailError);return;
       }
       if(!result.url)throw new Error("PeliculasFlix no devolvió un enlace directo.");
-      state.sourceLabel="PeliculasFlix";
+      state.sourceLabel="PeliculasFlix";state.livePlaying=null;
       await startPlayback(result.url,result.title||item.title,"PeliculasFlix · "+(result.server||"Servidor compatible"));
     } catch(error) {
       setStatus(error&&error.message?error.message:"No se pudo reproducir este título desde PeliculasFlix.");
@@ -791,7 +792,7 @@
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     // Cerrar la ficha antes de reconstruir la interfaz; si queda activa tapa al reproductor.
-    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
+    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.livePlaying=null;
     state.playerVisible=true;render();
     const frame=root.querySelector(".xcat-player-frame");
     if(!frame)return setStatus("No se pudo abrir el reproductor.");
@@ -912,6 +913,7 @@
     }
   }
   async function startPlayback(url,title,group,playerOptions) {
+    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     state.playerVisible=true;render();
     const titleNode=$("xcat-player-title");if(titleNode)titleNode.textContent=title;
     const subtitle=$("xt-now-subtitle");if(subtitle)subtitle.textContent=group+" · "+state.sourceLabel;
