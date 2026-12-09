@@ -27,7 +27,7 @@ test("XuperTV usa la distribución TV con menú, reproductor y canales argentino
   await expect(page.locator(".xcat-brand-tv")).toContainText("knmollpy");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
-  await expect(page.locator(".xcat-channel-item")).toHaveCount(15);
+  await expect(page.locator(".xcat-channel-item")).toHaveCount(17);
 
   await page.route("https://www.youtube.com/embed/live_stream**", route =>
     route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>stream mock</body></html>" })
