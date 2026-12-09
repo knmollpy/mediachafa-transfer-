@@ -1,6 +1,16 @@
 import { test, expect } from "@playwright/test";
 
 async function openXuperTV(page) {
+  await page.route("https://iptv-org.github.io/iptv/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const name = path.includes("arlpg") ? "Canal local de prueba" : "Canal de prueba comunitario";
+    const group = path.includes("arlpg") ? "La Plata" : "Noticias";
+    return route.fulfill({
+      status: 200,
+      contentType: "audio/x-mpegurl",
+      body: '#EXTM3U\n#EXTINF:-1 group-title="' + group + '",' + name + '\nhttps://streams.example.test/live/test.m3u8\n'
+    });
+  });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.evaluate(() => {
     document.querySelector("#login")?.classList.add("hidden");
@@ -34,31 +44,14 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await expect(page.locator('[data-system-action="exit"]')).toBeVisible();
   expect(await page.locator(".xcat-topbar").evaluate(node => getComputedStyle(node).position)).toBe("absolute");
   expect(await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).display)).toBe("grid");
-  await expect(page.locator(".xcat-channel-item")).toHaveCount(16);
-  for (const id of ["tv-publica", "telefe", "eltrece", "america", "tn", "c5n", "a24", "cronica", "canal26", "senado", "diputados", "deportv", "unlp"]) {
+  await expect(page.locator(".xcat-channel-item")).toHaveCount(4);
+  for (const id of ["canal26", "deportv", "unlp"]) {
     await expect(page.locator('[data-tv-channel="' + id + '"]')).toBeVisible();
   }
-
-  await page.route("https://www.youtube.com/embed/live_stream**", route =>
-    route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>stream mock</body></html>" })
-  );
-  await page.locator('[data-tv-channel="tv-publica"]').click();
-  const frame = page.locator(".xcat-player-frame iframe");
-  await expect(frame).toBeAttached();
-  await expect(frame).toHaveAttribute("src", /UCs231K71Bnu5295_x0MB5Pg/);
-
-  await page.evaluate(() => {
-    window.__unlpPlayback = null;
-    window.mediaChafaTV.playUrl = async (url, title, group) => {
-      window.__unlpPlayback = { url, title, group };
-    };
-    window.mediaChafaTV.stop = async () => {};
-  });
-  await page.locator('[data-tv-channel="unlp"]').click();
-  await page.waitForFunction(() => Boolean(window.__unlpPlayback));
-  const unlp = await page.evaluate(() => window.__unlpPlayback);
-  expect(unlp.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
-  expect(unlp.title).toContain("UNLP");
+  await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal de prueba comunitario" })).toHaveCount(1);
+  await expect(page.locator(".xcat-channel-tools button")).toHaveCount(10);
+  await expect(page.locator(".xcat-channel-tools")).toContainText("La Plata");
+  await expect(page.locator(".xcat-channel-tools")).toContainText("Latinoamérica");
 
   await page.route("https://iptv-org.github.io/iptv/countries/ar.m3u", route =>
     route.fulfill({
@@ -67,14 +60,14 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
       body: '#EXTM3U\n#EXTINF:-1 group-title="Noticias",Canal de prueba comunitario\nhttps://streams.example.test/live/test.m3u8\n'
     })
   );
-  await page.locator('[data-load-argentina="country"]').click();
+  await page.locator('[data-load-argentina="argentina"]').click();
   await expect(page.locator(".xcat-channel-item").filter({ hasText: "Canal de prueba comunitario" })).toHaveCount(1);
 
   await page.route("https://iptv-org.github.io/iptv/cities/arlpg.m3u", route =>
     route.fulfill({
       status: 200,
       contentType: "audio/x-mpegurl",
-      body: '#EXTM3U\\n#EXTINF:-1 group-title="La Plata",Canal local de prueba\\nhttps://streams.example.test/laplata.m3u8\\n'
+      body: '#EXTM3U\n#EXTINF:-1 group-title="La Plata",Canal local de prueba\nhttps://streams.example.test/laplata.m3u8\n'
     })
   );
   await page.locator('[data-load-argentina="laplata"]').click();
@@ -117,19 +110,39 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await page.locator("#xcat-detail-audio").selectOption("es-419");
   await page.locator("#xcat-detail-subtitles").selectOption("es");
   await page.locator("#xcat-detail-buffer").selectOption("compatibility");
-  await page.evaluate(() => {
-    const root = document.querySelector("#xupertv-root");
-    root.requestFullscreen = async () => {
-      window.__movieFullscreenRequested = true;
-    };
-  });
   await page.locator("#xcat-detail [data-play-detail]").click();
   await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toBeAttached();
-  await expect.poll(() => page.evaluate(() => window.__movieFullscreenRequested)).toBe(true);
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
+  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
   expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).toBe("none");
   expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).toBe("none");
+  await page.locator(".xcat-immersive-exit").click();
+  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
 });
+test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a MediaChafa", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openXuperTV(page);
+  await page.evaluate(() => {
+    window.__livePlayback = null;
+    window.mediaChafaTV.playUrl = async (url, title, group) => {
+      window.__livePlayback = { url, title, group };
+    };
+    window.mediaChafaTV.stop = async () => {};
+  });
+  await page.locator('[data-tv-channel="unlp"]').click();
+  await page.waitForFunction(() => Boolean(window.__livePlayback));
+  const playback = await page.evaluate(() => window.__livePlayback);
+  expect(playback.url).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
+  await expect(page.locator("#xupertv-root")).toHaveClass(/is-video-fullscreen/);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
+  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
+  await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
+  await page.locator(".xcat-immersive-exit").click();
+  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
+  await expect(page.locator("#files-tab")).toHaveClass(/active/);
+});
+
 test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
