@@ -113,14 +113,21 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await page.locator("#xcat-detail-subtitles").selectOption("es");
   await page.locator("#xcat-detail-buffer").selectOption("compatibility");
   await page.locator("#xcat-detail [data-play-detail]").click();
-  await expect(page.locator(".xcat-player-frame iframe.xcat-official-embed")).toBeAttached();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
-  expect(await page.locator(".xcat-sidebar").evaluate(node => getComputedStyle(node).display)).toBe("none");
-  expect(await page.locator(".xcat-channel-rail").evaluate(node => getComputedStyle(node).display)).toBe("none");
-  await page.locator(".xcat-immersive-exit").click();
-  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
+  const iframe=page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  const fullscreenButton=page.locator(".xcat-player-frame > .xcat-player-fullscreen");
+  await expect(iframe).toBeAttached();
+  await expect(fullscreenButton).toBeVisible();
+  const embedUrl=await iframe.getAttribute("src");
+  expect(new URL(embedUrl).searchParams.get("fs")).toBe("0");
+  await expect(iframe).not.toHaveAttribute("allowfullscreen", "");
+  await fullscreenButton.click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-fullscreen"))).toBe(true);
+  await expect(page.locator(".xcat-sidebar")).toBeVisible();
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(iframe).toBeAttached();
+  await fullscreenButton.click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-fullscreen"))).toBe(true);
+  await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
 });
 test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a MediaChafa", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
@@ -138,13 +145,20 @@ test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a Med
   const playbackUrl = new URL(playback.url);
   expect(playbackUrl.pathname).toBe("/api/xupertv/stream");
   expect(playbackUrl.searchParams.get("url")).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
-  await expect(page.locator("#xupertv-root")).toHaveClass(/is-video-fullscreen/);
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.parentElement === document.body)).toBe(true);
-  await expect(page.locator(".xcat-immersive-exit")).toBeVisible();
+  await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
+  await expect(page.locator(".xcat-sidebar")).toBeVisible();
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect(page.locator(".xcat-player-frame > .xcat-player-fullscreen")).toBeVisible();
+  await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-fullscreen"))).toBe(true);
+  await expect(page.locator(".xcat-sidebar")).toBeVisible();
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-fullscreen"))).toBe(true);
   await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
-  await page.locator(".xcat-immersive-exit").click();
-  await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
-  await expect(page.locator("#files-tab")).toHaveClass(/active/);
+  await page.locator("#xcat-player [data-close-player]").click();
+  await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
+  await expect(page.locator("#xcat-player")).toHaveClass(/is-idle/);
 });
 
 test("XuperTV guarda y reproduce embeds autorizados de MP4Upload y UPnShare", async ({ page }) => {

@@ -504,9 +504,32 @@
     });
   }
 
+  function ensureVideoElement() {
+    let video=$("xt-video");
+    if(video)return video;
+    const frame=document.querySelector("#xupertv-root .xcat-player-frame") ||
+      document.querySelector("#xupertv-root .xt-player-frame");
+    if(!frame)return null;
+    video=document.createElement("video");
+    video.id="xt-video";
+    video.controls=true;
+    video.playsInline=true;
+    video.setAttribute("webkit-playsinline","");
+    video.preload="metadata";
+    video.setAttribute("controlslist","nodownload nofullscreen noremoteplayback");
+    const fullscreenButton=frame.querySelector(".xcat-player-fullscreen");
+    if(fullscreenButton)frame.replaceChildren(video,fullscreenButton);
+    else frame.replaceChildren(video);
+    return video;
+  }
+
   async function playChannel(channel) {
     if (!channel) return;
-    const video = $("xt-video");
+    const video = ensureVideoElement();
+    if(!video){
+      status("No se encontró el área de video de Xuper TV.", "error");
+      return;
+    }
     state.current = channel;
     $("xt-now-title").textContent = channel.name;
     $("xt-now-subtitle").textContent = channel.group + " · Lista: " + state.sourceName;

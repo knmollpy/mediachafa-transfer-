@@ -1180,6 +1180,20 @@
       episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div>';
     panel.classList.remove("hidden");
   }
+  function getFullscreenOverlayButton(frame) {
+    let button=frame.querySelector(".xcat-player-fullscreen");
+    if(!button){
+      button=document.createElement("button");
+      button.className="xcat-icon-button xcat-player-fullscreen";
+      button.type="button";
+      button.setAttribute("data-toggle-fullscreen","");
+    }
+    button.textContent="⛶";
+    button.title="Pantalla completa horizontal";
+    button.setAttribute("aria-label","Pantalla completa horizontal");
+    return button;
+  }
+
   function startOfficialPlayback(item) {
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
@@ -1196,7 +1210,11 @@
     iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
     iframe.removeAttribute("allowfullscreen");iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
-    iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
+    iframe.className="xcat-official-embed";
+    // No reemplazar el control propio de Xuper TV: debe quedar encima del iframe.
+    const fullscreenButton=getFullscreenOverlayButton(frame);
+    frame.replaceChildren(iframe,fullscreenButton);
+    syncFullscreenButton();
     const controls=$("xcat-track-controls");
     if(controls){controls.hidden=false;controls.innerHTML='<span class="xcat-track-label">Audio: '+esc(item.language||"Español")+'. Si ofrece otros audios o subtítulos, elegilos desde ⚙ / CC dentro del reproductor.</span>';}
     setStatus("Reproducción oficial en el reproductor central. Si no comienza automáticamente, tocá ▶ dentro del video.");
@@ -1330,7 +1348,11 @@
     embed.searchParams.set("fs","0");iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
     iframe.removeAttribute("allowfullscreen");iframe.referrerPolicy="strict-origin-when-cross-origin";
-    iframe.loading="eager";iframe.className="xcat-official-embed";frame.replaceChildren(iframe);
+    iframe.loading="eager";iframe.className="xcat-official-embed";
+    // Conservar el control de pantalla completa horizontal de Xuper TV.
+    const fullscreenButton=getFullscreenOverlayButton(frame);
+    frame.replaceChildren(iframe,fullscreenButton);
+    syncFullscreenButton();
     setStatus("Abriendo el directo oficial de "+channel.title+". Si YouTube indica que no está disponible, el canal no tiene un vivo público en este momento.");
   }
   async function playLive(channel) {
