@@ -1081,8 +1081,8 @@ async function loadGoogleDriveStatus() {
     // Notas rápidas: persistencia local separada por cuenta.
     (() => {
       const $n = id => document.getElementById(id);
-      const account = ($n('welcome-name')?.textContent || 'personal').trim().toLowerCase();
-      const storageKey = 'mediachafa-quick-notes:' + account;
+      const keyForAccount = () => 'mediachafa-quick-notes:' + (($n('welcome-name')?.textContent || 'personal').trim().toLowerCase());
+      let storageKey = keyForAccount();
       let notes = [];
       let editingId = null;
       const load = () => { try { const parsed=JSON.parse(localStorage.getItem(storageKey)||'[]'); notes=Array.isArray(parsed)?parsed.filter(n=>n&&typeof n.text==='string'):[]; } catch { notes=[]; } };
@@ -1120,6 +1120,7 @@ async function loadGoogleDriveStatus() {
       $n('notes-search').addEventListener('input',render);
       $n('notes-copy-all').addEventListener('click',()=>{if(!notes.length)return;copyText([...notes].sort((a,b)=>(b.updated||0)-(a.updated||0)).map(n=>(n.title?n.title+'\n':'')+n.text).join('\n\n──────────\n\n'));$n('notes-copy-all').textContent='¡Copiadas!';setTimeout(()=>$n('notes-copy-all').textContent='Copiar todas',1400);});
       load();render();
+      $n('notes-tab').addEventListener('click',()=>{const nextKey=keyForAccount();if(nextKey!==storageKey){storageKey=nextKey;load();render();resetEditor();}});
     })();
 
     const downloaderForm=$('#downloader-form');
