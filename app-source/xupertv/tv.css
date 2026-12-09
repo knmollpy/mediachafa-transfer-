@@ -1708,3 +1708,38 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-channel-mark,#xupertv-root .xcat-channel-item>img{width:38px!important;height:38px!important;border-radius:8px!important}
 }
 body:has(#xupertv-root .xcat-player-frame.is-player-expanded){overflow:hidden!important}
+
+
+/* Reference proportions: narrower left navigation, wider video, compact right channel rail. */
+#xupertv-root .xcat-tv-layout{
+  --xcat-sidebar-width:clamp(112px,12.4vw,190px)!important;
+  --xcat-channel-width:clamp(280px,26vw,405px)!important;
+  --xcat-system-height:80px!important;
+}
+#xupertv-root .xcat-brand-tv .xcat-brand-mark.xcat-xuper-mark{
+  display:grid!important;place-items:center!important;width:37px!important;height:42px!important;
+  padding:0!important;border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;color:#fff!important;font:italic 950 36px/.9 Manrope,sans-serif!important;
+  letter-spacing:-4px!important;transform:skewX(-12deg)!important;
+}
+#xupertv-root .xcat-brand-tv strong{
+  color:#fff!important;font-size:16px!important;font-style:italic!important;letter-spacing:-.7px!important;
+}
+#xupertv-root .xcat-brand-tv small{font-size:7px!important;letter-spacing:2.4px!important}
+#xupertv-root .xcat-channel-item{
+  grid-template-columns:62px minmax(0,1fr) 14px!important;min-height:78px!important;
+}
+#xupertv-root .xcat-channel-mark,#xupertv-root .xcat-channel-item>img{
+  width:62px!important;height:62px!important;border-radius:12px!important;
+}
+@media(max-width:760px) and (orientation:portrait){
+  #xupertv-root .xcat-tv-layout{--xcat-sidebar-width:100%!important;--xcat-channel-width:100%!important;--xcat-system-height:38px!important}
+  #xupertv-root .xcat-brand-tv .xcat-brand-mark.xcat-xuper-mark{width:29px!important;height:32px!important;font-size:29px!important}
+  #xupertv-root .xcat-channel-item{grid-template-columns:34px minmax(0,1fr) 10px!important;min-height:45px!important}
+  #xupertv-root .xcat-channel-mark,#xupertv-root .xcat-channel-item>img{width:34px!important;height:34px!important}
+}
+@media(max-height:500px) and (orientation:landscape){
+  #xupertv-root .xcat-tv-layout{--xcat-sidebar-width:clamp(86px,12vw,150px)!important;--xcat-channel-width:clamp(195px,25vw,285px)!important;--xcat-system-height:46px!important}
+  #xupertv-root .xcat-channel-item{grid-template-columns:38px minmax(0,1fr) 10px!important;min-height:48px!important}
+  #xupertv-root .xcat-channel-mark,#xupertv-root .xcat-channel-item>img{width:38px!important;height:38px!important}
+}
