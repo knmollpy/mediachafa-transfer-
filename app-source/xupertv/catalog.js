@@ -186,7 +186,7 @@
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
-    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, playbackImmersive:false,
+    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, playbackImmersive:false, immersiveHistoryGuard:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
@@ -1047,6 +1047,9 @@
     // de MediaChafa cree otra capa por encima del video en navegadores móviles.
     if(root.parentNode!==document.body)document.body.appendChild(root);
     state.playbackImmersive=true;
+    if(!state.immersiveHistoryGuard){
+      try{history.pushState({xuperTvPlayback:true},"",location.href);state.immersiveHistoryGuard=true;}catch(_error){}
+    }
     document.documentElement.classList.add("xcat-video-lock");
     document.body.classList.add("xcat-video-lock");
     root.classList.add("is-video-fullscreen");
@@ -1060,6 +1063,7 @@
   function exitToMediaChafa(event) {
     if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
     state.playbackImmersive=false;
+    state.immersiveHistoryGuard=false;
     state.playerVisible=false;
     state.livePlaying=null;
     root.classList.remove("is-video-fullscreen","is-fullscreen");
@@ -1068,7 +1072,8 @@
     try {
       if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();
     } catch(_error) {}
-    const stop=window.mediaChafaTV&&window.mediaChafaTV.stop?window.mediaChafaTV.stop():Promise.resolve();
+    let stop=Promise.resolve();
+    try{if(window.mediaChafaTV&&window.mediaChafaTV.stop)stop=window.mediaChafaTV.stop();}catch(_error){}
     if(rootHomeMarker.parentNode)rootHomeMarker.parentNode.insertBefore(root,rootHomeMarker.nextSibling);
     render();
     Promise.resolve(stop).catch(()=>{}).finally(()=>{
@@ -1733,6 +1738,11 @@
         setStatus("Para volver a MediaChafa, tocá «Volver a MediaChafa».");
       }
     },true);
+    window.addEventListener("popstate",()=>{
+      if(!state.playbackImmersive)return;
+      try{history.pushState({xuperTvPlayback:true},"",location.href);}catch(_error){}
+      setStatus("La reproducción sigue abierta. Usá «Volver a MediaChafa» para salir.");
+    });
     bindSourceForms();
     if(window.mediaChafaTV&&window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
     if(!state.catalogReady)void loadCatalogs();
