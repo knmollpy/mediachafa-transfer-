@@ -104,7 +104,7 @@ async function detailFilm(slug) {
       name: safeText(server && server.server || "Servidor " + (index + 1), 70),
       language: safeText(server && server.lang || "", 40),
       url: safeText(server && server.link || "", 800),
-      direct: isDirectMedia(server && server.link)
+      direct: isDirectMedia(server && server.link) || String(server && server.link || "").includes("player.html#")
     })).filter(server => /^https:\/\//i.test(server.url))
   };
 }
@@ -117,7 +117,7 @@ async function resolveDirect(server) {
   if (isDirectMedia(link)) return { url: link, type: /\.m3u8(?:[?#]|$)/i.test(link) ? "hls" : "file", server: server.name };
   const marker = "player.html#";
   const position = link.indexOf(marker);
-  if (position >= 0 && new URL(link).hostname === "pelisflixhd.love") {
+  if (position >= 0) {
     const id = link.slice(position + marker.length).split(/[?#]/)[0];
     if (!/^[\w-]{1,200}$/.test(id)) return null;
     const response = await fetch(PLAYER_API + encodeURIComponent(id), {
