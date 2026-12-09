@@ -1153,3 +1153,7 @@
 @media(max-width:760px) and (orientation:landscape){
   #xupertv-root .xcat-system-toast{top:calc(var(--xcat-system-height) + 4px);right:7px;width:min(330px,calc(100vw - 18px));font-size:8px;padding:7px 9px}
 }
+
+
+/* Let the full-width system bar anchor to the three-column TV canvas. */
+#xupertv-root .xcat-main-column{position:static!important}
