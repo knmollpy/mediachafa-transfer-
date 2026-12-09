@@ -15,11 +15,13 @@
     {id:"eldestape",title:"El Destape",group:"Noticias",channelId:"UC5wAqJ9NF0fpGH9dVf3h6HA",code:"ED"},
     {id:"encuentro",title:"Canal Encuentro",group:"Cultura",channelId:"UC1zLDoKL-eKmd_K7qkUZ-ow",code:"EN"},
     {id:"pakapaka",title:"Pakapaka",group:"Infantil",channelId:"UCVVNYxncuD4EfHpKDlPIYcQ",code:"PK"},
-    {id:"deportv",title:"DeporTV",group:"Deportes",channelId:"UCSmh3DFxBwFurMttT60PQ1g",code:"DT"},
-    {id:"tectv",title:"TECtv",group:"Ciencia",channelId:"UC6yPLxBTg8TodC2KPrGDTjA",code:"TEC"},
+    {id:"deportv",title:"DeporTV",group:"Deportes",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/deportv/playlist.m3u8",sourceLabel:"IPTV Argentina",code:"DT"},
+    {id:"tectv",title:"TECtv",group:"Ciencia",url:"https://tv.initium.net.ar:3939/live/tectvmainlive.m3u8",sourceLabel:"IPTV Argentina",code:"TEC"},
     {id:"cinear",title:"CINE.AR",group:"Cultura",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/cinear/playlist.m3u8",code:"CA"},
     {id:"aunar",title:"AUNAR",group:"Pública",url:"https://5fb24b460df87.streamlock.net/live-cont.ar/mirador/playlist.m3u8",code:"AU"},
-    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",code:"UN"}
+    {id:"unlp",title:"TV Universidad · UNLP",group:"La Plata",url:"https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8",sourceLabel:"UNLP",code:"UN"},
+    {id:"nettv",title:"NET TV",group:"Señal abierta",url:"https://unlimited1-us.dps.live/nettv/nettv.smil/playlist.m3u8",sourceLabel:"IPTV Argentina",code:"NET"},
+    {id:"perfil",title:"+Perfil",group:"Noticias",url:"https://unlimited1-us.dps.live/perfiltv/perfiltv.smil/perfiltv/livestream2/chunks.m3u8",sourceLabel:"IPTV Argentina",code:"+P"}
   ];
   const FREE_CATALOG = [
     {
