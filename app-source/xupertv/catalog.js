@@ -157,6 +157,39 @@
     },
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
   const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId));
+  function validateUserEmbedUrl(value, server) {
+    const safe = safeHttp(value);
+    if (!safe) throw new Error("Ingresá una URL HTTP o HTTPS válida.");
+    const parsed = new URL(safe);
+    const host = parsed.hostname.toLowerCase();
+    const isMp4Upload = host === "mp4upload.com" || host.endsWith(".mp4upload.com");
+    const isUpnShare = host === "upnshare.com" || host.endsWith(".upnshare.com");
+    if (server === "MP4Upload") {
+      if (!isMp4Upload || !/(^|\/)embed(?:-|\/)/i.test(parsed.pathname)) {
+        throw new Error("Para MP4Upload pegá la URL oficial del reproductor embed (embed-…).");
+      }
+    } else if (server === "UPnShare") {
+      if (!isUpnShare) throw new Error("La URL debe pertenecer a upnshare.com.");
+    } else {
+      throw new Error("Seleccioná MP4Upload o UPnShare.");
+    }
+    return safe;
+  }
+  function readUserMedia() {
+    try {
+      const saved = JSON.parse(localStorage.getItem("mediachafa-xupertv-user-media") || "[]");
+      if (!Array.isArray(saved)) return [];
+      return saved.filter(item => {
+        if (!item || !item.id || !item.title || !item.server || !item.language) return false;
+        try { validateUserEmbedUrl(item.url, item.server); return true; }
+        catch { return false; }
+      }).slice(0, 100);
+    } catch { return []; }
+  }
+  function saveUserMedia() {
+    try { localStorage.setItem("mediachafa-xupertv-user-media", JSON.stringify(state.userMedia)); }
+    catch { setStatus("No se pudo guardar la biblioteca local. Revisá el almacenamiento del navegador."); }
+  }
   const state = {
     screen:"live", movies:[], series:[], searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
@@ -166,7 +199,8 @@
     livePlaying:null, searchTimer:null,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
-    cloudStreamProviders:[],cloudStreamProvidersReady:false
+    cloudStreamProviders:[],cloudStreamProvidersReady:false,
+    userMedia:readUserMedia()
   };
 
   function readFavorites() {
@@ -408,6 +442,85 @@
     return '<article class="xcs-provider-card"><span class="xcs-provider-mark">'+esc(name.slice(0,2).toUpperCase())+'</span>'+
       '<div><strong>'+esc(name)+'</strong><small>'+esc(description)+'</small></div><span class="xcs-provider-state">CloudStream Android</span></article>';
   }
+  function renderUserMediaSection() {
+    const cards = state.userMedia.length
+      ? '<div class="xcs-user-grid">' + state.userMedia.map(item =>
+          '<article class="xcs-user-card"><div class="xcs-user-card-copy"><strong>' + esc(item.title) +
+          '</strong><small>' + esc(item.server) + ' · ' + esc(item.language) +
+          '</small></div><div class="xcs-user-card-actions"><button type="button" class="xcat-primary" data-user-media-play="' +
+          esc(item.id) + '">▶ Reproducir</button><button type="button" class="xcat-secondary" data-user-media-remove="' +
+          esc(item.id) + '" aria-label="Eliminar ' + esc(item.title) + '">×</button></div></article>'
+        ).join("") + '</div>'
+      : '<div class="xcs-user-empty">Todavía no agregaste enlaces. Podés guardar reproductores de archivos propios o contenidos que tengas permiso para mostrar.</div>';
+    return '<section class="xcs-user-media"><div class="xcs-section-head"><div><h3>Mis servidores</h3>' +
+      '<small>Enlaces personales de MP4Upload y UPnShare · ' + state.userMedia.length + '/100</small></div></div>' +
+      '<form id="xcat-user-media-form" class="xcs-user-form">' +
+      '<div class="xcs-user-form-row"><label>Título<input id="xcat-user-media-title" name="title" maxlength="100" required placeholder="Nombre del video"></label>' +
+      '<label>Servidor<select id="xcat-user-media-server" name="server"><option value="MP4Upload">MP4Upload</option><option value="UPnShare">UPnShare</option></select></label>' +
+      '<label>Audio / idioma<select id="xcat-user-media-language" name="language"><option value="Español doblado">Español doblado</option><option value="Español subtitulado">Español subtitulado</option><option value="Otro / sin especificar">Otro / sin especificar</option></select></label></div>' +
+      '<label class="xcs-user-url-label">URL del reproductor embed<input id="xcat-user-media-url" name="url" type="url" required inputmode="url" placeholder="https://www.mp4upload.com/embed-…html"></label>' +
+      '<div class="xcs-user-form-footer"><small>Se abre el reproductor original del proveedor, con sus controles y avisos. Usá solo videos tuyos o autorizados; no se extrae ni se descarga el archivo.</small>' +
+      '<button class="xcat-primary" type="submit">＋ Guardar enlace</button></div>' +
+      '<p id="xcat-user-media-error" class="xcs-user-error" role="status" aria-live="polite"></p></form>' +
+      cards + '</section>';
+  }
+  function addUserMedia(form) {
+    const data = new FormData(form);
+    const title = String(data.get("title") || "").trim().slice(0, 100);
+    const server = String(data.get("server") || "");
+    const language = String(data.get("language") || "");
+    const rawUrl = String(data.get("url") || "").trim();
+    const errorNode = $("xcat-user-media-error");
+    try {
+      if (!title) throw new Error("Escribí un título.");
+      if (state.userMedia.length >= 100) throw new Error("La biblioteca admite hasta 100 enlaces.");
+      const url = validateUserEmbedUrl(rawUrl, server);
+      if (state.userMedia.some(item => item.url === url)) throw new Error("Ese enlace ya está guardado.");
+      state.userMedia.unshift({
+        id: "user-" + Date.now() + "-" + state.userMedia.length,
+        title, server, language, url
+      });
+      saveUserMedia();
+      form.reset();
+      renderContentOnly();
+      setStatus("Enlace guardado en tu biblioteca local.");
+    } catch (error) {
+      if (errorNode) errorNode.textContent = error.message || "No se pudo guardar el enlace.";
+    }
+  }
+  async function playUserMedia(item) {
+    if (!item) return;
+    let url;
+    try { url = validateUserEmbedUrl(item.url, item.server); }
+    catch (error) { setStatus(error.message || "El enlace ya no es válido."); return; }
+    if (window.mediaChafaTV && window.mediaChafaTV.stop) await window.mediaChafaTV.stop();
+    state.livePlaying = { id: item.id, title: item.title, group: item.server + " · " + item.language };
+    state.sourceLabel = item.server;
+    state.detail = null;
+    state.detailBusy = false;
+    state.playerVisible = true;
+    render();
+    const frame = root.querySelector(".xcat-player-frame");
+    if (!frame) { setStatus("No se pudo abrir el reproductor."); return; }
+    const iframe = document.createElement("iframe");
+    iframe.title = item.title + " · " + item.server;
+    iframe.src = url;
+    iframe.allow = "autoplay; fullscreen; picture-in-picture; encrypted-media";
+    iframe.allowFullscreen = true;
+    iframe.referrerPolicy = "strict-origin-when-cross-origin";
+    iframe.loading = "eager";
+    iframe.className = "xcat-official-embed";
+    frame.replaceChildren(iframe);
+    const titleNode = $("xcat-player-title");
+    if (titleNode) titleNode.textContent = item.title;
+    const now = $("xt-now-title");
+    if (now) now.textContent = item.title;
+    const subtitle = $("xt-now-subtitle");
+    if (subtitle) subtitle.textContent = item.server + " · " + item.language;
+    setStatus("Abriendo el reproductor oficial de " + item.server + ". Sus controles y avisos se mantienen sin modificar.");
+    const player = $("xcat-player");
+    if (player) player.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   function renderCloudStreamPage() {
     const all=cloudCatalogItems();
     const query=norm(state.cloudStreamQuery);
@@ -436,6 +549,7 @@
       : "";
     return '<section class="xcs-page xcs-unified"><header class="xcs-heading"><div><span class="xcat-kicker">EXPLORAR · CATÁLOGO</span><h2>CloudStream</h2>'+
       '<p>Películas, anime y videos compatibles en una misma biblioteca.</p></div><a href="'+CLOUDSTREAM_OFFICIAL_REPO+'" target="_blank" rel="noopener noreferrer">Repositorio oficial ↗</a></header>'+
+      renderUserMediaSection()+
       '<div class="xcs-note"><strong>Cómo está integrado:</strong> CloudStream es un reproductor Android extensible, no un catálogo único. Esta pantalla reúne el catálogo web de PeliculasFlix y videos publicados por canales oficiales. Las extensiones oficiales se muestran abajo, pero sus plugins Android no se ejecutan directamente dentro de esta página. Cada película sólo muestra reproducir cuando se obtiene un enlace directo compatible; los servidores que dependen de Kino Resolver quedan limitados a la app nativa.</div>'+
       '<form class="xcs-search" id="xcat-cloudstream-search-form"><input id="xcat-cloudstream-query" type="search" value="'+esc(state.cloudStreamQuery)+'" placeholder="Buscar películas y anime…">'+
       '<button class="xcat-primary" type="submit">Buscar</button></form>'+
@@ -998,6 +1112,15 @@
         if(channel)void playLive(channel);return;
       }
       if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
+      if(button.dataset.userMediaPlay) {
+        const item=state.userMedia.find(entry=>entry.id===button.dataset.userMediaPlay);
+        if(item)void playUserMedia(item);
+        return;
+      }
+      if(button.dataset.userMediaRemove) {
+        state.userMedia=state.userMedia.filter(entry=>entry.id!==button.dataset.userMediaRemove);
+        saveUserMedia();renderContentOnly();setStatus("Enlace eliminado de tu biblioteca local.");return;
+      }
       if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
       if(button.dataset.cloudPlay){const item=findCloudCatalogItem(button.dataset.cloudPlay);if(item&&item.freeVideoId)startOfficialPlayback(item);else if(item)void openDetail(item);return;}
       if(button.dataset.xcsSource){state.cloudStreamSource=button.dataset.xcsSource;renderContentOnly();return;}
@@ -1031,6 +1154,7 @@
       if(button.hasAttribute("data-reload")){void loadCatalogs(true);return;}
     });
     root.addEventListener("submit",event=>{
+      if(event.target.id==="xcat-user-media-form"){event.preventDefault();addUserMedia(event.target);}
       if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
       if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
       if(event.target.id==="xcat-cloudstream-search-form"){
