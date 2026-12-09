@@ -165,9 +165,10 @@ export async function onRequestGet({ request }) {
         });
       }
       const rewritten = rewriteManifest(body, finalUrl, requestUrl.origin);
+      const manifestHeaders = makeHeaders(new Response(null), "application/vnd.apple.mpegurl; charset=utf-8", "no-store");
       return new Response(rewritten, {
         status: upstream.status,
-        headers: makeHeaders(upstream, "application/vnd.apple.mpegurl; charset=utf-8", "no-store")
+        headers: manifestHeaders
       });
     }
 
