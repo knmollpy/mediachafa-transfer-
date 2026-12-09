@@ -22,7 +22,7 @@ async function openXuperTV(page) {
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
 
-test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argentinas oficiales", async ({ page }) => {
+test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regionales", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.setViewportSize({ width: 1536, height: 691 });
@@ -43,7 +43,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await expect(page.locator("#xcat-network-label")).not.toBeEmpty();
   await expect(page.locator("#xcat-wifi-bars")).toBeVisible();
   await expect(page.locator('[data-system-action="accessibility"]')).toBeVisible();
-  await expect(page.locator('[data-system-action="exit"]')).toBeVisible();
+  await expect(page.locator(".xcat-system-exit")).toBeVisible();
   expect(await page.locator(".xcat-topbar").evaluate(node => getComputedStyle(node).position)).toBe("absolute");
   expect(await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).display)).toBe("grid");
   await expect(page.locator(".xcat-channel-item")).toHaveCount(4);
@@ -87,7 +87,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y señales argenti
   await expect(page.locator(".xcat-rotate-hint")).toBeHidden();
   const landscapeColumns = await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
   expect(landscapeColumns).toBe(3);
-  await page.locator('[data-system-action="exit"]').click();
+  await page.locator(".xcat-system-exit").click();
   await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   expect(pageErrors).toEqual([]);
 });
