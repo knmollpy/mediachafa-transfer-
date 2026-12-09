@@ -25,7 +25,7 @@
     },
     {
       id:"free-drstone-ep1",type:"series",category:"anime",title:"Dr. STONE · Episodio 1",
-      year:"2020",runtime:"21 min",genres:["Anime","Ciencia ficción","Aventura"],
+      year:"2019",runtime:"21 min",genres:["Anime","Ciencia ficción","Aventura"],
       synopsis:"Primer episodio completo de Dr. STONE, publicado por el canal oficial de Crunchyroll en español.",
       language:"Doblaje en español",sourceName:"Crunchyroll en Español",freeVideoId:"mYSS78eKIEE"
     },
@@ -43,9 +43,33 @@
     },
     {
       id:"free-rayearth-ep1",type:"series",category:"anime",title:"Las Guerreras Mágicas · Episodio 1",
-      year:"2022",runtime:"23 min",genres:["Anime","Aventura","Fantasía"],
+      year:"1994",runtime:"23 min",genres:["Anime","Aventura","Fantasía"],
       synopsis:"Lucy, Marina y Anaís llegan a Céfiro y descubren que deben convertirse en Guerreras Mágicas. Episodio completo en el canal oficial de TMS Anime Latino.",
       language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"VVmD_L-FMkc"
+    },
+    {
+      id:"free-filmix-nightmare",type:"movie",category:"movie",title:"Pesadilla Americana (1983)",
+      year:"1983",runtime:"1 h 16 min",genres:["Terror","Suspenso","Crimen"],
+      synopsis:"Un hombre investiga la desaparición de su hermana y sigue una pista que lo conduce a un mundo de chantaje y crimen. Película completa publicada por el canal oficial de FILMIX en Español.",
+      language:"Español",sourceName:"FILMIX en Español",freeVideoId:"arC8oJX_lxI"
+    },
+    {
+      id:"free-rayearth-ep2",type:"series",category:"anime",title:"Las Guerreras Mágicas · Episodio 2",
+      year:"1994",runtime:"23 min",genres:["Anime","Aventura","Fantasía"],
+      synopsis:"Las chicas llegan al Bosque del Silencio y conocen a Presea. Episodio completo publicado por TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"IqP_pACsl94"
+    },
+    {
+      id:"free-sonicx-ep1",type:"series",category:"anime",title:"Sonic X · Episodio 1",
+      year:"2003",runtime:"21 min",genres:["Anime","Aventura","Ciencia ficción"],
+      synopsis:"Una explosión en el laboratorio de Eggman transporta a Sonic y sus amigos al mundo de los humanos. Episodio completo de TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"-NvY3rF6dGI"
+    },
+    {
+      id:"free-kenichi-ep1",type:"series",category:"anime",title:"KenIchi · Episodio 1",
+      year:"2006",runtime:"24 min",genres:["Anime","Acción","Comedia"],
+      synopsis:"Kenichi conoce a Miu y a los maestros de Ryozanpaku, dando comienzo a su entrenamiento. Episodio completo de TMS Anime Latino.",
+      language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"YC0ZguDO6gg"
     }
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
   const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId));
