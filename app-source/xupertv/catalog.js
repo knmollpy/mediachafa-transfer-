@@ -874,7 +874,7 @@
   function renderDetail() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData);
+    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item)),available=Boolean(item.providerData||item.freeVideoId);
     let episodeHtml="";
     if(item.type==="series"&&state.seriesInfo){
       const episodes=state.seriesInfo.episodes||{},seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
@@ -888,14 +888,14 @@
     const play=available?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>';
     panel.innerHTML='<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver al catálogo</button><button class="xcat-icon-button" type="button" data-detail-close>×</button></div>'+
       '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO")+'</span>'+
+      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(available?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"))+'</span>'+
       '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.runtime?'<span>'+esc(item.runtime)+'</span>':"")+(item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,4).join(" · "))+'</span>':"")+'</div>'+
       '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando sinopsis y detalles…":"No hay una sinopsis disponible para este título."))+'</p><div class="xcat-detail-actions">'+play+
       '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></div>'+
       (state.detailBusy?'<div class="xcat-detail-loading">Cargando información…</div>':"")+(state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
       '<div class="xcat-detail-facts">'+fact("Dirección",(item.director||[]).join(", "))+fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Géneros",(item.genres||[]).join(", "))+'</div>'+
-      episodeHtml+'<div class="xcat-detail-foot">'+(available?"Fuente conectada: "+esc(state.sourceLabel):"Ficha informativa. Para reproducir, conectá tu servidor o importá una lista que incluya este contenido.")+'</div>';
+      episodeHtml+'<div class="xcat-detail-foot">'+(item.freeVideoId?"Reproducción integrada desde el canal oficial "+esc(item.sourceName)+". Idioma: "+esc(item.language||"Español")+".":(available?"Fuente conectada: "+esc(state.sourceLabel):"Sin fuente de reproducción."))+'</div>';
     panel.classList.remove("hidden");
   }
   function init() {
