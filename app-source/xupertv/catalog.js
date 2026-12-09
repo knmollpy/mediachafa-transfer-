@@ -1516,6 +1516,15 @@
           return;
         }
       }
+      if(button.dataset.userMediaPlay) {
+        const item=state.userMedia.find(entry=>entry.id===button.dataset.userMediaPlay);
+        if(item)void playUserMedia(item);
+        return;
+      }
+      if(button.dataset.userMediaRemove) {
+        state.userMedia=state.userMedia.filter(entry=>entry.id!==button.dataset.userMediaRemove);
+        saveUserMedia();renderContentOnly();setStatus("Enlace eliminado de tu biblioteca local.");return;
+      }
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
         const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
@@ -1555,6 +1564,7 @@
       if(button.hasAttribute("data-reload")){void loadCatalogs(true);return;}
     });
     root.addEventListener("submit",event=>{
+      if(event.target.id==="xcat-user-media-form"){event.preventDefault();addUserMedia(event.target);return;}
       if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
       if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
       if(event.target.id==="xcat-cloudstream-search-form"){
