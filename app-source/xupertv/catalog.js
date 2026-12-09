@@ -186,7 +186,7 @@
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
-    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, playbackImmersive:false, immersiveHistoryGuard:false,
+    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
@@ -633,7 +633,24 @@
     const extra=state.providerLive.concat(state.m3uLive).map((item,index)=>Object.assign({
       id:"external-tv-"+index,code:"TV",sourceType:"external"
     },item));
-    return ARGENTINA_CHANNELS.concat(extra).slice(0,800);
+    const seen=new Set();
+    const all=extra.concat(ARGENTINA_CHANNELS).filter(item=>{
+      const key=norm(item.title||"");
+      if(!key||seen.has(key))return false;
+      seen.add(key);
+      return true;
+    });
+    const priority=[
+      "tv universidad","el trece","telefe","america tv","el nueve",
+      "canal 10 cordoba","canal 10 mar del plata","canal provincial",
+      "television publica","tn","a24","canal 26","net tv"
+    ];
+    const rank=item=>{
+      const title=norm(item.title||"");
+      const found=priority.findIndex(name=>title.includes(name));
+      return found<0?priority.length:found;
+    };
+    return all.sort((a,b)=>rank(a)-rank(b)).slice(0,800);
   }
   function renderArgentinaChannels() {
     const items=argentinaChannels();
@@ -656,40 +673,53 @@
   }
   async function loadArgentinaPlaylist(kind) {
     const playlist=IPTV_PLAYLISTS[kind]||IPTV_PLAYLISTS.argentina;
-    state.iptvPlaylist=kind in IPTV_PLAYLISTS?kind:"argentina";
-    if(state.playerVisible)await stopPlaybackInPlace();
-    state.iptvLoading=true;state.m3uLive=[];state.livePlaying=null;state.playerVisible=false;
-    if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
-    updateChannelRail();renderContentOnly();
-    setStatus("Cargando lista IPTV: "+playlist.label+"…");
+    const source=kind in IPTV_PLAYLISTS?kind:"argentina";
+    const requestId=++state.iptvRequestId;
+    const autoPlayFirst=!state.iptvInitialized;
+    state.iptvPlaylist=source;
+    state.iptvLoading=true;
+    // Solo se actualiza el panel lateral: el reproductor y su orientación quedan intactos.
+    updateChannelRail();
+    setStatus("Actualizando canales: "+playlist.label+"… La reproducción actual no se interrumpe.");
     try{
       const playlistUrl=new URL("/api/xupertv/playlist",location.origin);
-      playlistUrl.searchParams.set("source",kind);
+      playlistUrl.searchParams.set("source",source);
       const response=await fetch(playlistUrl.href,{mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("La lista respondió HTTP "+response.status+".");
       const text=await response.text();
       if(text.length>12*1024*1024)throw new Error("La lista IPTV supera el límite de 12 MB.");
       if(!/^\s*#EXTM3U/i.test(text))throw new Error("El servidor no devolvió una lista M3U válida.");
-      importM3U(text,"IPTV · "+playlist.label,playlist.url);
-      const parsedChannels=window.mediaChafaTV&&window.mediaChafaTV.getChannels?window.mediaChafaTV.getChannels():[];
-      state.m3uLive=parsedChannels.map((channel,index)=>({
+      if(requestId!==state.iptvRequestId)return;
+      if(!window.mediaChafaTV||typeof window.mediaChafaTV.parsePlaylist!=="function"){
+        throw new Error("El parser IPTV todavía no está disponible. Actualizá la página e intentá de nuevo.");
+      }
+      const parsedChannels=window.mediaChafaTV.parsePlaylist(text,playlist.url);
+      const nextChannels=parsedChannels.map((channel,index)=>({
         id:"iptv-"+index,code:"TV",title:channel.name,
         poster:safeHttp(channel.logo),group:channel.group||"TV en vivo",
+        tvgId:channel.tvgId||"",
         userAgent:channel.userAgent||"",referrer:channel.referrer||"",
         providerData:{url:channel.url,sourceName:"IPTV · "+playlist.label,userAgent:channel.userAgent||"",referrer:channel.referrer||""},
         sourceType:"m3u",sourceLabel:"IPTV · "+playlist.label
       }));
-      state.m3uMovies=[];state.m3uSeries=[];
+      state.m3uLive=nextChannels;
       updateChannelRail();
-      setStatus("Lista IPTV cargada: "+playlist.label+". Preparando el primer canal…");
+      setStatus("Lista cargada: "+playlist.label+" · "+nextChannels.length+" canales. El video actual siguió reproduciéndose.");
     }catch(error){
-      state.m3uLive=[];updateChannelRail();
-      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Se probará una señal de respaldo.");
+      if(requestId===state.iptvRequestId){
+        updateChannelRail();
+        setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Se conservó la lista anterior y la reproducción actual.");
+      }
     }finally{
-      state.iptvLoading=false;updateChannelRail();
-      if(!state.livePlaying){
-        const first=state.m3uLive[0]||ARGENTINA_CHANNELS[0];
-        if(first)void playLive(first);
+      if(requestId===state.iptvRequestId){
+        state.iptvLoading=false;
+        state.iptvInitialized=true;
+        updateChannelRail();
+        // El primer canal solo se inicia en la carga inicial de Xuper TV, nunca al cambiar de región.
+        if(autoPlayFirst&&!state.livePlaying&&!state.playerVisible){
+          const first=state.m3uLive[0]||ARGENTINA_CHANNELS[0];
+          if(first)void playLive(first);
+        }
       }
     }
   }
