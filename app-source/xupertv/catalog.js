@@ -944,7 +944,7 @@
     return '<section class="xcat-player'+(state.playerVisible?" is-playing":" is-idle")+'" id="xcat-player">'+
       '<div class="xcat-player-frame'+(state.playerVisible?" xcat-controls-visible":"")+'" id="xcat-player-frame">'+media+idle+controls+'</div>'+
       '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"MEDIA CHAFA")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
-      '<div class="xcat-player-controls"><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Pantalla completa de Xuper TV" title="Pantalla completa de Xuper TV">⛶</button>'+
+      '<div class="xcat-player-controls"><button class="xcat-icon-button xcat-player-fullscreen" type="button" data-player-fullscreen aria-label="Pantalla completa de Xuper TV" title="Pantalla completa de Xuper TV">⛶</button>'+
       '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+' aria-label="Detener reproducción" title="Detener">×</button></div></div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
       '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
@@ -981,11 +981,11 @@
       '</aside>'+
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"KNMOLLPY")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
-      '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
+      '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-player-fullscreen aria-pressed="false">⛶ Pantalla completa</button>'+
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
-      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><button class="xcat-immersive-exit" type="button" data-system-action="exit" aria-label="Salir de Xuper TV">‹ Volver a MediaChafa</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-player-fullscreen>Activar pantalla horizontal</button></div></div></div><button class="xcat-immersive-exit" type="button" data-system-action="exit" aria-label="Salir de Xuper TV">‹ Volver a MediaChafa</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     bindPlayerUi();
