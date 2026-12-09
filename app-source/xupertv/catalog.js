@@ -508,24 +508,24 @@
         mark+'<span class="xcat-channel-copy"><strong>'+esc(item.title)+'</strong><small>'+esc(item.group||"En vivo")+'</small></span><span class="xcat-channel-play">▶</span></button>';
     }).join("");
     return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO</span><h2>TV Argentina</h2><small>'+items.length+' señales y listas</small></div>'+
-      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools"><button type="button" data-load-argentina="country">IPTV comunitaria</button><button type="button" data-tv-channel="unlp">UNLP · La Plata</button></div>'+
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools"><button type="button" data-load-argentina="country">Argentina IPTV</button><button type="button" data-load-argentina="laplata">La Plata IPTV</button></div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">Canales de emisoras y organismos argentinos. YouTube reproduce la señal oficial si está al aire; la lista IPTV comunitaria puede incluir enlaces que fallen o tengan restricciones.</div></aside>';
   }
   async function loadArgentinaPlaylist(kind) {
-    if(kind!=="country")return setStatus("Para La Plata usá la señal oficial de TV Universidad · UNLP en la lista de canales.");
-    const url=IPTV_ARGENTINA_URL;
-    const label="IPTV comunitaria · Argentina";
+    const local=kind==="laplata";
+    const url=local?IPTV_LAPLATA_URL:IPTV_ARGENTINA_URL;
+    const label=local?"IPTV comunitaria · La Plata":"IPTV comunitaria · Argentina";
     try {
-      setStatus("Cargando la lista IPTV comunitaria de Argentina…");
+      setStatus("Cargando la lista pública de "+(local?"La Plata":"Argentina")+"…");
       const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("La lista IPTV respondió HTTP "+response.status+".");
       const text=await response.text();
       if(text.length>12*1024*1024)throw new Error("La lista IPTV es demasiado grande.");
       importM3U(text,label,url);
       state.screen="live";render();
-      setStatus("Lista comunitaria de Argentina cargada. La disponibilidad y los derechos dependen de cada emisor.");
+      setStatus("Lista "+label+" cargada. Los enlaces dependen de la disponibilidad y de las condiciones de cada emisor.");
     } catch(error) {
-      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés usar los canales oficiales ya incluidos.");
+      setStatus((error&&error.message?error.message:"No se pudo cargar la lista IPTV.")+" Podés reintentar o elegir una señal oficial.");
     }
   }
   function systemStatusMarkup() {
