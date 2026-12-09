@@ -410,7 +410,7 @@
     if (!safe) return false;
     try {
       const source = new URL(safe);
-      return /\\.m3u8?$/i.test(source.pathname) &&
+      return /\.m3u8?$/i.test(source.pathname) &&
         STREAM_PROXY_HOSTS.has(source.hostname.toLowerCase());
     } catch {
       return false;
