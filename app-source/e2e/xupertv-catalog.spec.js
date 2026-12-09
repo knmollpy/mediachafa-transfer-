@@ -38,53 +38,48 @@ test("XuperTV abre un catálogo pensado para móvil", async ({ page }) => {
   expect(pageErrors, "El catálogo no debe lanzar excepciones JavaScript").toEqual([]);
 });
 
-test("CloudStream muestra sus fuentes oficiales y reproduce archivos licenciados de Internet Archive", async ({ page }) => {
-  const plugins = [
-    "DailymotionProvider",
-    "InternetArchiveProvider",
-    "InvidiousProvider",
-    "TwitchProvider",
-    "YoutubeProvider"
-  ].map((internalName, index) => ({
-    internalName,
-    name: internalName,
-    description: "Proveedor oficial de prueba",
-    version: index + 1,
-    status: 1
-  }));
-
-  await page.route("https://raw.githubusercontent.com/recloudstream/extensions/master/repo.json", route =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      name: "Cloudstream providers repository",
-      pluginLists: ["https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json"]
-    }) })
-  );
-  await page.route("https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json", route =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify(plugins) })
-  );
-  await page.route("https://archive.org/advancedsearch.php**", route =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      response: {
-        numFound: 1,
-        docs: [{
-          identifier: "cloudstream-test-film",
+test("XuperTV unifica las vistas previas y valida los videos antes de reproducir", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.route("**/api/xupertv/catalog**", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("action") === "resolve") {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "cloudstream-test-film",
+          title: "Película de prueba",
+          streamUrl: "https://archive.org/download/cloudstream-test-film/pelicula-prueba.mp4",
+          durationSeconds: 5400,
+          runtime: "1 h 30 min",
+          licenseLabel: "CC BY 4.0",
+          fileSize: 640000000,
+          format: "MPEG4"
+        })
+      });
+    }
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        total: 1,
+        page: 1,
+        hasMore: false,
+        verified: 1,
+        items: [{
+          id: "cloudstream-test-film",
           title: "Película de prueba",
           year: "1930",
           language: "Spanish",
-          licenseurl: "https://creativecommons.org/licenses/by/4.0/"
+          runtime: "1 h 30 min",
+          durationSeconds: 5400,
+          description: "Video completo de prueba.",
+          licenseLabel: "CC BY 4.0",
+          poster: "https://archive.org/services/img/cloudstream-test-film",
+          pageUrl: "https://archive.org/details/cloudstream-test-film"
         }]
-      }
-    }) })
-  );
-  await page.route("https://archive.org/metadata/cloudstream-test-film", route =>
-    route.fulfill({ contentType: "application/json", body: JSON.stringify({
-      metadata: {
-        title: "Película de prueba",
-        licenseurl: "https://creativecommons.org/licenses/by/4.0/"
-      },
-      files: [{ name: "pelicula-prueba.mp4", source: "original", format: "MPEG4" }]
-    }) })
-  );
+      })
+    });
+  });
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -95,22 +90,25 @@ test("CloudStream muestra sus fuentes oficiales y reproduce archivos licenciados
   });
 
   await page.locator('[data-go-screen="cloudstream"]').click();
-  await expect(page.locator(".xcs-plugin-card")).toHaveCount(5);
-  await expect(page.locator(".xcs-archive-card")).toHaveCount(1);
-  await expect(page.locator(".xcs-archive-card strong")).toHaveText("Película de prueba");
+  await expect(page.locator(".xcs-unified")).toBeVisible();
+  await expect(page.locator(".xcs-media-card").filter({ hasText: "Película de prueba" })).toHaveCount(1);
+  await expect(page.locator(".xcs-media-card").filter({ hasText: "Quién Mató a Bruce Lee" })).toHaveCount(1);
+  await expect(page.locator(".xcs-plugin-card")).toHaveCount(0);
 
   await page.evaluate(() => {
     window.__cloudStreamTestPlayback = null;
-    window.mediaChafaTV.playUrl = async (url, title, group) => {
-      window.__cloudStreamTestPlayback = { url, title, group };
+    window.mediaChafaTV.playUrl = async (url, title, group, options) => {
+      window.__cloudStreamTestPlayback = { url, title, group, options };
     };
     window.mediaChafaTV.onTracksChanged = () => {};
     window.mediaChafaTV.stop = async () => {};
   });
-  await page.locator('[data-ia-play="cloudstream-test-film"]').click();
+  await page.locator('[data-cloud-play="movie:archive:cloudstream-test-film"]').click();
   await page.waitForFunction(() => Boolean(window.__cloudStreamTestPlayback));
   const playback = await page.evaluate(() => window.__cloudStreamTestPlayback);
   expect(playback.url).toBe("https://archive.org/download/cloudstream-test-film/pelicula-prueba.mp4");
   expect(playback.title).toBe("Película de prueba");
+  expect(playback.options.minimumDurationSeconds).toBe(180);
   await expect(page.locator("#xcat-player")).toBeVisible();
+  expect(pageErrors).toEqual([]);
 });
