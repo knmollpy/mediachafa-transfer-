@@ -1723,3 +1723,29 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
     display: none !important;
   }
 }
+
+
+/* Video inmersivo: no mostrar nunca la pantalla de giro por encima del video. */
+#xupertv-root.is-video-fullscreen .xcat-rotate-hint {
+  display: none !important;
+}
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit {
+  display: flex !important;
+}
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit {
+  position: fixed !important;
+  top: max(12px, env(safe-area-inset-top)) !important;
+  left: max(12px, env(safe-area-inset-left)) !important;
+  z-index: 2147483647 !important;
+  min-height: 42px !important;
+  padding: 9px 14px !important;
+  border: 1px solid rgba(130,199,255,.55) !important;
+  border-radius: 11px !important;
+  background: rgba(3,15,31,.86) !important;
+  color: #eff8ff !important;
+  box-shadow: 0 8px 28px rgba(0,0,0,.45) !important;
+  font: 800 12px Manrope,sans-serif !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  cursor: pointer;
+}

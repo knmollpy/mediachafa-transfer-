@@ -961,7 +961,7 @@
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
-      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><button class="xcat-immersive-exit" type="button" data-system-action="exit" aria-label="Salir de Xuper TV">‹ Volver a MediaChafa</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'<div class="xcat-rotate-hint"><div><span>↻</span><strong>Gir&aacute; el tel&eacute;fono</strong><small>knmollpy está diseñado para verse en horizontal.</small><button class="xcat-primary xcat-rotate-action" type="button" data-toggle-fullscreen>Activar pantalla horizontal</button></div></div></div><button class="xcat-immersive-exit" type="button" data-system-action="fullscreen-exit" aria-label="Salir de pantalla completa">‹ Volver al reproductor</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
@@ -1215,18 +1215,18 @@
     panel.hidden=false;
   }
   function syncFullscreenButton() {
-    const active=document.fullscreenElement===root;
-    root.classList.toggle("is-fullscreen",active);
-    if(!active&&!state.playbackImmersive)root.classList.remove("is-video-fullscreen");
+    const nativeFullscreen=document.fullscreenElement===root;
+    const active=Boolean(state.playbackImmersive||nativeFullscreen);
+    root.classList.toggle("is-fullscreen",nativeFullscreen);
+    root.classList.toggle("is-video-fullscreen",Boolean(state.playbackImmersive));
     const button=$("xcat-fullscreen-button");
-    if(button){button.textContent=active?"⤢ Salir":"⛶ Horizontal";button.setAttribute("aria-pressed",String(active));}
+    if(button){button.textContent=active?"⤢ Volver":"⛶ Pantalla completa";button.setAttribute("aria-pressed",String(active));}
+    const videoButton=root.querySelector(".xcat-player-fullscreen");
+    if(videoButton)videoButton.setAttribute("aria-pressed",String(active));
   }
   function enterPlaybackFullscreen() {
     if(!root)return false;
-    state.playbackImmersive=false;
-    root.classList.remove("is-video-fullscreen");
-    document.documentElement.classList.remove("xcat-video-lock");
-    document.body.classList.remove("xcat-video-lock");
+    // Al cambiar de canal no se debe cerrar el modo inmersivo si ya estaba activo.
     if(!state.immersiveHistoryGuard){
       try{history.pushState({xuperTvInline:true},"",location.href);state.immersiveHistoryGuard=true;}catch(_error){}
     }
@@ -1236,17 +1236,52 @@
     if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
     void stopPlaybackInPlace();
   }
-  async function toggleXuperFullscreen() {
+  async function exitPlaybackFullscreen() {
+    state.playbackImmersive=false;
+    root.classList.remove("is-video-fullscreen");
+    document.documentElement.classList.remove("xcat-video-lock");
+    document.body.classList.remove("xcat-video-lock");
     if(document.fullscreenElement===root){
-      try{await document.exitFullscreen();}catch(error){setStatus("No se pudo cerrar la pantalla completa.");}
+      try{await document.exitFullscreen();}catch(_error){}
+    }
+    try{
+      if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();
+    }catch(_error){}
+    syncFullscreenButton();
+  }
+  async function toggleXuperFullscreen() {
+    const active=state.playbackImmersive||document.fullscreenElement===root||root.classList.contains("is-video-fullscreen");
+    if(active){
+      await exitPlaybackFullscreen();
       return;
     }
-    if(!root.requestFullscreen){setStatus("Este navegador no permite pantalla completa; Xuper TV sigue disponible en esta ventana.");return;}
+
+    // Activar primero el diseño inmersivo para que la guía de giro nunca tape
+    // la señal durante la transición a pantalla completa.
+    state.playbackImmersive=true;
+    root.classList.add("is-video-fullscreen");
+    document.documentElement.classList.add("xcat-video-lock");
+    document.body.classList.add("xcat-video-lock");
+
+    let nativeRequest=null;
+    if(root.requestFullscreen){
+      try{nativeRequest=root.requestFullscreen({navigationUI:"hide"});}
+      catch(_error){
+        try{nativeRequest=root.requestFullscreen();}
+        catch(_ignored){nativeRequest=null;}
+      }
+    }
+    if(nativeRequest){
+      try{await nativeRequest;}
+      catch(_error){
+        // El CSS inmersivo sigue funcionando cuando el navegador no autoriza
+        // Fullscreen API (por ejemplo, ciertos WebViews móviles).
+      }
+    }
     try{
-      try{await root.requestFullscreen({navigationUI:"hide"});}
-      catch(_error){await root.requestFullscreen();}
-      try{if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)await window.screen.orientation.lock("landscape");}catch(_error){}
-    }catch(error){setStatus("No se pudo activar pantalla completa. Podés seguir usando Xuper TV en esta ventana.");}
+      if(window.screen&&window.screen.orientation&&window.screen.orientation.lock)
+        await window.screen.orientation.lock("landscape");
+    }catch(_error){}
     syncFullscreenButton();
   }
   async function playDetail(item) {
@@ -1646,6 +1681,11 @@
           setStatus(enabled?"Accesibilidad activada: controles y textos ampliados.":"Accesibilidad desactivada.");
           return;
         }
+        if(action==="fullscreen-exit"){
+          event.preventDefault();event.stopPropagation();
+          void exitPlaybackFullscreen();
+          return;
+        }
         if(action==="exit"){
           exitToMediaChafa(event);
           return;
@@ -1790,7 +1830,18 @@
     renderShell();
     startSystemStatus();
     bindRoot();
-    document.addEventListener("fullscreenchange",()=>{syncFullscreenButton();if(document.fullscreenElement!==root&&!state.playbackImmersive){try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}}});
+    document.addEventListener("fullscreenchange",()=>{
+      // Si el usuario usa el botón nativo del navegador para salir, restaurar el
+      // reproductor normal sin detener el canal.
+      if(document.fullscreenElement!==root&&state.playbackImmersive){
+        state.playbackImmersive=false;
+        root.classList.remove("is-video-fullscreen");
+        document.documentElement.classList.remove("xcat-video-lock");
+        document.body.classList.remove("xcat-video-lock");
+        try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}
+      }
+      syncFullscreenButton();
+    });
     document.addEventListener("keydown",event=>{
       if(event.key!=="Escape"&&event.key!=="Backspace")return;
       const target=event.target;
