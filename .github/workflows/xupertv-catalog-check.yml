@@ -1,0 +1,44 @@
+name: XuperTV catalog checks
+
+on:
+  pull_request:
+    paths:
+      - "index.html"
+      - "app-source/xupertv/**"
+      - ".github/workflows/xupertv-catalog-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "app-source/xupertv/**"
+      - ".github/workflows/xupertv-catalog-check.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check browser player and catalog JavaScript
+        run: |
+          node --check app-source/xupertv/tv.js
+          node --check app-source/xupertv/catalog.js
+
+  mobile-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright
+        working-directory: app-source
+        run: npm install --no-save --package-lock=false @playwright/test@1.65.0
+      - name: Install Chromium
+        working-directory: app-source
+        run: npx playwright install --with-deps chromium
+      - name: Test XuperTV mobile catalog only
+        working-directory: app-source
+        run: npx playwright test e2e/xupertv-catalog.spec.js
