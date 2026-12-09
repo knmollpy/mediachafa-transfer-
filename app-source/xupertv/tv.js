@@ -401,7 +401,7 @@
         if (video.canPlayType("application/vnd.apple.mpegurl")) {
           video.src = channel.url;
         } else {
-          const Hls = await loadScript(["https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"], "Hls");
+          const Hls = window.Hls || await loadScript(["https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js", "https://unpkg.com/hls.js@1.7.4/dist/hls.min.js"], "Hls");
           if (!Hls || !Hls.isSupported()) throw new Error("Este navegador no ofrece soporte HLS compatible.");
           const profile=channel.bufferProfile||"balanced";
           const light=state.lowResource||profile==="light";
