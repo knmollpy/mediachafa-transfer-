@@ -619,6 +619,7 @@
           bufferProfile:options.bufferProfile||"balanced"
         });
       },
+      parsePlaylist(text, baseUrl) { return parseM3U(text, baseUrl); },
       loadPlaylist,
       getChannels() { return state.channels.slice(); },
       getTracks,
