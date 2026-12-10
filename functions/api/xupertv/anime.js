@@ -83,8 +83,9 @@ export async function onRequestGet({ request }) {
   let lastStatus = 0;
   let lastError = null;
   const timeoutMs = isStream ? 22000 : 12000;
+  const maxAttempts = isStream ? 3 : 2;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const target = new URL(routePath, ADDON_BASE);
       if (target.origin !== ADDON_BASE) return json({ error: "Origen Anime no permitido." }, 403);
@@ -101,7 +102,7 @@ export async function onRequestGet({ request }) {
       if (!upstream.ok) {
         lastStatus = upstream.status;
         const detail = "La fuente Anime respondió HTTP " + upstream.status + ".";
-        if (retryableStatus(upstream.status) && attempt === 0) {
+        if (retryableStatus(upstream.status) && attempt < maxAttempts - 1) {
           await wait(350);
           continue;
         }
@@ -119,8 +120,8 @@ export async function onRequestGet({ request }) {
       } catch {
         lastError = "La fuente Anime devolvió una respuesta que no es JSON válido.";
         lastStatus = 502;
-        if (attempt === 0) {
-          await wait(250);
+        if (attempt < maxAttempts - 1) {
+          await wait(250 + attempt * 200);
           continue;
         }
         break;
@@ -130,8 +131,10 @@ export async function onRequestGet({ request }) {
       return json(data);
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
-      if (attempt === 0) {
-        await wait(350);
+      const timedOut = /timeout|timed out|aborted/i.test(String(lastError || ""));
+      const retryLimit = timedOut ? Math.min(2, maxAttempts) : maxAttempts;
+      if (attempt + 1 < retryLimit) {
+        await wait(300 + attempt * 250);
         continue;
       }
     }
