@@ -364,3 +364,86 @@ test("XuperTV video fullscreen llena el marco y muestra solo una X pequeña para
   await close.click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(el => !el.classList.contains("is-video-fullscreen"))).toBe(true);
 });
+
+
+test("Anime: ficha estable, reintento del servidor y botón visible que reproduce dentro de Xuper TV", async ({ page }) => {
+  const pageErrors = [];
+  let streamAttempts = 0;
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 844, height: 390 });
+
+  await page.route("**/api/xupertv/anime**", async route => {
+    const path = new URL(route.request().url()).searchParams.get("path") || "";
+    if (path.startsWith("/catalog/series/animeav1")) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ metas: [{
+          id: "mock-anime", type: "series", name: "Anime de prueba",
+          poster: "https://image.example.test/anime.jpg"
+        }] })
+      });
+    }
+    if (path.startsWith("/catalog/")) {
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ metas: [] }) });
+    }
+    if (path === "/meta/series/mock-anime.json") {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ meta: {
+          id: "mock-anime", name: "Anime de prueba",
+          videos: [{ id: "episode-1", title: "Episodio 1" }]
+        } })
+      });
+    }
+    if (path.includes("/stream/series/episode-1.json")) {
+      streamAttempts++;
+      if (streamAttempts === 1) {
+        return route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "La fuente de anime respondió HTTP 503." })
+        });
+      }
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ streams: [{
+          name: "AnimeAV1\nMP4Upload",
+          externalUrl: "https://www.mp4upload.com/embed-test123.html"
+        }] })
+      });
+    }
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Ruta de prueba no esperada." }) });
+  });
+  await page.route("https://pigamer37.alwaysdata.net/**", route =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Proveedor temporalmente no disponible." }) })
+  );
+  await page.route("https://www.mp4upload.com/**", route =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "<html><body>Embed de prueba</body></html>" })
+  );
+
+  await openXuperTV(page);
+  await page.locator('[data-go-screen="anime"]').click();
+  const animeCard = page.locator('[data-open-item="series:anime-provider:animeav1:mock-anime"]');
+  await expect(animeCard).toBeVisible();
+  await animeCard.click();
+
+  const detail = page.locator("#xcat-detail");
+  await expect(detail).toContainText("Cargando capítulos…");
+  await expect(detail).not.toContainText("Cargando temporadas");
+  const play = detail.locator("[data-anime-play-selected-stream]");
+  await expect(play).toBeVisible();
+  await expect(detail.locator("[data-anime-retry-stream]")).toBeVisible();
+  await expect(play).toBeDisabled();
+
+  await detail.locator("[data-anime-retry-stream]").click();
+  await expect(play).toBeEnabled();
+  await expect(play).toContainText("Reproducir");
+  await play.click();
+
+  const embed = page.locator(".xcat-player-frame iframe.xcat-anime-embed");
+  await expect(embed).toBeAttached();
+  await expect(embed).toHaveAttribute("src", "https://www.mp4upload.com/embed-test123.html");
+  expect(streamAttempts).toBe(2);
+  expect(pageErrors).toEqual([]);
+});
