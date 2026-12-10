@@ -14,7 +14,8 @@ function allowedPath(path) {
   const configuredExternalStream = path.startsWith("/externalStreams=true/stream/");
   const routePath = configuredExternalStream ? path.slice("/externalStreams=true".length) : path;
   if (configuredExternalStream && !routePath.startsWith("/stream/")) return false;
-  return /^\\/(?:catalog|meta|stream)\\/(?:series|movie)\\/[A-Za-z0-9._~:%|=&+\\-]+\\.json$/i.test(routePath);
+  const routePattern = new RegExp("^/(?:catalog|meta|stream)/(?:series|movie)/[A-Za-z0-9._~:%|=&+-]+[.]json$", "i");
+  return routePattern.test(routePath);
 }
 
 export async function onRequestGet({ request }) {
