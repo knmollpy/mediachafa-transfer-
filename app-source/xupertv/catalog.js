@@ -255,9 +255,10 @@
       '<div class="xcat-row-head"><div><small>Acceso directo a otras fuentes no integradas</small></div><div class="xcat-row-head">'+external+'</div></div></section>';
   }
 
-  async function openAnimeProviderDetail(item) {
+  async function openAnimeProviderDetail(item, requestId) {
     const path="/meta/"+encodeURIComponent(item.type)+"/"+encodeURIComponent(item.animeProviderId)+".json";
     const response=await animeProviderRequest(path);
+    if(requestId!==undefined&&(requestId!==state.detailRequestId||!state.detail||itemKey(state.detail)!==itemKey(item)))return;
     if(!response||!response.meta||!response.meta.id)throw new Error("La fuente no devolvió la ficha de este anime.");
     const meta=response.meta;
     state.detail=Object.assign({},item,{
@@ -344,32 +345,66 @@
     else if (state.animeStreamError) status = '<div class="xcat-anime-stream-error">' + esc(state.animeStreamError) + '</div>';
     else if (!buttons) status = '<div class="xcat-anime-stream-status">Todavía no se encontraron reproductores para este capítulo.</div>';
     else status = '<div class="xcat-anime-stream-status">' + choices.length + ' reproductores disponibles · priorizados según idioma y subtítulos</div>';
-    const play = choices.length
-      ? '<button type="button" class="xcat-primary" data-anime-play-selected-stream ' + (state.animeStreamBusy ? 'disabled' : '') + '>▶ Reproducir</button>'
-      : '';
     return '<div class="xcat-anime-stream-choices">' + status +
-      (buttons ? '<div class="xcat-anime-player-list">' + buttons + '</div>' : '') +
-      (play ? '<div class="xcat-anime-stream-play">' + play + '</div>' : '') + '</div>';
+      (buttons ? '<div class="xcat-anime-player-list">' + buttons + '</div>' : '') + '</div>';
   }
 
   function refreshAnimeStreamChoicesInPlace() {
     const section = root.querySelector(".xcat-anime-selection");
-    if (!section) return;
+    if (!section) {
+      syncAnimePlayAction();
+      return;
+    }
     const current = section.querySelector(".xcat-anime-stream-choices");
     const html = renderAnimeStreamChoices(state.animeStreamEpisodeId);
     if (!html) {
       if (current) current.remove();
+      syncAnimePlayAction();
       return;
     }
     const template = document.createElement("template");
     template.innerHTML = html;
     const fresh = template.content.firstElementChild;
-    if (!fresh) return;
+    if (!fresh) {
+      syncAnimePlayAction();
+      return;
+    }
     if (current) {
-      // Conserva el contenedor y el alto de la ficha; solo cambia el contenido de la lista.
       current.innerHTML = fresh.innerHTML;
     } else {
       section.appendChild(fresh);
+    }
+    syncAnimePlayAction();
+  }
+
+  function syncAnimePlayAction() {
+    const controls = root.querySelector(".xcat-anime-play-controls");
+    if (!controls) return;
+    const button = controls.querySelector("[data-anime-play-selected-stream]");
+    const retry = controls.querySelector("[data-anime-retry-stream]");
+    const status = controls.querySelector(".xcat-anime-play-status");
+    const stream = state.animeStreamChoices[state.animeStreamSelectedIndex];
+    const ready = Boolean(stream && !state.animeStreamBusy);
+    if (button) {
+      button.disabled = !ready;
+      button.textContent = state.animeStreamBusy
+        ? "Buscando reproductores…"
+        : ready ? "▶ Reproducir" : "Reproductor no disponible";
+      button.setAttribute("aria-busy", String(state.animeStreamBusy));
+    }
+    if (retry) retry.hidden = !(state.animeStreamError && !state.animeStreamBusy);
+    if (status) {
+      if (state.animeStreamBusy) {
+        status.textContent = "Buscando reproductores para el capítulo seleccionado…";
+      } else if (state.animeStreamError) {
+        status.textContent = state.animeStreamError;
+      } else if (stream) {
+        const lines = String(stream.name || "").split(String.fromCharCode(10)).map(part => part.trim()).filter(Boolean);
+        const label = lines.length > 1 ? lines[1] : (lines[0] || "Servidor seleccionado");
+        status.textContent = "Seleccionado: " + label + " · " + animeStreamLanguage(stream);
+      } else {
+        status.textContent = "Esperando las opciones de reproducción…";
+      }
     }
   }
 
@@ -521,7 +556,7 @@
     screen:"live", movies:[], series:[], searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
-    detailError:"", seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
+    detailError:"", detailRequestId:0, seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
 
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
@@ -678,7 +713,7 @@
     }
   }
   function setScreen(screen) {
-    state.screen=screen;state.detail=null;state.genre="all";
+    state.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
     // La reproducción oculta el catálogo para priorizar el video. Al elegir
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
@@ -2040,45 +2075,72 @@ async function activateVideoFullscreen() {
     return FREE_CATALOG.concat(state.animeProviderItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(x=>itemKey(x)===key);
   }
   async function openDetail(item) {
-    if(!state.detail) {
-      const portraitMobile=Boolean(window.matchMedia&&window.matchMedia("(max-width:760px) and (orientation:portrait)").matches);
-      const alreadyFullscreen=Boolean(root.classList.contains("is-fullscreen")||document.fullscreenElement===root);
-      state.detailFullscreenOwned=portraitMobile&&!alreadyFullscreen;
-      if(state.detailFullscreenOwned)void activateXuperFullscreen();
+    const requestId = ++state.detailRequestId;
+    if (!state.detail) {
+      const portraitMobile = Boolean(window.matchMedia && window.matchMedia("(max-width:760px) and (orientation:portrait)").matches);
+      const alreadyFullscreen = Boolean(root.classList.contains("is-fullscreen") || document.fullscreenElement === root);
+      state.detailFullscreenOwned = portraitMobile && !alreadyFullscreen;
+      state.detail = item;
+      if (state.detailFullscreenOwned) await activateXuperFullscreen();
     }
+    if (requestId !== state.detailRequestId) return;
     cancelAnimeStreamLookup();
-    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";
-    state.detailTab=item.type==="series"?"episodes":"similar";
-    state.detailPrefs={audio:"auto",subtitles:"auto",buffer:"balanced"};
-    state.animeStreamEpisodeId="";state.animeStreamChoices=[];state.animeStreamSelectedIndex=-1;state.animeStreamError="";state.animeStreamBusy=false;
+    state.detail = item;
+    state.detailBusy = true;
+    state.detailError = "";
+    state.seriesInfo = null;
+    state.season = "";
+    state.seriesEpisodeId = "";
+    state.detailTab = item.type === "series" ? "episodes" : "similar";
+    state.detailPrefs = {audio:"auto",subtitles:"auto",buffer:"balanced"};
+    state.animeStreamEpisodeId = "";
+    state.animeStreamChoices = [];
+    state.animeStreamSelectedIndex = -1;
+    state.animeStreamError = "";
+    state.animeStreamBusy = false;
     renderDetail();
     try {
-      if(item.animeProvider) {
-        await openAnimeProviderDetail(item);
-      } else if(item.pelisflixSlug) {
-        const url=new URL("/api/xupertv/peliculasflix",location.origin);
-        url.searchParams.set("action","detail");url.searchParams.set("slug",item.pelisflixSlug);
-        const data=await fetchJson(url.href);
-        if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
-        state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
-      } else if(item.source==="Tu servidor"&&state.xtream&&item.providerData) {
-        if(item.type==="series") {
-          const data=await xtreamGet("get_series_info",{series_id:item.providerData.providerId});
-          state.seriesInfo=data||null;state.detail=enrichDetail(item,data&&data.info||{});
+      if (item.animeProvider) {
+        await openAnimeProviderDetail(item, requestId);
+        return;
+      } else if (item.pelisflixSlug) {
+        const url = new URL("/api/xupertv/peliculasflix", location.origin);
+        url.searchParams.set("action", "detail");
+        url.searchParams.set("slug", item.pelisflixSlug);
+        const data = await fetchJson(url.href);
+        if (requestId !== state.detailRequestId) return;
+        if (!data || !data.slug) throw new Error("No se encontró la ficha en PeliculasFlix.");
+        state.detail = Object.assign({}, item, data, {type:"movie", pelisflixSlug:item.pelisflixSlug});
+      } else if (item.source === "Tu servidor" && state.xtream && item.providerData) {
+        if (item.type === "series") {
+          const data = await xtreamGet("get_series_info", {series_id:item.providerData.providerId});
+          if (requestId !== state.detailRequestId) return;
+          state.seriesInfo = data || null;
+          state.detail = enrichDetail(item, data && data.info || {});
         } else {
-          const data=await xtreamGet("get_vod_info",{vod_id:item.providerData.providerId});
-          state.detail=enrichDetail(item,Object.assign({},data&&data.info||{},data&&data.movie_data||{}));
-          state.detail.movieData=data&&data.movie_data||item.providerData;
+          const data = await xtreamGet("get_vod_info", {vod_id:item.providerData.providerId});
+          if (requestId !== state.detailRequestId) return;
+          state.detail = enrichDetail(item, Object.assign({}, data && data.info || {}, data && data.movie_data || {}));
+          state.detail.movieData = data && data.movie_data || item.providerData;
         }
-      } else if(item.imdbId) {
-        const data=await fetchJson(CINEMETA+"/meta/"+item.type+"/"+encodeURIComponent(item.imdbId)+".json");
-        if(data&&data.meta)state.detail=Object.assign({},item,fromMeta(data.meta,item.type));
+      } else if (item.imdbId) {
+        const data = await fetchJson(CINEMETA + "/meta/" + item.type + "/" + encodeURIComponent(item.imdbId) + ".json");
+        if (requestId !== state.detailRequestId) return;
+        if (data && data.meta) state.detail = Object.assign({}, item, fromMeta(data.meta, item.type));
       }
-      state.detailBusy=false;renderDetail();
-    } catch(error){state.detailBusy=false;state.detailError=error.message||"No se pudo cargar la ficha.";renderDetail();}
+      if (requestId !== state.detailRequestId) return;
+      state.detailBusy = false;
+      renderDetail();
+    } catch (error) {
+      if (requestId !== state.detailRequestId) return;
+      state.detailBusy = false;
+      state.detailError = error.message || "No se pudo cargar la ficha.";
+      renderDetail();
+    }
   }
   function closeDetail() {
     const restoreFullscreen=state.detailFullscreenOwned;
+    state.detailRequestId++;
     cancelAnimeStreamLookup();
     state.detailFullscreenOwned=false;state.detail=null;state.detailBusy=false;state.detailError="";
     const panel=$("xcat-detail");if(panel){panel.classList.add("hidden");panel.innerHTML="";}
@@ -2262,6 +2324,12 @@ async function activateVideoFullscreen() {
         void loadAnimeProviderCatalog(true);
         return;
       }
+      if(button.hasAttribute("data-anime-retry-stream")){
+        const item=state.detail;
+        const episode=item&&(item.videos||[]).find(entry=>String(entry.id)===String(state.animeStreamEpisodeId));
+        if(item&&episode)void playAnimeProviderEpisode(item,episode);
+        return;
+      }
       if(button.dataset.animeSelectStream!==undefined){
         state.animeStreamSelectedIndex=Number(button.dataset.animeSelectStream);
         refreshAnimeStreamChoicesInPlace();
@@ -2405,14 +2473,24 @@ async function activateVideoFullscreen() {
       ...(Array.isArray(item.genres) ? item.genres.slice(0, 3) : [])].filter(Boolean);
 
     let play = "";
-    if (item.freeVideoId) play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
-    else if (item.pelisflixSlug) play = pelisflixDirect
-      ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
-      : '<span class="xcat-detail-hint">Este título no ofrece un archivo directo compatible.</span>';
-    else if (item.animeProvider && animeVideos.length)
-      play = '<span class="xcat-detail-hint">Elegí el capítulo, el idioma y los subtítulos; después tocá Reproducir.</span>';
-    else if (available && !isSeries) play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
-    else if (!available) play = '<button class="xcat-secondary" type="button" data-open-source>＋ Conectar fuente</button>';
+    if (item.animeProvider && animeVideos.length) {
+      play = '<div class="xcat-anime-play-controls">' +
+        '<button type="button" class="xcat-primary xcat-anime-play-action" data-anime-play-selected-stream disabled>▶ Buscando reproductores…</button>' +
+        '<button type="button" class="xcat-secondary xcat-anime-retry-action" data-anime-retry-stream hidden>↻ Reintentar</button>' +
+        '<small class="xcat-anime-play-status" role="status" aria-live="polite">Esperando las opciones de reproducción…</small></div>';
+    } else if (item.animeProvider) {
+      play = '<span class="xcat-detail-hint">Cargando capítulos…</span>';
+    } else if (item.freeVideoId) {
+      play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
+    } else if (item.pelisflixSlug) {
+      play = pelisflixDirect
+        ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
+        : '<span class="xcat-detail-hint">Este título no ofrece un archivo directo compatible.</span>';
+    } else if (available && !isSeries) {
+      play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
+    } else if (!available) {
+      play = '<button class="xcat-secondary" type="button" data-open-source>＋ Conectar fuente</button>';
+    }
 
     let episodesHtml = "";
     if (item.animeProvider && animeVideos.length) {
@@ -2427,7 +2505,7 @@ async function activateVideoFullscreen() {
           esc(episode.title || ("Episodio " + (episode.episode || episode.number || index + 1))) + '</option>').join("") +
         '</select></div><div class="xcat-anime-current">' + esc(selected.title || item.title) + '</div>' +
         renderAnimeStreamChoices(selected.id) + '</section>';
-    } else if (isSeries && !item.freeVideoId) {
+    } else if (isSeries && !item.freeVideoId && !item.animeProvider) {
       const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
       const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
       if (!state.season && seasons.length) state.season = seasons[0];
@@ -2507,6 +2585,7 @@ async function activateVideoFullscreen() {
           '<div class="xcat-detail-foot">' + esc(note) + '</div>' +
         '</section></section>';
     panel.classList.remove("hidden");
+    syncAnimePlayAction();
   }
   function init() {
     renderShell();
