@@ -314,3 +314,46 @@ test("XuperTV usa MPEG-TS para señales Xtream .ts en lugar de reproducir sólo 
   expect(playback.attached).toBe(true);
   expect(playback.videoPlayCalled).toBe(true);
 });
+
+
+test("XuperTV video fullscreen llena el marco y muestra solo una X pequeña para volver", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openXuperTV(page);
+  await page.evaluate(() => {
+    const root = document.querySelector("#xupertv-root");
+    const player = root?.querySelector("#xcat-player");
+    player?.classList.remove("is-idle");
+    player?.classList.add("is-playing");
+  });
+  const expand = page.locator(".xcat-player-frame > .xcat-player-fullscreen");
+  await expect(expand).toBeVisible();
+  await expand.click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(el => el.classList.contains("is-video-fullscreen"))).toBe(true);
+  const geometry = await page.evaluate(() => {
+    const rect = el => {
+      const r = el.getBoundingClientRect();
+      return { width: r.width, height: r.height };
+    };
+    return {
+      viewport: { width: innerWidth, height: innerHeight },
+      frame: rect(document.querySelector(".xcat-player-frame")),
+      video: rect(document.querySelector(".xcat-player-frame > video"))
+    };
+  });
+  expect(Math.abs(geometry.frame.width - geometry.viewport.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(geometry.frame.height - geometry.viewport.height)).toBeLessThanOrEqual(2);
+  expect(Math.abs(geometry.video.width - geometry.viewport.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(geometry.video.height - geometry.viewport.height)).toBeLessThanOrEqual(2);
+  const close = page.locator(".xcat-immersive-exit");
+  await expect(close).toHaveText("×");
+  await expect(close).toBeVisible();
+  const closeSize = await close.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return { width: r.width, height: r.height, right: innerWidth-r.right };
+  });
+  expect(closeSize.width).toBeLessThanOrEqual(36);
+  expect(closeSize.height).toBeLessThanOrEqual(36);
+  expect(closeSize.right).toBeLessThanOrEqual(12);
+  await close.click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(el => !el.classList.contains("is-video-fullscreen"))).toBe(true);
+});
