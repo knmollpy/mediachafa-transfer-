@@ -2229,3 +2229,12 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-detail-tab-content{padding:6px 7px!important}
   #xupertv-root .xcat-episode-list{grid-template-columns:1fr!important}
 }
+
+/* Catálogo Anime unificado: estado de las fuentes y paginación dentro de la misma lista. */
+#xupertv-root .xcat-anime-status{
+  margin:0 0 12px;padding:10px 12px;border:1px solid var(--xcat-line);
+  border-radius:10px;background:rgba(7,19,37,.65);color:#9ab7d0;
+  font-size:10px;line-height:1.5;
+}
+#xupertv-root .xcat-anime-status .xcat-link-button{margin-left:8px}
+#xupertv-root .xcat-anime-more{display:flex;justify-content:center;padding:8px 0 24px}
