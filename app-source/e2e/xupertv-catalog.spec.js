@@ -442,6 +442,29 @@ test("Anime: ficha estable, reintento del servidor y botón visible que reproduc
   const selection = detail.locator(".xcat-anime-selection");
   await expect(selection.locator(".xcat-anime-player-choice")).toHaveCount(1);
   await expect(selection.locator("[data-anime-play-selected-stream]")).toBeVisible();
+  await page.evaluate(() => {
+    const node = document.querySelector("#xcat-detail .xcat-anime-stream-choices");
+    window.__xuperChoiceNode = node;
+    const rect = node.getBoundingClientRect();
+    window.__xuperChoiceSize = { width: rect.width, height: rect.height };
+  });
+  await detail.locator("#xcat-detail-audio").selectOption("es-419");
+  await detail.locator("#xcat-detail-subtitles").selectOption("es");
+  await detail.locator("#xcat-detail-buffer").selectOption("compatibility");
+  const choiceStability = await page.evaluate(() => {
+    const node = document.querySelector("#xcat-detail .xcat-anime-stream-choices");
+    const rect = node.getBoundingClientRect();
+    return {
+      sameNode: node === window.__xuperChoiceNode,
+      width: rect.width,
+      height: rect.height,
+      previousWidth: window.__xuperChoiceSize.width,
+      previousHeight: window.__xuperChoiceSize.height
+    };
+  });
+  expect(choiceStability.sameNode).toBe(true);
+  expect(Math.abs(choiceStability.width - choiceStability.previousWidth)).toBeLessThanOrEqual(1);
+  expect(Math.abs(choiceStability.height - choiceStability.previousHeight)).toBeLessThanOrEqual(1);
   const playOrder = await selection.evaluate(node => {
     const servers = node.querySelector(".xcat-anime-player-list");
     const action = node.querySelector(".xcat-anime-play-controls");
@@ -455,4 +478,32 @@ test("Anime: ficha estable, reintento del servidor y botón visible que reproduc
   await expect(embed).toHaveAttribute("src", "https://www.mp4upload.com/embed-test123.html");
   expect(streamAttempts).toBe(2);
   expect(pageErrors).toEqual([]);
+});
+
+
+test("Xuper TV entra automáticamente en modo horizontal y elimina el botón manual", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => {
+    Element.prototype.requestFullscreen = function() {
+      window.__xuperAutoFullscreenTarget = this.id;
+      return Promise.reject(new Error("Fullscreen bloqueado en esta prueba"));
+    };
+    try {
+      const orientation = Object.getPrototypeOf(screen.orientation);
+      Object.defineProperty(orientation, "lock", {
+        configurable: true,
+        value: () => Promise.reject(new Error("Orientación bloqueada en esta prueba"))
+      });
+    } catch {}
+  });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => {
+    document.querySelector("#login")?.classList.add("hidden");
+    document.querySelector("#app")?.classList.remove("hidden");
+  });
+  await page.locator("#tv-tab").click({ force: true });
+  await expect(page.locator("#xupertv-root")).toHaveClass(/is-fullscreen/);
+  await expect(page.locator("#xupertv-root")).toHaveClass(/is-landscape-fallback/);
+  await expect(page.locator("#xupertv-root .xcat-player-landscape")).toHaveCount(0);
+  expect(await page.evaluate(() => window.__xuperAutoFullscreenTarget)).toBe("xupertv-root");
 });
