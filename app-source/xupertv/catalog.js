@@ -274,11 +274,14 @@
     });
     state.detailBusy=false;
     state.seriesInfo=null;
-    state.animeStreamEpisodeId="";
+    const firstEpisode=(state.detail.videos||[]).find(video=>video&&video.id&&video.available!==false);
+    state.animeStreamEpisodeId=firstEpisode?String(firstEpisode.id):"";
     state.animeStreamChoices=[];
     state.animeStreamBusy=false;
     state.animeStreamError="";
     renderDetail();
+    // Mostrar servidores del primer capítulo por defecto; al cambiar el selector se consultan los del nuevo.
+    if(firstEpisode)void playAnimeProviderEpisode(state.detail,firstEpisode);
   }
 
   function animeStreamLanguage(stream) {
