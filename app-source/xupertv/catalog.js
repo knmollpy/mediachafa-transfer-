@@ -180,13 +180,13 @@
   }
 
   async function loadAnimeProviderCatalog(resetPage) {
-    if(state.animeProviderBusy)return;
     if(resetPage){
       state.animeProviderPage=1;
       state.animeProviderItems=[];
       state.animeProviderHasMore=false;
       state.animeProviderReady=false;
     }
+    const requestId=++state.animeProviderRequestId;
     state.animeProviderBusy=true;
     state.animeProviderError="";
     if(state.screen==="anime")renderContentOnly();
@@ -194,6 +194,7 @@
     const query=String(state.animeProviderQuery||"").trim();
     try {
       const results=await Promise.allSettled(selected.map(async provider=>{
+        try {
         let endpoint;
         if(query){
           const skip=(state.animeProviderPage-1)*provider.pageSize;
@@ -204,7 +205,12 @@
         const data=await fetchJson(endpoint);
         const metas=Array.isArray(data&&data.metas)?data.metas:[];
         return {provider,items:metas.map(meta=>animeProviderItem(meta,provider)).filter(Boolean),count:metas.length};
+        } catch(error) {
+          try { error.animeProviderLabel=provider.label; } catch(_error) {}
+          throw error;
+        }
       }));
+      if(requestId!==state.animeProviderRequestId)return;
       const successful=results.filter(result=>result.status==="fulfilled").map(result=>result.value);
       const errors=results.filter(result=>result.status==="rejected");
       const incoming=successful.flatMap(result=>result.items);
@@ -215,19 +221,22 @@
       state.animeProviderHasMore=Boolean(query&&successful.some(result=>result.count>=result.provider.pageSize));
       state.animeProviderReady=successful.length>0||state.animeProviderReady;
       if(!successful.length){
-        const failed=errors.map((result,index)=>selected[index]&&selected[index].label).filter(Boolean);
+        const failed=errors.map(result=>result.reason&&result.reason.animeProviderLabel).filter(Boolean);
         state.animeProviderError=failed.length
           ?"No se pudo consultar el estado de la web externa ("+failed.join(", ")+"). Probá nuevamente más tarde."
           :"Las fuentes externas no devolvieron resultados.";
       }else if(errors.length){
-        const failed=errors.map((result,index)=>selected[index]&&selected[index].label).filter(Boolean);
+        const failed=errors.map(result=>result.reason&&result.reason.animeProviderLabel).filter(Boolean);
         state.animeProviderError="No se pudo consultar el estado de "+(failed.join(", ")||"una fuente externa")+". Se muestran los animes que sí respondieron.";
       }
     }catch(error){
+      if(requestId!==state.animeProviderRequestId)return;
       state.animeProviderError=error&&error.message?error.message:"No se pudo cargar AnimeAV1, TioAnime y Latanime.";
     }finally{
-      state.animeProviderBusy=false;
-      if(state.screen==="anime")renderContentOnly();
+      if(requestId===state.animeProviderRequestId){
+        state.animeProviderBusy=false;
+        if(state.screen==="anime")renderContentOnly();
+      }
     }
   }
 
@@ -389,7 +398,7 @@
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
-    animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",
+    animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamBusy:false,animeStreamError:"",
 
     detailPrefs:{audio:"auto",subtitles:"auto",buffer:"balanced"}
