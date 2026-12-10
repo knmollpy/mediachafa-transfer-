@@ -505,5 +505,6 @@ test("Xuper TV entra automáticamente en modo horizontal y elimina el botón man
   await expect(page.locator("#xupertv-root")).toHaveClass(/is-fullscreen/);
   await expect(page.locator("#xupertv-root")).toHaveClass(/is-landscape-fallback/);
   await expect(page.locator("#xupertv-root .xcat-player-landscape")).toHaveCount(0);
+  await expect(page.locator("#xcat-fullscreen-button")).toHaveCount(0);
   expect(await page.evaluate(() => window.__xuperAutoFullscreenTarget)).toBe("xupertv-root");
 });
