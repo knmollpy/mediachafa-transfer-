@@ -1708,7 +1708,7 @@
       : (audio.length===1?'<span class="xcat-track-label">Audio: '+esc(audio[0].label)+'</span>':"");
     const subtitleHtml=subtitles.length
       ? '<label>Subtítulos<select id="xcat-subtitle-track"><option value="-1">Desactivados</option>'+subtitles.map(t=>'<option value="'+t.index+'"'+(t.selected?' selected':'')+'>'+esc(t.label)+'</option>').join("")+'</select></label>'
-      : '<span class="xcat-track-label">Subtítulos: no disponibles</span>';
+      : ((quality.length||audio.length)?'<span class="xcat-track-label">Subtítulos: no disponibles</span>':"");
     if(!qualityHtml&&!audioHtml&&!subtitleHtml){panel.hidden=true;panel.innerHTML="";return;}
     panel.innerHTML=qualityHtml+audioHtml+subtitleHtml;
     panel.hidden=false;
