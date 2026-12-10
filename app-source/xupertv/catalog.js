@@ -887,8 +887,10 @@
     if(!video){
       video=document.createElement("video");video.id="xt-video";
       video.controls=true;video.playsInline=true;video.setAttribute("webkit-playsinline","");
-      video.preload="metadata";video.setAttribute("controlslist","nodownload");
-      frame.replaceChildren(video);
+      video.preload="metadata";video.setAttribute("controlslist","nodownload nofullscreen noremoteplayback");
+      const fullscreenButton=frame.querySelector(".xcat-player-fullscreen");
+      if(fullscreenButton)frame.replaceChildren(video,fullscreenButton);
+      else frame.replaceChildren(video);
     }
     return video;
   }
