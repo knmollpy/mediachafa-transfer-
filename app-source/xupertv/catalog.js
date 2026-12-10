@@ -357,8 +357,20 @@
     if (!section) return;
     const current = section.querySelector(".xcat-anime-stream-choices");
     const html = renderAnimeStreamChoices(state.animeStreamEpisodeId);
-    if (current) current.outerHTML = html;
-    else if (html) section.insertAdjacentHTML("beforeend", html);
+    if (!html) {
+      if (current) current.remove();
+      return;
+    }
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const fresh = template.content.firstElementChild;
+    if (!fresh) return;
+    if (current) {
+      // Conserva el contenedor y el alto de la ficha; solo cambia el contenido de la lista.
+      current.innerHTML = fresh.innerHTML;
+    } else {
+      section.appendChild(fresh);
+    }
   }
 
   function cancelAnimeStreamLookup() {
@@ -592,13 +604,46 @@
       .then(response=>{if(!response.ok)throw new Error("El catálogo respondió HTTP "+response.status+".");return response.json();});
   }
 
-  function animeProviderRequest(path, options) {
+  async function animeProviderRequest(path, options) {
     const endpoint = new URL("/api/xupertv/anime", location.origin);
     const providerPath = String(path || "");
     endpoint.searchParams.set("path", providerPath.startsWith("/stream/")
       ? "/externalStreams=true" + providerPath
       : providerPath);
-    return fetchJson(endpoint.href, options);
+    const requestOptions = Object.assign({
+      method:"GET", mode:"cors", credentials:"omit", cache:"no-store"
+    }, options || {});
+    let proxyError = null;
+    try {
+      const response = await fetch(endpoint.href, requestOptions);
+      const data = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(data && data.error
+          ? data.error
+          : "La fuente de anime respondió HTTP " + response.status + ".");
+      }
+      if (data && data.error) throw new Error(data.error);
+      return data;
+    } catch (error) {
+      proxyError = error;
+      if (requestOptions.signal && requestOptions.signal.aborted) throw error;
+      const message = String(error && error.message || "");
+      const retryable = /HTTP 50[0-4]|temporalmente|no se pudo conectar/i.test(message) ||
+        (error && error.name === "TypeError");
+      if (!retryable) throw error;
+    }
+    // Respaldo directo del catálogo JSON del proveedor; si el proveedor no permite CORS,
+    // se conserva el error claro del proxy y la interfaz no se reinicia.
+    try {
+      const directUrl = new URL(providerPath, ANIME_PROVIDER_BASE);
+      const directResponse = await fetch(directUrl.href, requestOptions);
+      const directData = await directResponse.json().catch(() => null);
+      if (directResponse.ok && directData && !directData.error) return directData;
+      if (directData && directData.error) throw new Error(directData.error);
+    } catch (directError) {
+      if (requestOptions.signal && requestOptions.signal.aborted) throw proxyError;
+    }
+    throw proxyError || new Error("La fuente de anime no está disponible temporalmente.");
   }
   async function loadCinemeta(type,search) {
     let url=CINEMETA+"/catalog/"+type+"/top";
@@ -2313,14 +2358,10 @@ async function activateVideoFullscreen() {
         if(episode)void playAnimeProviderEpisode(state.detail,episode);
         return;
       }
-      if(event.target.id==="xcat-detail-audio"){
-        state.detailPrefs.audio=event.target.value;
-        state.animeStreamSelectedIndex=bestAnimeStreamIndex();
-        refreshAnimeStreamChoicesInPlace();
-        return;
-      }
-      if(event.target.id==="xcat-detail-subtitles"){
-        state.detailPrefs.subtitles=event.target.value;
+      if(event.target.id==="xcat-detail-audio" || event.target.id==="xcat-detail-subtitles"){
+        if(event.target.id==="xcat-detail-audio") state.detailPrefs.audio=event.target.value;
+        else state.detailPrefs.subtitles=event.target.value;
+        // Cambia el orden de los servidores ya cargados; no detiene el video ni vuelve a pedir el capítulo.
         state.animeStreamSelectedIndex=bestAnimeStreamIndex();
         refreshAnimeStreamChoicesInPlace();
         return;
