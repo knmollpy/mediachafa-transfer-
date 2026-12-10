@@ -2245,8 +2245,8 @@ async function activateVideoFullscreen() {
         if(episode)void playAnimeProviderEpisode(state.detail,episode);
         return;
       }
-      if(event.target.id==="xcat-detail-audio"){state.detailPrefs.audio=event.target.value;return;}
-      if(event.target.id==="xcat-detail-subtitles"){state.detailPrefs.subtitles=event.target.value;return;}
+      if(event.target.id==="xcat-detail-audio"){state.detailPrefs.audio=event.target.value;renderDetail();return;}
+      if(event.target.id==="xcat-detail-subtitles"){state.detailPrefs.subtitles=event.target.value;renderDetail();return;}
       if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
     });
   }
@@ -2358,11 +2358,11 @@ async function activateVideoFullscreen() {
       '<option value="light"' + (bufferValue === "light" ? " selected" : "") + '>Ligero</option></select></label></div>' +
       '<small class="xcat-settings-note">Las pistas finales dependen del reproductor seleccionado.</small></section>';
 
-    const facts = '<div class="xcat-detail-facts">' +
+    const facts = item.animeProvider ? "" : '<div class="xcat-detail-facts">' +
       fact("Año", item.year) + fact("Idioma", item.language) +
       fact("Fuente", item.sourceName || item.source || item.animeProviderLabel || state.sourceLabel) + '</div>';
     const note = item.animeProvider
-      ? "Los servidores se abren dentro de Xuper TV. Si una web bloquea la inserción, elegí otro servidor."
+      ? ""
       : (item.pelisflixSlug ? (pelisflixDirect ? "PeliculasFlix · archivo directo." : "PeliculasFlix · sin archivo directo compatible.") :
         (item.freeVideoId ? "Publicado por " + (item.sourceName || "el canal oficial") + "." :
           (available ? "Fuente conectada: " + state.sourceLabel : "Ficha informativa.")));
@@ -2376,7 +2376,7 @@ async function activateVideoFullscreen() {
           (bg ? '<img class="xcat-detail-backdrop" src="' + esc(bg) + '" alt="" referrerpolicy="no-referrer">' : '<div class="xcat-detail-no-image">XUPER TV</div>') +
           '<div class="xcat-detail-gradient"></div><span class="xcat-detail-image-tag">' +
           (isSeries || item.animeProvider ? "SERIE / ANIME" : "PELÍCULA") + '</span></div>' +
-        '<section class="xcat-detail-side">' +
+        '<section class="xcat-detail-side' + (item.animeProvider ? ' xcat-anime-detail' : '') + '">' +
           '<div class="xcat-detail-info"><span class="xcat-kicker">' + esc(kicker) + '</span><h2>' + esc(item.title) + '</h2>' +
             '<div class="xcat-detail-meta">' + meta.map(value => '<span>' + esc(value) + '</span>').join("") + '</div>' +
             '<p>' + esc(item.synopsis || (state.detailBusy ? "Cargando información…" : "No hay sinopsis disponible.")) + '</p>' +
