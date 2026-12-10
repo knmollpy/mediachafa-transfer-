@@ -2321,3 +2321,71 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-anime-player-list{grid-template-columns:1fr!important}
   #xupertv-root .xcat-detail-episodes .xcat-episode{grid-template-columns:minmax(0,1fr) auto!important}
 }
+
+
+/* Xuper TV detail: choose episode and server without leaving the title screen. */
+#xupertv-root .xcat-detail-side{
+  display:flex!important;flex-direction:column!important;gap:6px!important;
+  min-height:0!important;max-height:100%!important;overflow:hidden!important;
+}
+#xupertv-root .xcat-detail-info{flex:0 0 auto!important;padding:7px 9px!important}
+#xupertv-root .xcat-detail-info h2{font-size:clamp(14px,1.9vw,23px)!important;margin:3px 0 4px!important}
+#xupertv-root .xcat-detail-info>p{-webkit-line-clamp:2!important;margin:4px 0!important;font-size:8px!important;line-height:1.32!important}
+#xupertv-root .xcat-detail-actions{margin-top:4px!important}
+#xupertv-root .xcat-playback-settings{flex:0 0 auto!important;padding:6px 8px!important;margin:0!important}
+#xupertv-root .xcat-settings-head{margin-bottom:4px!important}
+#xupertv-root .xcat-settings-head h3{font-size:9px!important}
+#xupertv-root .xcat-settings-grid{gap:5px!important}
+#xupertv-root .xcat-settings-grid select{min-height:25px!important;padding:3px 5px!important;font-size:7px!important}
+#xupertv-root .xcat-settings-note{display:block!important;margin-top:3px!important;font-size:6px!important;line-height:1.2!important}
+#xupertv-root .xcat-detail-facts{flex:0 0 auto!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:4px!important;padding:0!important;border:0!important}
+#xupertv-root .xcat-detail-facts>div{padding:4px 6px!important}
+#xupertv-root .xcat-detail-facts span{font-size:6px!important}
+#xupertv-root .xcat-detail-facts strong{font-size:7px!important}
+#xupertv-root .xcat-detail-episodes{
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  min-height:0!important;overflow:hidden!important;margin:0!important;padding:6px 8px!important;
+  border:1px solid rgba(93,170,235,.2)!important;border-radius:6px!important;background:rgba(8,25,44,.75)!important;
+}
+#xupertv-root .xcat-anime-selector-row{display:grid!important;grid-template-columns:minmax(72px,auto) minmax(0,1fr)!important;align-items:center!important;gap:8px!important}
+#xupertv-root .xcat-anime-selector-row h3{margin:0!important;color:#f2f7fc!important;font-size:9px!important}
+#xupertv-root .xcat-anime-selector-row small{display:block;margin-top:2px;color:#8da9c3!important;font-size:6px!important}
+#xupertv-root .xcat-anime-selector-row select,#xupertv-root .xcat-series-episode-row select{
+  width:100%!important;min-width:0!important;min-height:28px!important;padding:4px 7px!important;
+  border:1px solid #38516a!important;border-radius:5px!important;background:#172637!important;color:#f2f7fc!important;font-size:8px!important;
+}
+#xupertv-root .xcat-anime-current{margin:4px 0 3px!important;color:#91bfe1!important;font-size:7px!important}
+#xupertv-root .xcat-anime-stream-status{display:block!important;margin:3px 0!important;color:#8aa7c1!important;font-size:6px!important;line-height:1.3!important}
+#xupertv-root .xcat-anime-stream-error{padding:5px 6px!important;border:1px solid rgba(236,91,91,.25)!important;border-radius:5px!important;background:rgba(125,41,43,.2)!important;color:#ffc4c4!important;font-size:7px!important;line-height:1.3!important}
+#xupertv-root .xcat-anime-player-list{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:4px!important;margin-top:3px!important;align-content:start!important;overflow:hidden!important;
+}
+#xupertv-root .xcat-anime-player-choice{
+  display:flex!important;align-items:center!important;justify-content:space-between!important;gap:5px!important;
+  min-width:0!important;min-height:27px!important;padding:4px 5px!important;border:1px solid #31506d!important;
+  border-radius:5px!important;background:#09213b!important;
+}
+#xupertv-root .xcat-anime-player-choice>div{display:grid!important;gap:2px!important;min-width:0!important}
+#xupertv-root .xcat-anime-player-choice strong{overflow:hidden!important;color:#eef7ff!important;font-size:7px!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+#xupertv-root .xcat-anime-player-choice small{overflow:hidden!important;color:#8eb8d9!important;font-size:6px!important;text-overflow:ellipsis!important;white-space:nowrap!important}
+#xupertv-root .xcat-anime-player-choice button{flex:0 0 auto!important;min-width:48px!important;min-height:22px!important;padding:3px 5px!important;font-size:7px!important}
+#xupertv-root .xcat-series-episode-row{display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;gap:6px!important;margin-top:6px!important}
+#xupertv-root .xcat-series-episode-row button{min-height:27px!important;padding:4px 9px!important;font-size:8px!important}
+#xupertv-root .xcat-detail-foot{flex:0 0 auto!important;padding:0!important;font-size:6px!important;line-height:1.25!important}
+#xupertv-root .xcat-player-frame>iframe.xcat-anime-embed{
+  display:block!important;width:100%!important;height:100%!important;min-width:100%!important;min-height:100%!important;
+  border:0!important;background:#000!important;
+}
+@media(max-width:760px){
+  #xupertv-root .xcat-detail-layout{grid-template-columns:minmax(100px,34%) minmax(0,66%)!important}
+  #xupertv-root .xcat-detail-side{gap:4px!important;padding:5px!important}
+  #xupertv-root .xcat-detail-info{padding:5px!important}
+  #xupertv-root .xcat-detail-info h2{font-size:clamp(12px,2.8vw,18px)!important}
+  #xupertv-root .xcat-detail-info>p{font-size:6px!important}
+  #xupertv-root .xcat-settings-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important}
+  #xupertv-root .xcat-settings-grid label{font-size:6px!important}
+  #xupertv-root .xcat-settings-grid select{min-height:23px!important;font-size:6px!important}
+  #xupertv-root .xcat-detail-episodes{padding:5px!important}
+  #xupertv-root .xcat-anime-player-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
