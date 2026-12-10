@@ -189,7 +189,8 @@
     screen:"live", movies:[], series:[], searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
-    detailError:"", seriesInfo:null, season:"", xtream:null, sourceLabel:"",
+    detailError:"", seriesInfo:null, season:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
+
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
@@ -1208,7 +1209,7 @@
   function startOfficialPlayback(item) {
     if(!item||!/^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId||"")))return setStatus("Este video oficial no tiene un identificador válido.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
-    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.livePlaying=null;
+    state.detail=null;state.detailFullscreenOwned=false;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.livePlaying=null;
     updatePlayerPresentation(item.title,(item.language||"Español")+" · "+item.sourceName,false);
     const frame=root.querySelector(".xcat-player-frame");if(!frame)return setStatus("No se pudo abrir el reproductor.");
     const iframe=document.createElement("iframe");iframe.title=item.title;
@@ -1624,7 +1625,14 @@ async function activateVideoFullscreen() {
     return FREE_CATALOG.concat(mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(x=>itemKey(x)===key);
   }
   async function openDetail(item) {
+    if(!state.detail) {
+      const portraitMobile=Boolean(window.matchMedia&&window.matchMedia("(max-width:760px) and (orientation:portrait)").matches);
+      const alreadyFullscreen=Boolean(root.classList.contains("is-fullscreen")||document.fullscreenElement===root);
+      state.detailFullscreenOwned=portraitMobile&&!alreadyFullscreen;
+      if(state.detailFullscreenOwned)void activateXuperFullscreen();
+    }
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";
+    state.detailTab=item.type==="series"?"episodes":"similar";
     state.detailPrefs={audio:"auto",subtitles:"auto",buffer:"balanced"};
     renderDetail();
     try {
@@ -1649,6 +1657,12 @@ async function activateVideoFullscreen() {
       }
       state.detailBusy=false;renderDetail();
     } catch(error){state.detailBusy=false;state.detailError=error.message||"No se pudo cargar la ficha.";renderDetail();}
+  }
+  function closeDetail() {
+    const restoreFullscreen=state.detailFullscreenOwned;
+    state.detailFullscreenOwned=false;state.detail=null;state.detailBusy=false;state.detailError="";
+    const panel=$("xcat-detail");if(panel){panel.classList.add("hidden");panel.innerHTML="";}
+    if(restoreFullscreen&&(root.classList.contains("is-fullscreen")||document.fullscreenElement===root))void toggleXuperFullscreen();
   }
   function enrichDetail(item,info) {
     const back=safeHttp(Array.isArray(info.backdrop_path)?info.backdrop_path[0]:info.backdrop_path);
@@ -1752,7 +1766,7 @@ async function activateVideoFullscreen() {
     setStatus("Esta señal no tiene una dirección de reproducción disponible.");
   }
   async function startPlayback(url,title,group,playerOptions) {
-    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
+    state.detail=null;state.detailFullscreenOwned=false;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
     updatePlayerPresentation(title,(group||"")+" · "+(state.sourceLabel||"Xuper TV"),Boolean(state.livePlaying));
     const video=ensureVideoElement();if(!video)return setStatus("No se encontró el reproductor central.");
     if(!window.mediaChafaTV||!window.mediaChafaTV.playUrl)return setStatus("El reproductor todavía no está disponible.");
@@ -1831,7 +1845,21 @@ async function activateVideoFullscreen() {
         saveFavorites();renderContentOnly();if(state.detail)renderDetail();return;
       }
       if(button.dataset.liveIndex!==undefined){const list=state.providerLive.concat(state.m3uLive);const item=list[Number(button.dataset.liveIndex)];if(item)void playLive(item);return;}
-      if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){state.detail=null;const p=$("xcat-detail");if(p)p.classList.add("hidden");return;}
+      if(button.dataset.detailTab){state.detailTab=button.dataset.detailTab;renderDetail();return;}
+      if(button.dataset.relatedItem){
+        const related=findItem(button.dataset.relatedItem)||findCloudCatalogItem(button.dataset.relatedItem);
+        if(related)void openDetail(related);
+        return;
+      }
+      if(button.hasAttribute("data-detail-share")){
+        const item=state.detail;if(!item)return;
+        const shareData={title:item.title,text:"Mirá "+item.title+" en MediaChafa Xuper TV.",url:location.href};
+        if(navigator.share)void navigator.share(shareData).catch(()=>{});
+        else if(navigator.clipboard&&navigator.clipboard.writeText)void navigator.clipboard.writeText(shareData.text+" "+shareData.url).then(()=>setStatus("Enlace de la ficha copiado."));
+        else setStatus("Este navegador no permite compartir desde la ficha.");
+        return;
+      }
+      if(button.hasAttribute("data-detail-back")||button.hasAttribute("data-detail-close")){closeDetail();return;}
       if(button.hasAttribute("data-detail-fav")){
         const key=itemKey(state.detail);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);
         saveFavorites();renderDetail();return;
@@ -1866,40 +1894,64 @@ async function activateVideoFullscreen() {
       if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
     });
   }
+  function renderRelatedItems(item) {
+    const source=item.type==="series"?mergeItems("series"):mergeItems("movie");
+    const free=FREE_CATALOG.filter(entry=>entry.type===item.type);
+    const candidates=source.concat(free).filter(entry=>itemKey(entry)!==itemKey(item)&&hasPlayableSource(entry));
+    const wanted=(item.genres||[]).map(norm).filter(Boolean);
+    const scored=candidates.map(entry=>({item:entry,score:(entry.genres||[]).map(norm).filter(g=>wanted.includes(g)).length}))
+      .sort((a,b)=>b.score-a.score);
+    const chosen=(scored.filter(entry=>entry.score>0).concat(scored.filter(entry=>entry.score===0))).slice(0,10).map(entry=>entry.item);
+    if(!chosen.length)return '<div class="xcat-detail-empty">Todavía no hay títulos relacionados disponibles en este catálogo.</div>';
+    return '<div class="xcat-related-grid">'+chosen.map(entry=>{
+      const poster=safeHttp(entry.poster);
+      return '<button type="button" class="xcat-related-card" data-related-item="'+esc(itemKey(entry))+'">'+
+        (poster?'<img src="'+esc(poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span class="xcat-related-fallback">▶</span>')+
+        '<strong>'+esc(entry.title)+'</strong><small>'+esc([entry.year,entry.genres&&entry.genres[0]].filter(Boolean).join(" · "))+'</small></button>';
+    }).join("")+'</div>';
+  }
   function renderDetail() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
+    const item=state.detail,bg=safeHttp(item.backdrop)||safeHttp(item.poster),fav=state.favorites.has(itemKey(item));
+    const isSeries=item.type==="series";
     const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
     const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
     const prefs=state.detailPrefs||{audio:"auto",subtitles:"auto",buffer:"balanced"};
-    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+
-      (item.freeVideoId?" · CANAL OFICIAL":(item.providerData?" · EN TU FUENTE":" · FICHA"));
+    const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(isSeries?"SERIE":"PELÍCULA")+
+      (item.freeVideoId?" · CANAL OFICIAL":(item.providerData?" · EN TU FUENTE":" · CATÁLOGO"));
     const meta=[item.year,item.rating?"★ "+item.rating:"",item.runtime,item.language].filter(Boolean);
-    const play=(item.type==="series"&&!item.freeVideoId)
-      ? '<span class="xcat-detail-hint">Elegí una temporada y un episodio para reproducir.</span>'
+    const play=(isSeries&&!item.freeVideoId)
+      ? '<span class="xcat-detail-hint">Elegí un episodio para reproducir</span>'
       : (available
         ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
         : (item.pelisflixSlug
           ? '<button class="xcat-secondary" type="button" disabled>Servidor no disponible en navegador</button>'
-          : '<button class="xcat-secondary" type="button" disabled>Conectá una fuente con este contenido</button>'));
+          : '<button class="xcat-secondary" type="button" data-open-source>＋ Conectar fuente</button>'));
     let episodesHtml="";
-    if(item.type==="series"&&!item.freeVideoId) {
+    if(isSeries&&!item.freeVideoId) {
       const episodes=state.seriesInfo&&state.seriesInfo.episodes||{};
       const seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
       if(!state.season&&seasons.length)state.season=seasons[0];
       const list=Array.isArray(episodes[state.season])?episodes[state.season]:[];
       episodesHtml=seasons.length
-        ? '<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Temporada y episodios</h3><select id="xcat-season" class="xcat-select" aria-label="Elegir temporada">'+
+        ? '<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3><select id="xcat-season" class="xcat-select" aria-label="Elegir temporada">'+
           seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+'Temporada '+esc(season)+'</option>').join("")+
-          '</select></div><div class="xcat-episode-list">'+list.map((ep,index)=>
-            '<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||index+1)))+'</strong><small>'+
-            esc(ep.info&&(ep.info.plot||ep.info.duration)||ep.duration||"Episodio disponible en la fuente")+
-            '</small></div><button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Reproducir</button></article>'
-          ).join("")+'</div></section>'
+          '</select></div><div class="xcat-episode-list">'+list.map((ep,index)=>{
+            const epTitle=ep.title||ep.name||("Episodio "+(ep.episode_num||index+1));
+            const epImage=safeHttp(ep.info&&(ep.info.movie_image||ep.info.cover_big||ep.info.poster))||safeHttp(ep.image);
+            return '<article class="xcat-episode">'+
+              (epImage?'<img class="xcat-episode-thumb" src="'+esc(epImage)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<span class="xcat-episode-thumb xcat-episode-thumb-empty">▶</span>')+
+              '<div class="xcat-episode-copy"><strong>'+esc(epTitle)+'</strong><small>'+
+              esc(ep.info&&(ep.info.plot||ep.info.duration)||ep.duration||"Episodio disponible en la fuente")+
+              '</small></div><button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>';
+          }).join("")+'</div></section>'
         : '<section class="xcat-episodes"><div class="xcat-episodes-head"><h3>Episodios</h3></div><p class="xcat-detail-muted">'+
           (state.detailBusy?"Cargando temporadas y episodios…":"La fuente no entregó temporadas para esta serie.")+
           '</p></section>';
+    } else if(isSeries&&item.freeVideoId) {
+      episodesHtml='<div class="xcat-detail-single-episode"><span>CONTENIDO DISPONIBLE</span><strong>'+esc(item.title)+'</strong>'+
+        '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button></div>';
     }
     const audioValue=["auto","es","es-419","original"].includes(prefs.audio)?prefs.audio:"auto";
     const subtitleValue=["auto","es","off"].includes(prefs.subtitles)?prefs.subtitles:"auto";
@@ -1909,27 +1961,47 @@ async function activateVideoFullscreen() {
       '<label>Audio<select id="xcat-detail-audio"><option value="auto"'+(audioValue==="auto"?" selected":"")+'>Automático</option><option value="es"'+(audioValue==="es"?" selected":"")+'>Español</option><option value="es-419"'+(audioValue==="es-419"?" selected":"")+'>Español latino</option><option value="original"'+(audioValue==="original"?" selected":"")+'>Audio original</option></select></label>'+
       '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"'+(subtitleValue==="auto"?" selected":"")+'>Automáticos</option><option value="es"'+(subtitleValue==="es"?" selected":"")+'>Español</option><option value="off"'+(subtitleValue==="off"?" selected":"")+'>Desactivados</option></select></label>'+
       '<label>Buffer<select id="xcat-detail-buffer"><option value="balanced"'+(bufferValue==="balanced"?" selected":"")+'>Equilibrado</option><option value="compatibility"'+(bufferValue==="compatibility"?" selected":"")+'>Más estabilidad</option><option value="light"'+(bufferValue==="light"?" selected":"")+'>Modo ligero</option></select></label>'+
-      '</div><small class="xcat-settings-note">El audio y los subtítulos solo se pueden cambiar si la fuente publica esas pistas. En videos oficiales, los controles propios del reproductor manejan el idioma y la carga.</small></section>';
+      '</div><small class="xcat-settings-note">Audio y subtítulos dependen de las pistas que realmente ofrezca la fuente.</small></section>';
     const facts='<div class="xcat-detail-facts">'+
       fact("Año",item.year)+fact("Duración",item.runtime)+fact("Calificación",item.rating)+
-      fact("Idioma informado",item.language)+fact("Géneros",(item.genres||[]).join(", "))+
+      fact("Idioma",item.language)+fact("Géneros",(item.genres||[]).join(", "))+
+      fact("Reparto",(item.cast||[]).slice(0,8).join(", "))+fact("Dirección",(item.director||[]).join(", "))+
       fact("Fuente",item.sourceName||item.source||state.sourceLabel)+'</div>';
     const note=item.pelisflixSlug
-      ? (pelisflixDirect?"Esta ficha ofrece una fuente directa compatible.":"La ficha usa un servidor externo; solo se reproducirá si devuelve un enlace compatible con el navegador.")
+      ? (pelisflixDirect?"Fuente directa compatible con el reproductor.":"Esta ficha usa un servidor externo que puede no ser compatible con el navegador.")
       : (item.freeVideoId
-        ? "Reproducción desde el canal oficial "+(item.sourceName||"YouTube")+". Las pistas disponibles dependen del video."
-        : (available?"Fuente conectada: "+state.sourceLabel:"Ficha informativa. Necesitás una fuente con permiso de reproducción."));
+        ? "Publicado por "+(item.sourceName||"el canal oficial")+"."
+        : (available?"Fuente conectada: "+state.sourceLabel:"Ficha informativa. Conectá una fuente para reproducir."));
+    const tabs=(isSeries?[["episodes","Episodios"]]:[]).concat([["similar","Más como esto"],["details","Más detalles"]]);
+    if(!tabs.some(tab=>tab[0]===state.detailTab))state.detailTab=isSeries?"episodes":"similar";
+    let tabContent="";
+    if(state.detailTab==="episodes") {
+      tabContent=episodesHtml||'<div class="xcat-detail-empty">Esta película no tiene episodios.</div>';
+    } else if(state.detailTab==="similar") {
+      tabContent=renderRelatedItems(item);
+    } else {
+      tabContent='<div class="xcat-more-details">'+
+        '<p class="xcat-detail-full-synopsis">'+esc(item.synopsis||(state.detailBusy?"Cargando información…":"No hay una sinopsis disponible."))+'</p>'+
+        facts+optionsHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div></div>';
+    }
     panel.innerHTML=
-      '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Volver</button><button class="xcat-icon-button" type="button" data-detail-close aria-label="Cerrar ficha">×</button></div>'+
-      '<section class="xcat-detail-hero">'+
-      (bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-detail-gradient"></div><div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span>'+
-      '<h2>'+esc(item.title)+'</h2><div class="xcat-detail-meta">'+meta.map(value=>'<span>'+esc(value)+'</span>').join("")+'</div>'+
-      '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando información…":"No hay una sinopsis disponible."))+'</p>'+
-      '<div class="xcat-detail-actions"><button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div></section>'+
-      '<section class="xcat-detail-side">'+(state.detailBusy?'<div class="xcat-detail-loading">Cargando ficha y datos de reproducción…</div>':"")+
-      (state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
-      facts+optionsHtml+'<div class="xcat-detail-play">'+play+'</div>'+episodesHtml+'<div class="xcat-detail-foot">'+esc(note)+'</div></section>';
+      '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Catálogo</button><span class="xcat-detail-top-label">KNMOLLPY · XUPER TV</span><button class="xcat-icon-button xcat-detail-close" type="button" data-detail-close aria-label="Cerrar ficha">×</button></div>'+
+      '<section class="xcat-detail-layout">'+
+        '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':'<div class="xcat-detail-no-image">XUPER TV</div>')+
+          '<div class="xcat-detail-gradient"></div><span class="xcat-detail-image-tag">'+(isSeries?"SERIE":"PELÍCULA")+'</span></div>'+
+        '<section class="xcat-detail-side">'+
+          '<div class="xcat-detail-info"><span class="xcat-kicker">'+kicker+'</span><h2>'+esc(item.title)+'</h2>'+
+            '<div class="xcat-detail-meta">'+meta.map(value=>'<span>'+esc(value)+'</span>').join("")+'</div>'+
+            '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando información…":"No hay una sinopsis disponible."))+'</p>'+
+            (state.detailBusy?'<div class="xcat-detail-loading">Cargando ficha…</div>':"")+
+            (state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
+            '<div class="xcat-detail-actions"><div class="xcat-detail-play">'+play+'</div>'+
+              '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button>'+
+              '<button class="xcat-secondary" type="button" data-detail-share>↗ Compartir</button></div></div>'+
+          '<nav class="xcat-detail-tabs" aria-label="Contenido de la ficha">'+tabs.map(tab=>'<button type="button" data-detail-tab="'+tab[0]+'" class="'+(state.detailTab===tab[0]?"active":"")+'">'+tab[1]+'</button>').join("")+'</nav>'+
+          '<section class="xcat-detail-tab-content">'+tabContent+'</section>'+
+        '</section>'+
+      '</section>';
     panel.classList.remove("hidden");
   }
   function init() {
@@ -1971,20 +2043,15 @@ async function activateVideoFullscreen() {
       if(state.videoFullscreen&&event.key==="Escape"&&document.fullscreenElement!==root){
         event.preventDefault();event.stopImmediatePropagation();void exitVideoFullscreen();return;
       }
-      if(document.fullscreenElement===root&&event.key==="Escape")return;
       if(state.detail){
-        event.preventDefault();event.stopPropagation();state.detail=null;
-        const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
+        event.preventDefault();event.stopPropagation();closeDetail();
         return;
       }
+      if(document.fullscreenElement===root&&event.key==="Escape")return;
       if(state.playerVisible){event.preventDefault();event.stopImmediatePropagation();void stopPlaybackInPlace();}
     },true);
     window.addEventListener("popstate",()=>{
-      if(state.detail){
-        state.detail=null;
-        const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-        return;
-      }
+      if(state.detail){closeDetail();return;}
       if(state.playerVisible)void stopPlaybackInPlace(true);
       state.immersiveHistoryGuard=false;
     });
