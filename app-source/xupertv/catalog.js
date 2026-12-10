@@ -1422,7 +1422,7 @@
     return cloudCatalogItems().concat(mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
   }
   async function openDetail(item) {
-    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";renderDetail();
+    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";renderDetail();
     try {
       if(item.pelisflixSlug) {
         const url=new URL("/api/xupertv/peliculasflix",location.origin);
@@ -1940,10 +1940,10 @@ async function activateVideoFullscreen() {
       state.detailFullscreenOwned=portraitMobile&&!alreadyFullscreen;
       if(state.detailFullscreenOwned)void activateXuperFullscreen();
     }
-    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";
+    state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";
     state.detailTab=item.type==="series"?"episodes":"similar";
     state.detailPrefs={audio:"auto",subtitles:"auto",buffer:"balanced"};
-    state.animeStreamEpisodeId="";state.animeStreamChoices=[];state.animeStreamError="";
+    state.animeStreamEpisodeId="";state.animeStreamChoices=[];state.animeStreamError="";state.animeStreamBusy=false;state.animeStreamRequestId++;
     renderDetail();
     try {
       if(item.animeProvider) {
@@ -1972,7 +1972,7 @@ async function activateVideoFullscreen() {
   }
   function closeDetail() {
     const restoreFullscreen=state.detailFullscreenOwned;
-    state.detailFullscreenOwned=false;state.detail=null;state.detailBusy=false;state.detailError="";
+    state.detailFullscreenOwned=false;state.detail=null;state.detailBusy=false;state.detailError="";state.animeStreamRequestId++;state.animeStreamBusy=false;
     const panel=$("xcat-detail");if(panel){panel.classList.add("hidden");panel.innerHTML="";}
     if(restoreFullscreen&&(root.classList.contains("is-fullscreen")||document.fullscreenElement===root))void toggleXuperFullscreen();
   }
@@ -2209,6 +2209,10 @@ async function activateVideoFullscreen() {
         const ep=(state.detail&&Array.isArray(state.detail.videos)?state.detail.videos:[]).find(x=>String(x.id)===String(button.dataset.animePlayEpisode));
         if(ep){void playAnimeProviderEpisode(state.detail,ep);}return;
       }
+      if(button.hasAttribute("data-play-selected-episode")){
+        const ep=Object.values(state.seriesInfo&&state.seriesInfo.episodes||{}).flat().find(x=>String(x.id)===String(state.seriesEpisodeId));
+        if(ep){enterPlaybackFullscreen();void playEpisode(state.detail,ep);}return;
+      }
       if(button.dataset.playEpisode){
         const ep=Object.values(state.seriesInfo&&state.seriesInfo.episodes||{}).flat().find(x=>String(x.id)===String(button.dataset.playEpisode));
         if(ep){enterPlaybackFullscreen();void playEpisode(state.detail,ep);}return;
@@ -2234,7 +2238,13 @@ async function activateVideoFullscreen() {
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();return;}
+      if(event.target.id==="xcat-season"){state.season=event.target.value;state.seriesEpisodeId="";renderDetail();return;}
+      if(event.target.id==="xcat-series-episode"){state.seriesEpisodeId=event.target.value;return;}
+      if(event.target.id==="xcat-anime-episode"){
+        const episode=(state.detail&&state.detail.videos||[]).find(entry=>String(entry.id)===String(event.target.value));
+        if(episode)void playAnimeProviderEpisode(state.detail,episode);
+        return;
+      }
       if(event.target.id==="xcat-detail-audio"){state.detailPrefs.audio=event.target.value;return;}
       if(event.target.id==="xcat-detail-subtitles"){state.detailPrefs.subtitles=event.target.value;return;}
       if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
@@ -2257,83 +2267,126 @@ async function activateVideoFullscreen() {
     }).join("")+'</div>';
   }
   function renderDetail() {
-    const panel=$("xcat-detail");if(!panel)return;
-    if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
-    const item=state.detail,bg=safeHttp(item.backdrop)||safeHttp(item.poster),fav=state.favorites.has(itemKey(item));
-    const isSeries=item.type==="series";
-    const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
-    const available=Boolean(item.providerData||item.freeVideoId||item.animeProvider||pelisflixDirect);
-    const kicker=item.animeProvider
-      ? (item.animeProviderLabel||"ANIME")+" · CATÁLOGO"
-      : (item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(isSeries?"SERIE":"PELÍCULA")+(item.freeVideoId?" · CANAL OFICIAL":(available?" · LISTO PARA REPRODUCIR":" · CATÁLOGO")));
-    const meta=[item.year,item.runtime,item.rating?("★ "+item.rating):"",...(Array.isArray(item.genres)?item.genres.slice(0,3):[])].filter(Boolean);
-    let play="";
-    if(item.freeVideoId)play='<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
-    else if(item.pelisflixSlug)play=pelisflixDirect
-      ?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
-      :'<span class="xcat-detail-hint">Este servidor no ofrece reproducción web directa</span>';
-    else if(item.animeProvider&&isSeries)play='<span class="xcat-detail-hint">Elegí un capítulo para ver sus reproductores</span>';
-    else if(item.animeProvider)play='<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
-    else if(available&&!isSeries)play='<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
-    else if(!available)play='<button class="xcat-secondary" type="button" data-open-source>＋ Conectar fuente</button>';
+    const panel = $("xcat-detail");
+    if (!panel) return;
+    if (!state.detail) { panel.classList.add("hidden"); panel.innerHTML = ""; return; }
+    const item = state.detail;
+    const bg = safeHttp(item.backdrop) || safeHttp(item.poster);
+    const fav = state.favorites.has(itemKey(item));
+    const isSeries = item.type === "series";
+    const animeVideos = item.animeProvider && Array.isArray(item.videos)
+      ? item.videos.filter(video => video && video.id && video.available !== false) : [];
+    const pelisflixDirect = Boolean(item.pelisflixSlug && (item.servers || []).some(server => server.direct));
+    const available = Boolean(item.providerData || item.freeVideoId || item.animeProvider || pelisflixDirect);
+    const kicker = item.animeProvider
+      ? (item.animeProviderLabel || "ANIME") + " · CATÁLOGO"
+      : (item.pelisflixSlug ? "PELÍCULA · PELICULASFLIX" :
+        (isSeries ? "SERIE" : "PELÍCULA") + (item.freeVideoId ? " · CANAL OFICIAL" : (available ? " · LISTO PARA REPRODUCIR" : " · CATÁLOGO")));
+    const meta = [item.year, item.runtime, item.rating ? ("★ " + item.rating) : "",
+      ...(Array.isArray(item.genres) ? item.genres.slice(0, 3) : [])].filter(Boolean);
 
-    let episodesHtml="";
-    if(isSeries&&item.animeProvider) {
-      const list=Array.isArray(item.videos)?item.videos.filter(episode=>episode&&episode.id&&episode.available!==false):[];
-      episodesHtml=list.length
-        ? '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-episodes-head"><h3>Capítulos</h3><small>'+list.length+' disponibles</small></div><div class="xcat-episode-list">'+list.map((episode,index)=>
-          '<article class="xcat-episode xcat-anime-episode"><div class="xcat-episode-copy"><strong>'+esc(episode.title||("Episodio "+(episode.episode||episode.number||index+1)))+'</strong><small>'+esc(episode.released?new Date(episode.released).toLocaleDateString("es-AR"):"Disponible en "+item.animeProviderLabel)+'</small></div><button type="button" class="xcat-primary" data-anime-play-episode="'+esc(episode.id)+'">Ver opciones</button>'+renderAnimeStreamChoices(episode.id)+'</article>'
-        ).join("")+'</div></section>'
-        : '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-episodes-head"><h3>Capítulos</h3></div><p class="xcat-detail-muted">'+(state.detailBusy?"Cargando capítulos…":"La fuente no devolvió capítulos para este título.")+'</p></section>';
-    } else if(isSeries&&!item.freeVideoId) {
-      const episodes=state.seriesInfo&&state.seriesInfo.episodes||{};
-      const seasons=Object.keys(episodes).sort((a,b)=>Number(a)-Number(b));
-      if(!state.season&&seasons.length)state.season=seasons[0];
-      const list=Array.isArray(episodes[state.season])?episodes[state.season]:[];
-      episodesHtml=seasons.length
-        ? '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-episodes-head"><h3>Capítulos</h3><select id="xcat-season" class="xcat-select" aria-label="Elegir temporada">'+
-          seasons.map(season=>'<option value="'+esc(season)+'"'+(String(season)===String(state.season)?" selected":"")+'>'+'Temporada '+esc(season)+'</option>').join("")+
-          '</select></div><div class="xcat-episode-list">'+list.map((ep,index)=>{
-            const epTitle=ep.title||ep.name||("Episodio "+(ep.episode_num||index+1));
-            return '<article class="xcat-episode"><div class="xcat-episode-copy"><strong>'+esc(epTitle)+'</strong><small>'+esc(ep.info&&(ep.info.plot||ep.info.duration)||ep.duration||"Episodio disponible en la fuente")+'</small></div><button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>';
-          }).join("")+'</div></section>'
-        : '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-episodes-head"><h3>Capítulos</h3></div><p class="xcat-detail-muted">'+(state.detailBusy?"Cargando temporadas…":"La fuente no entregó temporadas.")+'</p></section>';
-    } else if(isSeries&&item.freeVideoId) {
-      episodesHtml='<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-single-episode"><span>CONTENIDO DISPONIBLE</span><strong>'+esc(item.title)+'</strong><button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button></div></section>';
+    let play = "";
+    if (item.freeVideoId) play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
+    else if (item.pelisflixSlug) play = pelisflixDirect
+      ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
+      : '<span class="xcat-detail-hint">Este título no ofrece un archivo directo compatible.</span>';
+    else if (item.animeProvider && animeVideos.length)
+      play = '<span class="xcat-detail-hint">Elegí el capítulo y uno de sus reproductores.</span>';
+    else if (available && !isSeries) play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
+    else if (!available) play = '<button class="xcat-secondary" type="button" data-open-source>＋ Conectar fuente</button>';
+
+    let episodesHtml = "";
+    if (item.animeProvider && animeVideos.length) {
+      const selectedId = String(state.animeStreamEpisodeId || animeVideos[0].id);
+      const selected = animeVideos.find(video => String(video.id) === selectedId) || animeVideos[0];
+      if (!state.animeStreamEpisodeId) state.animeStreamEpisodeId = String(selected.id);
+      episodesHtml = '<section class="xcat-episodes xcat-detail-episodes xcat-anime-selection">' +
+        '<div class="xcat-anime-selector-row"><div><h3>Capítulo</h3><small>' + animeVideos.length + ' disponibles</small></div>' +
+        '<select id="xcat-anime-episode" class="xcat-select" aria-label="Elegir capítulo">' +
+        animeVideos.map((episode, index) => '<option value="' + esc(episode.id) + '"' +
+          (String(episode.id) === String(selected.id) ? ' selected' : '') + '>' +
+          esc(episode.title || ("Episodio " + (episode.episode || episode.number || index + 1))) + '</option>').join("") +
+        '</select></div><div class="xcat-anime-current">' + esc(selected.title || item.title) + '</div>' +
+        renderAnimeStreamChoices(selected.id) + '</section>';
+    } else if (isSeries && !item.freeVideoId) {
+      const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
+      const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
+      if (!state.season && seasons.length) state.season = seasons[0];
+      const list = Array.isArray(episodes[state.season]) ? episodes[state.season] : [];
+      if (!state.seriesEpisodeId && list.length) state.seriesEpisodeId = String(list[0].id);
+      episodesHtml = seasons.length
+        ? '<section class="xcat-episodes xcat-detail-episodes xcat-series-selection">' +
+          '<div class="xcat-anime-selector-row"><div><h3>Temporada</h3></div>' +
+          '<select id="xcat-season" class="xcat-select" aria-label="Elegir temporada">' +
+          seasons.map(season => '<option value="' + esc(season) + '"' + (String(season) === String(state.season) ? ' selected' : '') + '>Temporada ' + esc(season) + '</option>').join("") +
+          '</select></div><div class="xcat-series-episode-row">' +
+          '<select id="xcat-series-episode" class="xcat-select" aria-label="Elegir episodio">' +
+          list.map((episode, index) => '<option value="' + esc(episode.id) + '"' +
+            (String(episode.id) === String(state.seriesEpisodeId) ? ' selected' : '') + '>' +
+            esc(episode.title || episode.name || ("Episodio " + (episode.episode_num || index + 1))) + '</option>').join("") +
+          '</select><button type="button" class="xcat-primary" data-play-selected-episode ' +
+          (list.length ? '' : 'disabled') + '>▶ Ver</button></div>' +
+          '<small class="xcat-anime-stream-status">' + list.length + ' episodios en esta temporada.</small></section>'
+        : '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-empty">' +
+          (state.detailBusy ? "Cargando temporadas…" : "La fuente no entregó temporadas para esta serie.") +
+          '</div></section>';
+    } else if (isSeries && item.freeVideoId) {
+      episodesHtml = '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-single-episode">' +
+        '<span>CONTENIDO DISPONIBLE</span><strong>' + esc(item.title) +
+        '</strong><button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button></div></section>';
+    } else if (item.animeProvider && !animeVideos.length) {
+      episodesHtml = '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-empty">' +
+        (state.detailBusy ? "Cargando capítulos…" : "La fuente no devolvió capítulos para este título.") +
+        '</div></section>';
     }
 
-    const prefs=state.detailPrefs||{audio:"auto",subtitles:"auto",buffer:"balanced"};
-    const audioValue=["auto","es","es-419","original"].includes(prefs.audio)?prefs.audio:"auto";
-    const subtitleValue=["auto","es","off"].includes(prefs.subtitles)?prefs.subtitles:"auto";
-    const bufferValue=["balanced","compatibility","light"].includes(prefs.buffer)?prefs.buffer:"balanced";
-    const optionsHtml='<section class="xcat-playback-settings"><div class="xcat-settings-head"><h3>Idioma y subtítulos</h3><small>Se aplican al reproducir</small></div>'+
-      '<div class="xcat-settings-grid">'+
-      '<label>Audio<select id="xcat-detail-audio"><option value="auto"'+(audioValue==="auto"?" selected":"")+'>Automático</option><option value="es"'+(audioValue==="es"?" selected":"")+'>Español</option><option value="es-419"'+(audioValue==="es-419"?" selected":"")+'>Español latino</option><option value="original"'+(audioValue==="original"?" selected":"")+'>Original</option></select></label>'+
-      '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"'+(subtitleValue==="auto"?" selected":"")+'>Automáticos</option><option value="es"'+(subtitleValue==="es"?" selected":"")+'>Español</option><option value="off"'+(subtitleValue==="off"?" selected":"")+'>Sin subtítulos</option></select></label>'+
-      '<label>Buffer<select id="xcat-detail-buffer"><option value="balanced"'+(bufferValue==="balanced"?" selected":"")+'>Equilibrado</option><option value="compatibility"'+(bufferValue==="compatibility"?" selected":"")+'>Estable</option><option value="light"'+(bufferValue==="light"?" selected":"")+'>Ligero</option></select></label>'+
-      '</div><small class="xcat-settings-note">Solo aparecen los idiomas y subtítulos que realmente ofrezca el reproductor elegido.</small></section>';
-    const facts='<div class="xcat-detail-facts">'+fact("Año",item.year)+fact("Idioma",item.language)+fact("Fuente",item.sourceName||item.source||item.animeProviderLabel||state.sourceLabel)+'</div>';
-    const note=item.animeProvider
-      ?"Elegí un capítulo y después uno de los reproductores compatibles. Los enlaces que solo abren otra web no se muestran."
-      :(item.pelisflixSlug?(pelisflixDirect?"PeliculasFlix · reproductor directo.":"PeliculasFlix · sin reproductor directo compatible."):(item.freeVideoId?"Publicado por "+(item.sourceName||"el canal oficial")+".":(available?"Fuente conectada: "+state.sourceLabel:"Ficha informativa.")));
+    const prefs = state.detailPrefs || {audio:"auto",subtitles:"auto",buffer:"balanced"};
+    const audioValue = ["auto","es","es-419","original"].includes(prefs.audio) ? prefs.audio : "auto";
+    const subtitleValue = ["auto","es","off"].includes(prefs.subtitles) ? prefs.subtitles : "auto";
+    const bufferValue = ["balanced","compatibility","light"].includes(prefs.buffer) ? prefs.buffer : "balanced";
+    const optionsHtml = '<section class="xcat-playback-settings"><div class="xcat-settings-head"><h3>Audio y subtítulos</h3><small>Preferencia para este título</small></div>' +
+      '<div class="xcat-settings-grid">' +
+      '<label>Audio<select id="xcat-detail-audio"><option value="auto"' + (audioValue === "auto" ? " selected" : "") + '>Automático</option>' +
+      '<option value="es"' + (audioValue === "es" ? " selected" : "") + '>Español</option>' +
+      '<option value="es-419"' + (audioValue === "es-419" ? " selected" : "") + '>Latino</option>' +
+      '<option value="original"' + (audioValue === "original" ? " selected" : "") + '>Original</option></select></label>' +
+      '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"' + (subtitleValue === "auto" ? " selected" : "") + '>Automáticos</option>' +
+      '<option value="es"' + (subtitleValue === "es" ? " selected" : "") + '>Español</option>' +
+      '<option value="off"' + (subtitleValue === "off" ? " selected" : "") + '>Desactivados</option></select></label>' +
+      '<label>Buffer<select id="xcat-detail-buffer"><option value="balanced"' + (bufferValue === "balanced" ? " selected" : "") + '>Equilibrado</option>' +
+      '<option value="compatibility"' + (bufferValue === "compatibility" ? " selected" : "") + '>Estable</option>' +
+      '<option value="light"' + (bufferValue === "light" ? " selected" : "") + '>Ligero</option></select></label></div>' +
+      '<small class="xcat-settings-note">Las pistas finales dependen del reproductor seleccionado.</small></section>';
 
-    panel.innerHTML=
-      '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Catálogo</button><span class="xcat-detail-top-label">KNMOLLPY · XUPER TV</span><button class="xcat-icon-button xcat-detail-close" type="button" data-detail-close aria-label="Cerrar ficha">×</button></div>'+
-      '<section class="xcat-detail-layout">'+
-        '<div class="xcat-detail-hero">'+(bg?'<img class="xcat-detail-backdrop" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':'<div class="xcat-detail-no-image">XUPER TV</div>')+
-          '<div class="xcat-detail-gradient"></div><span class="xcat-detail-image-tag">'+(isSeries?"SERIE":"PELÍCULA")+'</span></div>'+
-        '<section class="xcat-detail-side">'+
-          '<div class="xcat-detail-info"><span class="xcat-kicker">'+esc(kicker)+'</span><h2>'+esc(item.title)+'</h2>'+
-            '<div class="xcat-detail-meta">'+meta.map(value=>'<span>'+esc(value)+'</span>').join("")+'</div>'+
-            '<p>'+esc(item.synopsis||(state.detailBusy?"Cargando información…":"No hay sinopsis disponible."))+'</p>'+
-            (state.detailBusy?'<div class="xcat-detail-loading">Cargando ficha…</div>':"")+
-            (state.detailError?'<div class="xcat-detail-loading">'+esc(state.detailError)+'</div>':"")+
-            '<div class="xcat-detail-actions"><div class="xcat-detail-play">'+play+'</div>'+
-              '<button class="xcat-secondary" type="button" data-detail-fav>'+(fav?"♥ En Mi lista":"＋ Mi lista")+'</button></div></div>'+
-          optionsHtml+facts+episodesHtml+
-          '<div class="xcat-detail-foot">'+esc(note)+'</div>'+
-        '</section>'+
-      '</section>';
+    const facts = '<div class="xcat-detail-facts">' +
+      fact("Año", item.year) + fact("Idioma", item.language) +
+      fact("Fuente", item.sourceName || item.source || item.animeProviderLabel || state.sourceLabel) + '</div>';
+    const note = item.animeProvider
+      ? "Los servidores se abren dentro de Xuper TV. Si una web bloquea la inserción, elegí otro servidor."
+      : (item.pelisflixSlug ? (pelisflixDirect ? "PeliculasFlix · archivo directo." : "PeliculasFlix · sin archivo directo compatible.") :
+        (item.freeVideoId ? "Publicado por " + (item.sourceName || "el canal oficial") + "." :
+          (available ? "Fuente conectada: " + state.sourceLabel : "Ficha informativa.")));
+
+    panel.innerHTML =
+      '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Catálogo</button>' +
+      '<span class="xcat-detail-top-label">KNMOLLPY · XUPER TV</span>' +
+      '<button class="xcat-icon-button xcat-detail-close" type="button" data-detail-close aria-label="Cerrar ficha">×</button></div>' +
+      '<section class="xcat-detail-layout">' +
+        '<div class="xcat-detail-hero">' +
+          (bg ? '<img class="xcat-detail-backdrop" src="' + esc(bg) + '" alt="" referrerpolicy="no-referrer">' : '<div class="xcat-detail-no-image">XUPER TV</div>') +
+          '<div class="xcat-detail-gradient"></div><span class="xcat-detail-image-tag">' +
+          (isSeries || item.animeProvider ? "SERIE / ANIME" : "PELÍCULA") + '</span></div>' +
+        '<section class="xcat-detail-side">' +
+          '<div class="xcat-detail-info"><span class="xcat-kicker">' + esc(kicker) + '</span><h2>' + esc(item.title) + '</h2>' +
+            '<div class="xcat-detail-meta">' + meta.map(value => '<span>' + esc(value) + '</span>').join("") + '</div>' +
+            '<p>' + esc(item.synopsis || (state.detailBusy ? "Cargando información…" : "No hay sinopsis disponible.")) + '</p>' +
+            (state.detailBusy ? '<div class="xcat-detail-loading">Cargando ficha…</div>' : "") +
+            (state.detailError ? '<div class="xcat-detail-loading">' + esc(state.detailError) + '</div>' : "") +
+            '<div class="xcat-detail-actions"><div class="xcat-detail-play">' + play + '</div>' +
+              '<button class="xcat-secondary" type="button" data-detail-fav>' + (fav ? "♥ En Mi lista" : "＋ Mi lista") + '</button></div></div>' +
+          optionsHtml + facts + episodesHtml +
+          '<div class="xcat-detail-foot">' + esc(note) + '</div>' +
+        '</section></section>';
     panel.classList.remove("hidden");
   }
   function init() {
