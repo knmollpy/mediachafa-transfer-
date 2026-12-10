@@ -11,7 +11,10 @@ function json(data, status = 200) {
 
 function allowedPath(path) {
   if (!path || path.length > 1800 || !path.startsWith("/") || path.includes("..") || path.includes("\\\\")) return false;
-  return /^\/(?:catalog|meta|stream)\/(?:series|movie)\/[A-Za-z0-9._~:%|=&+\-]+\.json$/i.test(path);
+  const configuredExternalStream = path.startsWith("/externalStreams=true/stream/");
+  const routePath = configuredExternalStream ? path.slice("/externalStreams=true".length) : path;
+  if (configuredExternalStream && !routePath.startsWith("/stream/")) return false;
+  return /^\\/(?:catalog|meta|stream)\\/(?:series|movie)\\/[A-Za-z0-9._~:%|=&+\\-]+\\.json$/i.test(routePath);
 }
 
 export async function onRequestGet({ request }) {
