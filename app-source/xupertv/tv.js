@@ -411,7 +411,7 @@
       const target = candidates.find(track => current && track.audioId && track.audioId === current.audioId) ||
         candidates.slice().sort((a,b)=>Number(b.bandwidth||0)-Number(a.bandwidth||0))[0];
       state.shaka.configure({ abr:{ enabled:false } });
-      state.shaka.selectVariantTrack(target, false);
+      state.shaka.selectVariantTrack(target, true, 5);
     } else {
       return;
     }
