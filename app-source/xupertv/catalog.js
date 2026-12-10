@@ -967,7 +967,7 @@
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
-      renderArgentinaChannels()+'</div><button class="xcat-immersive-exit" type="button" data-system-action="video-fullscreen-exit" aria-label="Volver a Xuper TV">‹ Volver a Xuper TV</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'</div><button class="xcat-immersive-exit" type="button" data-system-action="video-fullscreen-exit" aria-label="Volver a Xuper TV" title="Volver a Xuper TV">×</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     bindInputs();
     syncFullscreenButton();
