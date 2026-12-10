@@ -2403,7 +2403,7 @@ async function activateVideoFullscreen() {
             (String(episode.id) === String(state.seriesEpisodeId) ? ' selected' : '') + '>' +
             esc(episode.title || episode.name || ("Episodio " + (episode.episode_num || index + 1))) + '</option>').join("") +
           '</select><button type="button" class="xcat-primary" data-play-selected-episode ' +
-          (list.length ? '' : 'disabled') + '>▶ Ver</button></div>' +
+          (list.length ? '' : 'disabled') + '>▶ Reproducir</button></div>' +
           '<small class="xcat-anime-stream-status">' + list.length + ' episodios en esta temporada.</small></section>'
         : '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-empty">' +
           (state.detailBusy ? "Cargando temporadas…" : "La fuente no entregó temporadas para esta serie.") +
