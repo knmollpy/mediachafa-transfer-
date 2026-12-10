@@ -1709,8 +1709,6 @@
   function syncFullscreenButton() {
     const active=Boolean(!state.videoFullscreen&&(root.classList.contains("is-fullscreen")||document.fullscreenElement===root));
     if(!state.videoFullscreen)root.classList.toggle("is-fullscreen",active);
-    const button=$("xcat-fullscreen-button");
-    if(button){button.textContent=active?"⤢ Volver":"↻ Horizontal";button.setAttribute("aria-pressed",String(active));}
     const frame=root.querySelector(".xcat-player-frame");
     let videoButton=frame&&frame.querySelector(".xcat-player-fullscreen");
     if(frame&&!videoButton){
