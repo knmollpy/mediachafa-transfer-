@@ -32,7 +32,7 @@ function isAnimeMediaHost(hostname) {
   const host = String(hostname || "").toLowerCase();
   return host === "mp4upload.com" || host.endsWith(".mp4upload.com") ||
     host === "yourupload.com" || host.endsWith(".yourupload.com") ||
-    /(^|\\.)uqload\\.(?:com|co|io|net|to|org)$/.test(host);
+    /(^|\.)uqload\.(?:com|co|io|net|to|org)$/.test(host);
 }
 
 function isAllowedHost(hostname) {
