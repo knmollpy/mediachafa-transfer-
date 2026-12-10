@@ -2194,7 +2194,8 @@ async function activateVideoFullscreen() {
     else if(item.pelisflixSlug)play=pelisflixDirect
       ?'<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
       :'<span class="xcat-detail-hint">Este servidor no ofrece reproducción web directa</span>';
-    else if(item.animeProvider)play='<span class="xcat-detail-hint">Elegí un capítulo para ver sus reproductores</span>';
+    else if(item.animeProvider&&isSeries)play='<span class="xcat-detail-hint">Elegí un capítulo para ver sus reproductores</span>';
+    else if(item.animeProvider)play='<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
     else if(available&&!isSeries)play='<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
     else if(!available)play='<button class="xcat-secondary" type="button" data-open-source>＋ Conectar fuente</button>';
 
