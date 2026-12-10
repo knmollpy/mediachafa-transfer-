@@ -1891,3 +1891,62 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
     width:100%!important;height:100%!important;min-height:0!important;max-height:100%!important;
   }
 }
+
+
+/* Video fullscreen final layout: use the whole player viewport, not the old 16:9 card. */
+#xupertv-root.is-video-fullscreen .xcat-tv-layout{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-main-column{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-main-scroll{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+  border:0!important;border-radius:0!important;background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-frame{
+  position:absolute!important;inset:0!important;display:block!important;
+  flex:none!important;width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;
+  margin:0!important;padding:0!important;aspect-ratio:auto!important;overflow:hidden!important;
+  border:0!important;border-radius:0!important;background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-frame>video,
+#xupertv-root.is-video-fullscreen .xcat-player-frame>iframe{
+  position:absolute!important;inset:0!important;display:block!important;
+  width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+  max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;
+  border:0!important;object-fit:contain!important;background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-heading,
+#xupertv-root.is-video-fullscreen .xcat-player-status,
+#xupertv-root.is-video-fullscreen .xcat-player-extra,
+#xupertv-root.is-video-fullscreen .xcat-track-controls,
+#xupertv-root.is-video-fullscreen .xcat-player-fullscreen{
+  display:none!important;
+}
+
+/* Minimal close control: a small X in the top-right corner. */
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit{
+  position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;
+  right:max(10px,env(safe-area-inset-right))!important;left:auto!important;
+  z-index:2147483647!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;gap:0!important;width:34px!important;height:34px!important;
+  min-width:34px!important;min-height:34px!important;max-width:34px!important;
+  margin:0!important;padding:0!important;border:1px solid rgba(255,255,255,.35)!important;
+  border-radius:50%!important;background:rgba(0,0,0,.62)!important;color:#fff!important;
+  box-shadow:0 2px 9px rgba(0,0,0,.35)!important;font:400 23px/1 Arial,sans-serif!important;
+  text-align:center!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  cursor:pointer!important;
+}
