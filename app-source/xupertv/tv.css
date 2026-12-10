@@ -2503,3 +2503,94 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-anime-play-action{min-height:29px!important;font-size:8px!important}
   #xupertv-root .xcat-anime-play-status{font-size:6px!important}
 }
+
+
+/* The anime play command lives directly under the chosen server, never in the clipped header area. */
+#xupertv-root .xcat-detail-side:has(.xcat-anime-selection){
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+}
+#xupertv-root .xcat-anime-selection{
+  flex:0 0 auto!important;
+  min-height:max-content!important;
+  max-height:none!important;
+  overflow:visible!important;
+  contain:layout!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-stream-choices{
+  min-height:0!important;
+  max-height:none!important;
+  overflow:visible!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-player-list{
+  max-height:none!important;
+  overflow:visible!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-play-controls{
+  position:relative!important;
+  z-index:2!important;
+  display:flex!important;
+  flex:0 0 auto!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:6px!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:7px 0 0!important;
+  padding:8px 0 0!important;
+  border-top:1px solid rgba(93,170,235,.22)!important;
+  overflow:visible!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-play-action{
+  display:inline-flex!important;
+  flex:0 0 auto!important;
+  align-items:center!important;
+  justify-content:center!important;
+  width:auto!important;
+  min-width:128px!important;
+  min-height:34px!important;
+  padding:7px 14px!important;
+  border:0!important;
+  border-radius:5px!important;
+  background:#f2f2f2!important;
+  color:#101010!important;
+  font-size:9px!important;
+  font-weight:900!important;
+  opacity:1!important;
+  visibility:visible!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-play-action:disabled{
+  opacity:.58!important;
+  cursor:wait!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-retry-action{
+  display:inline-flex!important;
+  align-items:center!important;
+  min-height:32px!important;
+  padding:6px 10px!important;
+  font-size:8px!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-retry-action[hidden]{
+  display:none!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-play-status{
+  display:block!important;
+  flex:1 1 100%!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:13px!important;
+  color:#9db9d2!important;
+  font-size:7px!important;
+  line-height:1.35!important;
+  overflow-wrap:anywhere!important;
+}
+@media(max-width:760px){
+  #xupertv-root .xcat-detail-side:has(.xcat-anime-selection){padding-bottom:12px!important}
+  #xupertv-root .xcat-anime-selection .xcat-anime-play-action{
+    min-width:114px!important;
+    min-height:31px!important;
+    font-size:8px!important;
+  }
+}
