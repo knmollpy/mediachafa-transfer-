@@ -33,7 +33,7 @@ export async function onRequestGet({ request }) {
         "User-Agent": "MediaChafa-XuperTV/1.0"
       },
       redirect: "follow",
-      signal: AbortSignal.timeout(18000)
+      signal: AbortSignal.timeout(path.includes("/stream/") ? 28000 : 18000)
     });
     const body = await upstream.text();
     if (!upstream.ok) {
