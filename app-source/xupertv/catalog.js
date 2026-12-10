@@ -301,8 +301,14 @@
   }
   function setScreen(screen) {
     state.screen=screen;state.detail=null;state.genre="all";
+    // La reproducción oculta el catálogo para priorizar el video. Al elegir
+    // cualquier sección, volver a mostrar el contenido sin detener la señal.
+    const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
+    const titles={live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
+    const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
+    const scroll=root.querySelector(".xcat-main-scroll");if(scroll)scroll.scrollTop=0;
     root.querySelectorAll("[data-go-screen]").forEach(button=>{
       button.classList.toggle("active",button.dataset.goScreen===screen);
     });
