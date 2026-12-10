@@ -323,6 +323,30 @@
     return best ? best.index : -1;
   }
 
+  function bestVisibleAnimeStreamIndex() {
+    const visible = new Set(Array.from(
+      root.querySelectorAll(".xcat-anime-player-choice [data-anime-select-stream]"),
+      button => Number(button.dataset.animeSelectStream)
+    ));
+    const best = state.animeStreamChoices
+      .map((stream, index) => ({ index, score: animeStreamPreferenceScore(stream) }))
+      .filter(entry => visible.has(entry.index))
+      .sort((a, b) => b.score - a.score)[0];
+    return best ? best.index : (visible.size ? -1 : bestAnimeStreamIndex());
+  }
+
+  function syncAnimeStreamChoiceSelection() {
+    const buttons = root.querySelectorAll(".xcat-anime-player-choice [data-anime-select-stream]");
+    buttons.forEach(button => {
+      const selected = Number(button.dataset.animeSelectStream) === state.animeStreamSelectedIndex;
+      const card = button.closest(".xcat-anime-player-choice");
+      if (card) card.classList.toggle("is-selected", selected);
+      button.setAttribute("aria-pressed", String(selected));
+      button.textContent = selected ? "Elegido" : "Elegir";
+    });
+    syncAnimePlayAction();
+  }
+
   function renderAnimeStreamChoices(episodeId) {
     if (state.animeStreamEpisodeId !== String(episodeId)) return "";
     const choices = rankedAnimeStreamChoices();
@@ -1273,7 +1297,7 @@
       '<div class="xcat-player-frame"><video id="xt-video" controls playsinline webkit-playsinline preload="metadata" controlslist="nodownload nofullscreen noremoteplayback"></video>'+idle+
       '<button class="xcat-icon-button xcat-player-fullscreen" type="button" data-toggle-fullscreen aria-label="Ampliar video" title="Ampliar video">⛶</button></div>'+
       '<div class="xcat-player-heading"><div><span class="xcat-kicker">'+(state.livePlaying?"EN VIVO":"KNMOLLPY")+'</span><strong id="xcat-player-title">'+esc(state.livePlaying&&state.livePlaying.title||"knmollpy")+'</strong></div>'+
-      '<div class="xcat-player-controls">'+officialLink+'<button class="xcat-secondary xcat-player-landscape" type="button" data-toggle-landscape aria-label="Cambiar a modo horizontal" title="Ver en horizontal">↻ Horizontal</button>'+
+      '<div class="xcat-player-controls">'+officialLink+
       '<button class="xcat-icon-button" type="button" data-close-player '+(state.playerVisible?"":"hidden")+' aria-label="Detener reproducción" title="Detener">×</button></div></div>'+
       '<div class="xcat-track-controls" id="xcat-track-controls" hidden></div>'+
       '<div class="xcat-player-status" id="xt-status" role="status">'+(state.playerVisible?"Preparando reproducción…":"Listo para reproducir")+'</div>'+
@@ -2076,13 +2100,7 @@ async function activateVideoFullscreen() {
   }
   async function openDetail(item) {
     const requestId = ++state.detailRequestId;
-    if (!state.detail) {
-      const portraitMobile = Boolean(window.matchMedia && window.matchMedia("(max-width:760px) and (orientation:portrait)").matches);
-      const alreadyFullscreen = Boolean(root.classList.contains("is-fullscreen") || document.fullscreenElement === root);
-      state.detailFullscreenOwned = portraitMobile && !alreadyFullscreen;
-      state.detail = item;
-      if (state.detailFullscreenOwned) await activateXuperFullscreen();
-    }
+    if (!state.detail) state.detailFullscreenOwned = false;
     if (requestId !== state.detailRequestId) return;
     cancelAnimeStreamLookup();
     state.detail = item;
@@ -2332,7 +2350,7 @@ async function activateVideoFullscreen() {
       }
       if(button.dataset.animeSelectStream!==undefined){
         state.animeStreamSelectedIndex=Number(button.dataset.animeSelectStream);
-        refreshAnimeStreamChoicesInPlace();
+        syncAnimeStreamChoiceSelection();
         return;
       }
       if(button.hasAttribute("data-anime-play-selected-stream")){
@@ -2349,8 +2367,7 @@ async function activateVideoFullscreen() {
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
       if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
-      if(button.hasAttribute("data-toggle-landscape")){void toggleXuperFullscreen(true);return;}
-      if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
+if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){
@@ -2430,8 +2447,8 @@ async function activateVideoFullscreen() {
         if(event.target.id==="xcat-detail-audio") state.detailPrefs.audio=event.target.value;
         else state.detailPrefs.subtitles=event.target.value;
         // Cambia el orden de los servidores ya cargados; no detiene el video ni vuelve a pedir el capítulo.
-        state.animeStreamSelectedIndex=bestAnimeStreamIndex();
-        refreshAnimeStreamChoicesInPlace();
+        state.animeStreamSelectedIndex=bestVisibleAnimeStreamIndex();
+        syncAnimeStreamChoiceSelection();
         return;
       }
       if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
@@ -2591,6 +2608,14 @@ async function activateVideoFullscreen() {
     renderShell();
     startSystemStatus();
     bindRoot();
+    const tvTab = $("tv-tab");
+    if (tvTab) {
+      tvTab.addEventListener("click", () => {
+        if (!root.classList.contains("is-fullscreen") && document.fullscreenElement !== root) {
+          void activateXuperFullscreen();
+        }
+      });
+    }
     document.addEventListener("fullscreenchange",()=>{
       const video=$("xt-video");
       if(video&&document.fullscreenElement===video){
