@@ -1950,3 +1950,43 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   text-align:center!important;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   cursor:pointer!important;
 }
+
+
+/* Final mobile player sizing: bypass the old 16:9 embed-card height in video fullscreen. */
+#xupertv-root.is-video-fullscreen .xcat-tv-layout,
+#xupertv-root.is-video-fullscreen .xcat-main-column,
+#xupertv-root.is-video-fullscreen .xcat-main-scroll,
+#xupertv-root.is-video-fullscreen .xcat-player,
+#xupertv-root.is-video-fullscreen .xcat-player-frame,
+#xupertv-root.is-video-fullscreen .xcat-tv-layout .xcat-player-frame:has(.xcat-official-embed){
+  position:fixed!important;inset:0!important;display:block!important;
+  width:100vw!important;height:100dvh!important;
+  min-width:100vw!important;min-height:100dvh!important;
+  max-width:none!important;max-height:none!important;
+  margin:0!important;padding:0!important;aspect-ratio:auto!important;
+  overflow:hidden!important;border:0!important;border-radius:0!important;
+  background:#000!important;
+}
+#xupertv-root.is-video-fullscreen .xcat-player-frame>video,
+#xupertv-root.is-video-fullscreen .xcat-player-frame>iframe{
+  position:fixed!important;inset:0!important;display:block!important;
+  width:100vw!important;height:100dvh!important;
+  min-width:100vw!important;min-height:100dvh!important;
+  max-width:none!important;max-height:none!important;
+  margin:0!important;padding:0!important;border:0!important;
+  object-fit:contain!important;background:#000!important;
+}
+
+/* Small, unobtrusive close X. */
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit{
+  position:fixed!important;top:max(8px,env(safe-area-inset-top))!important;
+  right:max(8px,env(safe-area-inset-right))!important;left:auto!important;
+  z-index:2147483647!important;display:flex!important;align-items:center!important;
+  justify-content:center!important;width:28px!important;height:28px!important;
+  min-width:28px!important;min-height:28px!important;max-width:28px!important;
+  margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;
+  background:rgba(0,0,0,.48)!important;color:#fff!important;
+  box-shadow:0 1px 5px rgba(0,0,0,.25)!important;
+  font:400 22px/1 Arial,sans-serif!important;text-align:center!important;
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
