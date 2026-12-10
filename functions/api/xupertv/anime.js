@@ -39,17 +39,22 @@ async function readCached(cache, key) {
   try {
     const response = await cache.match(key);
     if (!response) return null;
+    const cachedAt = Number(response.headers.get("X-Xuper-Cached-At") || 0);
+    const ttl = Number(response.headers.get("X-Xuper-TTL") || 0);
+    if (!cachedAt || !ttl || Date.now() - cachedAt > ttl * 1000) return null;
     return await response.json();
   } catch {
     return null;
   }
 }
 
-async function writeCached(cache, key, data) {
+async function writeCached(cache, key, data, ttlSeconds = 300) {
   if (!cache || !key) return;
   try {
     const headers = new Headers(HEADERS);
-    headers.set("Cache-Control", "public, max-age=300");
+    headers.set("Cache-Control", "public, max-age=" + ttlSeconds);
+    headers.set("X-Xuper-Cached-At", String(Date.now()));
+    headers.set("X-Xuper-TTL", String(ttlSeconds));
     await cache.put(key, new Response(JSON.stringify(data), { status: 200, headers }));
   } catch {
     // El caché es una mejora opcional: un fallo de caché nunca debe interrumpir Xuper TV.
@@ -65,7 +70,7 @@ export async function onRequestGet({ request }) {
     ? path.slice("/externalStreams=true".length)
     : path;
   const isStream = routePath.startsWith("/stream/");
-  const cacheable = !isStream && (/^\/(?:catalog|meta)\//i).test(routePath);
+  const cacheable = (/^\/(?:catalog|meta|stream)\//i).test(routePath);
   let cache = null;
   let cacheKey = null;
   let staleData = null;
@@ -79,16 +84,23 @@ export async function onRequestGet({ request }) {
       cacheKey = null;
     }
   }
+  if (cacheable && staleData) {
+    return json(staleData, 200, { "X-Xuper-Cache": "hit" });
+  }
 
   let lastStatus = 0;
   let lastError = null;
   const timeoutMs = isStream ? 22000 : 12000;
-  const maxAttempts = isStream ? 3 : 2;
+  const maxAttempts = isStream ? 1 : 2;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
       const target = new URL(routePath, ADDON_BASE);
       if (target.origin !== ADDON_BASE) return json({ error: "Origen Anime no permitido." }, 403);
+      const timeoutSignal = AbortSignal.timeout(timeoutMs);
+      const upstreamSignal = request.signal && typeof AbortSignal.any === "function"
+        ? AbortSignal.any([request.signal, timeoutSignal])
+        : timeoutSignal;
       const upstream = await fetch(target.href, {
         method: "GET",
         headers: {
@@ -96,7 +108,7 @@ export async function onRequestGet({ request }) {
           "User-Agent": "MediaChafa-XuperTV/1.1"
         },
         redirect: "follow",
-        signal: AbortSignal.timeout(timeoutMs)
+        signal: upstreamSignal
       });
 
       if (!upstream.ok) {
@@ -127,7 +139,10 @@ export async function onRequestGet({ request }) {
         break;
       }
 
-      if (cacheable) await writeCached(cache, cacheKey, data);
+      const hasStreamResults = Array.isArray(data && data.streams) && data.streams.length > 0;
+      if (cacheable && (!isStream || hasStreamResults)) {
+        await writeCached(cache, cacheKey, data, isStream ? 60 : 300);
+      }
       return json(data);
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
