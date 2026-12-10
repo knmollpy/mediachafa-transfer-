@@ -273,77 +273,152 @@
       animeProvider:true
     });
     state.detailBusy=false;
-    renderDetail();
-  }
-
-  function animeStreamLanguage(stream) {
-    const text=String((stream&&stream.name)||"")+" "+String((stream&&stream.description)||"");
-    if(/DUB|doblad[oa]/i.test(text))return /lat|mex|🇲🇽/i.test(text)?"Español latino doblado":"Español doblado";
-    if(/SUB|subtit|🇯🇵/i.test(text))return "Audio original · subtitulado";
-    return "Idioma según las pistas del video";
-  }
-
-  function renderAnimeStreamChoices(episodeId) {
-    if(state.animeStreamEpisodeId!==String(episodeId))return "";
-    const buttons=state.animeStreamChoices.map((stream,index)=>{
-      const label=String(stream.name||("Reproductor "+(index+1))).split(/[\\n\\r]/).map(part=>part.trim()).filter(Boolean).slice(0,2).join(" · ");
-      return '<article class="xcat-anime-player-choice"><div><strong>'+esc(label||("Reproductor "+(index+1)))+'</strong><small>'+esc(animeStreamLanguage(stream))+'</small></div><button type="button" class="xcat-primary" data-anime-play-stream="'+index+'">▶ Reproducir</button></article>';
-    }).join("");
-    const status=state.animeStreamBusy
-      ? '<div class="xcat-detail-muted">Buscando reproductores que se puedan abrir dentro de Xuper TV…</div>'
-      : (state.animeStreamError?'<div class="xcat-anime-stream-error">'+esc(state.animeStreamError)+'</div>':"");
-    return '<div class="xcat-anime-stream-choices">'+status+(buttons?'<div class="xcat-anime-player-list">'+buttons+'</div>':"")+'</div>';
-  }
-
-  async function playAnimeProviderEpisode(item,episode) {
-    if(!item||!episode||!episode.id)return;
-    state.animeStreamEpisodeId=String(episode.id);
-    state.animeStreamChoices=[];
-    state.animeStreamBusy=true;
-    state.animeStreamError="";
-    renderDetail();
-    try{
-      const path="/stream/"+encodeURIComponent(item.type)+"/"+encodeURIComponent(episode.id)+".json";
-      const data=await animeProviderRequest(path);
-      const streams=Array.isArray(data&&data.streams)?data.streams:[];
-      // "notWebReady" es una marca del addon Stremio; no significa que falte
-      // una URL de archivo. Xuper TV intenta reproducirla con su motor HLS/HTML5.
-      state.animeStreamChoices=streams.filter(stream=>safeHttp(stream&&stream.url)).slice(0,12);
-      const externalOnly=streams.some(stream=>safeHttp(stream&&stream.externalUrl));
-      if(!state.animeStreamChoices.length){
-        state.animeStreamError=externalOnly
-          ?"Este capítulo solo ofrece reproductores externos que no pueden reproducirse dentro de Xuper TV. Probá otro capítulo o una fuente distinta."
-          :"La fuente no encontró un reproductor compatible para este capítulo.";
-      }else{
-        state.animeStreamError="";
-      }
-    }catch(error){
-      state.animeStreamError=error&&error.message?error.message:"No se pudieron consultar los reproductores de este capítulo.";
-    }finally{
-      state.animeStreamBusy=false;
-      if(state.detail)renderDetail();
-    }
-  }
-
-  async function playAnimeStream(stream,item,episode) {
-    if(!stream||!safeHttp(stream.url))return;
-    const requestHeaders=stream.behaviorHints&&stream.behaviorHints.proxyHeaders&&stream.behaviorHints.proxyHeaders.request||{};
-    const headers={
-      userAgent:String(requestHeaders["User-Agent"]||requestHeaders["user-agent"]||""),
-      referrer:String(requestHeaders.Referer||requestHeaders.referer||"")
-    };
-    const label=String(stream.name||item.animeProviderLabel||"Anime").split(/[\\n\\r]/).map(part=>part.trim()).filter(Boolean).slice(0,2).join(" · ");
-    const title=(episode&&episode.title)||item.title;
-    const options=Object.assign({},currentPlaybackOptions(),{headers,fallbackUrl:safeHttp(stream.url)});
-    const started=await startPlayback(safeHttp(stream.url),title,(item.animeProviderLabel||"Anime")+" · "+label,options);
-    if(started===false){
-      state.detail=item;
-      state.detailBusy=false;
-      state.animeStreamEpisodeId=String(episode&&episode.id||"");
-      state.animeStreamError="Este reproductor no pudo entregar video en el navegador. Probá otro de los reproductores detectados.";
+    const firstEpisode = (state.detail.videos || []).find(video => video && video.id && video.available !== false);
+    if (firstEpisode) {
+      state.animeStreamEpisodeId = String(firstEpisode.id);
+      renderDetail();
+      void playAnimeProviderEpisode(state.detail, firstEpisode);
+    } else {
       renderDetail();
     }
   }
+
+  function animeStreamLanguage(stream) {
+    const value = (String((stream && stream.name) || "") + " " + String((stream && stream.description) || "")).toLowerCase();
+    if (value.includes("dub") || value.includes("doblado")) {
+      return value.includes("lat") || value.includes("mex") || value.includes("🇲🇽") ? "Español latino doblado" : "Español doblado";
+    }
+    if (value.includes("sub") || value.includes("subtit") || value.includes("🇯🇵") || value.includes("jpn")) return "Audio original · subtitulado";
+    return "Idioma no indicado por el servidor";
+  }
+
+  function animeStreamPreferenceScore(stream) {
+    const value = (String((stream && stream.name) || "") + " " + String((stream && stream.description) || "")).toLowerCase();
+    const prefs = state.detailPrefs || {audio:"auto",subtitles:"auto"};
+    const dubbed = value.includes("dub") || value.includes("doblado");
+    const latino = value.includes("lat") || value.includes("mex") || value.includes("🇲🇽");
+    const original = value.includes("sub") || value.includes("subtit") || value.includes("🇯🇵") || value.includes("jpn");
+    let score = 0;
+    if (prefs.audio === "es-419") score += latino ? 8 : (dubbed ? 2 : -3);
+    else if (prefs.audio === "es") score += (dubbed && !latino) ? 8 : (dubbed ? 3 : -3);
+    else if (prefs.audio === "original") score += original ? 8 : -3;
+    if (prefs.subtitles === "es") score += original ? 5 : 0;
+    else if (prefs.subtitles === "off") score += dubbed ? 5 : (original ? -5 : 0);
+    return score;
+  }
+
+  function renderAnimeStreamChoices(episodeId) {
+    if (state.animeStreamEpisodeId !== String(episodeId)) return "";
+    const choices = state.animeStreamChoices.map((stream, index) => ({stream, index, score:animeStreamPreferenceScore(stream)}))
+      .sort((a, b) => b.score - a.score).slice(0, 6);
+    const buttons = choices.map(entry => {
+      const stream = entry.stream;
+      const lines = String(stream.name || "").split(String.fromCharCode(10)).map(part => part.trim()).filter(Boolean);
+      const label = lines.length > 1 ? lines.slice(0, 2).join(" · ") : (lines[0] || ("Reproductor " + (entry.index + 1)));
+      const kind = safeHttp(stream.url) ? "Directo" : "Servidor web";
+      return '<article class="xcat-anime-player-choice"><div><strong>' + esc(label) +
+        '</strong><small>' + esc(animeStreamLanguage(stream)) + ' · ' + kind + '</small></div>' +
+        '<button type="button" class="xcat-primary" data-anime-play-stream="' + entry.index + '">▶ Ver</button></article>';
+    }).join("");
+    let status = "";
+    if (state.animeStreamBusy) status = '<div class="xcat-anime-stream-status">Buscando reproductores para este capítulo…</div>';
+    else if (state.animeStreamError) status = '<div class="xcat-anime-stream-error">' + esc(state.animeStreamError) + '</div>';
+    else if (!buttons) status = '<div class="xcat-anime-stream-status">Todavía no se encontraron reproductores para este capítulo.</div>';
+    else status = '<div class="xcat-anime-stream-status">' + choices.length + ' reproductores disponibles · priorizados según idioma y subtítulos</div>';
+    return '<div class="xcat-anime-stream-choices">' + status + (buttons ? '<div class="xcat-anime-player-list">' + buttons + '</div>' : '') + '</div>';
+  }
+
+  async function playAnimeProviderEpisode(item, episode) {
+    if (!item || !episode || !episode.id) return;
+    const requestId = ++state.animeStreamRequestId;
+    const detailKey = itemKey(item);
+    state.animeStreamEpisodeId = String(episode.id);
+    state.animeStreamChoices = [];
+    state.animeStreamBusy = true;
+    state.animeStreamError = "";
+    renderDetail();
+    try {
+      const path = "/stream/" + encodeURIComponent(item.type) + "/" + encodeURIComponent(episode.id) + ".json";
+      const data = await animeProviderRequest(path);
+      if (requestId !== state.animeStreamRequestId || !state.detail || itemKey(state.detail) !== detailKey) return;
+      const streams = Array.isArray(data && data.streams) ? data.streams : [];
+      state.animeStreamChoices = streams.filter(stream => safeHttp(stream && stream.url) || safeHttp(stream && stream.externalUrl)).slice(0, 30);
+      if (!state.animeStreamChoices.length) {
+        state.animeStreamError = data && data.message ? String(data.message) : "La fuente no devolvió reproductores para este capítulo. Probá otro capítulo o idioma.";
+      }
+    } catch (error) {
+      if (requestId === state.animeStreamRequestId) state.animeStreamError = error && error.message ? error.message : "No se pudieron consultar los reproductores de este capítulo.";
+    } finally {
+      if (requestId === state.animeStreamRequestId) {
+        state.animeStreamBusy = false;
+        if (state.detail && itemKey(state.detail) === detailKey) renderDetail();
+      }
+    }
+  }
+
+  async function playAnimeEmbed(stream, item, episode) {
+    const embedUrl = safeHttp(stream && stream.externalUrl);
+    if (!embedUrl) return false;
+    try {
+      if (window.mediaChafaTV && typeof window.mediaChafaTV.stop === "function") await window.mediaChafaTV.stop();
+      const frame = root.querySelector(".xcat-player-frame");
+      if (!frame) throw new Error("No se encontró el reproductor central de Xuper TV.");
+      const title = (episode && episode.title) || item.title;
+      const lines = String(stream.name || "").split(String.fromCharCode(10)).map(part => part.trim()).filter(Boolean);
+      const serverName = lines.length > 1 ? lines[1] : (lines[0] || "Servidor anime");
+      state.livePlaying = null;
+      updatePlayerPresentation(title, (item.animeProviderLabel || "Anime") + " · " + serverName, false);
+      const iframe = document.createElement("iframe");
+      iframe.className = "xcat-anime-embed";
+      iframe.title = title + " · " + serverName;
+      iframe.src = embedUrl;
+      iframe.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      iframe.allowFullscreen = true;
+      iframe.referrerPolicy = "origin";
+      iframe.loading = "eager";
+      const fullscreenButton = getFullscreenOverlayButton(frame);
+      frame.replaceChildren(iframe, fullscreenButton);
+      syncFullscreenButton();
+      setStatus("Abriendo " + serverName + " dentro del reproductor de Xuper TV.");
+      return true;
+    } catch (error) {
+      setStatus(error && error.message ? error.message : "No se pudo abrir el reproductor integrado.");
+      return false;
+    }
+  }
+
+  async function playAnimeStream(stream, item, episode) {
+    if (!stream || !item) return;
+    const directUrl = safeHttp(stream.url);
+    const embedUrl = safeHttp(stream.externalUrl);
+    const requestHeaders = stream.behaviorHints && stream.behaviorHints.proxyHeaders && stream.behaviorHints.proxyHeaders.request || {};
+    const headers = {
+      userAgent: String(requestHeaders["User-Agent"] || requestHeaders["user-agent"] || ""),
+      referrer: String(requestHeaders.Referer || requestHeaders.referer || "")
+    };
+    const lines = String(stream.name || "").split(String.fromCharCode(10)).map(part => part.trim()).filter(Boolean);
+    const label = lines.length > 1 ? lines[1] : (lines[0] || item.animeProviderLabel || "Anime");
+    const title = (episode && episode.title) || item.title;
+    if (directUrl) {
+      const options = Object.assign({}, currentPlaybackOptions(), {headers, fallbackUrl:directUrl});
+      const started = await startPlayback(directUrl, title, (item.animeProviderLabel || "Anime") + " · " + label, options);
+      if (started === true) return true;
+      if (embedUrl) {
+        state.detail = item;
+        state.detailBusy = false;
+        return playAnimeEmbed(stream, item, episode);
+      }
+      state.detail = item;
+      state.detailBusy = false;
+      state.animeStreamEpisodeId = String(episode && episode.id || state.animeStreamEpisodeId);
+      state.animeStreamError = "Este servidor entregó un archivo que el navegador no pudo abrir. Probá otra opción del mismo capítulo.";
+      renderDetail();
+      return false;
+    }
+    if (embedUrl) return playAnimeEmbed(stream, item, episode);
+    return false;
+  }
+
   function validateUserEmbedUrl(value, server) {
     const safe = safeHttp(value);
     if (!safe) throw new Error("Ingresá una URL HTTP o HTTPS válida.");
@@ -381,7 +456,7 @@
     screen:"live", movies:[], series:[], searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
-    detailError:"", seriesInfo:null, season:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
+    detailError:"", seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
 
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
@@ -391,7 +466,7 @@
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,
-    animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamBusy:false,animeStreamError:"",
+    animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
 
     detailPrefs:{audio:"auto",subtitles:"auto",buffer:"balanced"}
   };
@@ -466,7 +541,10 @@
 
   function animeProviderRequest(path) {
     const endpoint = new URL("/api/xupertv/anime", location.origin);
-    endpoint.searchParams.set("path", path);
+    const providerPath = String(path || "");
+    endpoint.searchParams.set("path", providerPath.startsWith("/stream/")
+      ? "/externalStreams=true" + providerPath
+      : providerPath);
     return fetchJson(endpoint.href);
   }
   async function loadCinemeta(type,search) {
