@@ -28,11 +28,23 @@ const ALLOWED_STREAM_HOSTS = new Set([
   "w2.manasat.com","www.coninfo.net"
 ]);
 
+function isAnimeMediaHost(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  return host === "mp4upload.com" || host.endsWith(".mp4upload.com") ||
+    host === "yourupload.com" || host.endsWith(".yourupload.com") ||
+    /(^|\\.)uqload\\.(?:com|co|io|net|to|org)$/.test(host);
+}
+
+function isAllowedHost(hostname) {
+  const host = String(hostname || "").toLowerCase();
+  return ALLOWED_STREAM_HOSTS.has(host) || isAnimeMediaHost(host);
+}
+
 function validTarget(value) {
   try {
     const url = new URL(value);
     if (!["http:", "https:"].includes(url.protocol)) return null;
-    if (url.username || url.password || !ALLOWED_STREAM_HOSTS.has(url.hostname.toLowerCase())) return null;
+    if (url.username || url.password || !isAllowedHost(url.hostname)) return null;
     url.hash = "";
     return url;
   } catch {
@@ -49,7 +61,7 @@ function proxyReference(value, base, origin) {
   try {
     const absolute = new URL(value, base);
     if (!["http:", "https:"].includes(absolute.protocol)) return value;
-    if (!ALLOWED_STREAM_HOSTS.has(absolute.hostname.toLowerCase())) return absolute.href;
+    if (!isAllowedHost(absolute.hostname)) return absolute.href;
     const proxy = new URL("/api/xupertv/stream", origin);
     proxy.searchParams.set("url", absolute.href);
     return proxy.href;
@@ -148,7 +160,7 @@ export async function onRequestGet({ request }) {
     const contentType = upstream.headers.get("content-type") || "";
     const finalUrl = upstream.url || target.href;
     const final = new URL(finalUrl);
-    if (!ALLOWED_STREAM_HOSTS.has(final.hostname.toLowerCase())) {
+    if (!isAllowedHost(final.hostname)) {
       return new Response("La señal redirigió a un servidor no habilitado.", {
         status: 403,
         headers: makeHeaders(new Response(null), "text/plain; charset=utf-8", "no-store")
