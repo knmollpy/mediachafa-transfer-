@@ -2473,13 +2473,8 @@ async function activateVideoFullscreen() {
       ...(Array.isArray(item.genres) ? item.genres.slice(0, 3) : [])].filter(Boolean);
 
     let play = "";
-    if (item.animeProvider && animeVideos.length) {
-      play = '<div class="xcat-anime-play-controls">' +
-        '<button type="button" class="xcat-primary xcat-anime-play-action" data-anime-play-selected-stream disabled>▶ Buscando reproductores…</button>' +
-        '<button type="button" class="xcat-secondary xcat-anime-retry-action" data-anime-retry-stream hidden>↻ Reintentar</button>' +
-        '<small class="xcat-anime-play-status" role="status" aria-live="polite">Esperando las opciones de reproducción…</small></div>';
-    } else if (item.animeProvider) {
-      play = '<span class="xcat-detail-hint">Cargando capítulos…</span>';
+    if (item.animeProvider) {
+      play = "";
     } else if (item.freeVideoId) {
       play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
     } else if (item.pelisflixSlug) {
@@ -2504,7 +2499,12 @@ async function activateVideoFullscreen() {
           (String(episode.id) === String(selected.id) ? ' selected' : '') + '>' +
           esc(episode.title || ("Episodio " + (episode.episode || episode.number || index + 1))) + '</option>').join("") +
         '</select></div><div class="xcat-anime-current">' + esc(selected.title || item.title) + '</div>' +
-        renderAnimeStreamChoices(selected.id) + '</section>';
+        renderAnimeStreamChoices(selected.id) +
+        '<div class="xcat-anime-play-controls">' +
+          '<button type="button" class="xcat-primary xcat-anime-play-action" data-anime-play-selected-stream disabled>▶ Buscando reproductores…</button>' +
+          '<button type="button" class="xcat-secondary xcat-anime-retry-action" data-anime-retry-stream hidden>↻ Reintentar</button>' +
+          '<small class="xcat-anime-play-status" role="status" aria-live="polite">Elegí el reproductor y tocá Reproducir.</small>' +
+        '</div></section>';
     } else if (isSeries && !item.freeVideoId && !item.animeProvider) {
       const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
       const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
@@ -2579,7 +2579,7 @@ async function activateVideoFullscreen() {
             '<p>' + esc(item.synopsis || (state.detailBusy ? "Cargando información…" : "No hay sinopsis disponible.")) + '</p>' +
             (state.detailBusy ? '<div class="xcat-detail-loading">Cargando ficha…</div>' : "") +
             (state.detailError ? '<div class="xcat-detail-loading">' + esc(state.detailError) + '</div>' : "") +
-            '<div class="xcat-detail-actions"><div class="xcat-detail-play">' + play + '</div>' +
+            '<div class="xcat-detail-actions">' + (item.animeProvider ? "" : '<div class="xcat-detail-play">' + play + '</div>') +
               '<button class="xcat-secondary" type="button" data-detail-fav>' + (fav ? "♥ En Mi lista" : "＋ Mi lista") + '</button></div></div>' +
           optionsHtml + facts + episodesHtml +
           '<div class="xcat-detail-foot">' + esc(note) + '</div>' +
