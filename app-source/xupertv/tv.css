@@ -2389,3 +2389,32 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-detail-episodes{padding:5px!important}
   #xupertv-root .xcat-anime-player-list{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+
+
+/* Keep every Xuper TV title detail inside the active screen. */
+#xupertv-root .xcat-detail{
+  position:fixed!important;inset:0!important;display:grid!important;
+  grid-template-rows:38px minmax(0,1fr)!important;
+  width:100%!important;height:100vh!important;height:100dvh!important;
+  max-height:100vh!important;max-height:100dvh!important;
+  overflow:hidden!important;overscroll-behavior:contain!important;
+}
+#xupertv-root .xcat-detail-layout{
+  grid-template-rows:minmax(0,1fr)!important;
+  min-height:0!important;height:100%!important;overflow:hidden!important;
+}
+#xupertv-root .xcat-detail-side{
+  min-height:0!important;max-height:100%!important;overflow:hidden!important;
+}
+#xupertv-root .xcat-detail-layout:has(.xcat-anime-selection) .xcat-detail-facts{display:none!important}
+#xupertv-root .xcat-detail-layout:has(.xcat-anime-selection) .xcat-settings-grid label:nth-child(3){display:none!important}
+#xupertv-root .xcat-anime-player-list{max-height:100%!important}
+@media(max-width:760px){
+  #xupertv-root .xcat-detail{grid-template-rows:36px minmax(0,1fr)!important}
+  #xupertv-root .xcat-detail-layout{grid-template-columns:minmax(90px,32%) minmax(0,68%)!important}
+  #xupertv-root .xcat-detail-side{gap:3px!important}
+  #xupertv-root .xcat-detail-info{padding:4px!important}
+  #xupertv-root .xcat-detail-info>p{-webkit-line-clamp:1!important;margin:2px 0!important}
+  #xupertv-root .xcat-detail-foot{display:none!important}
+  #xupertv-root .xcat-anime-player-choice{min-height:25px!important}
+}
