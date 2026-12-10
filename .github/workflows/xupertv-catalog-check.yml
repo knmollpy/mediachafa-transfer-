@@ -5,7 +5,6 @@ on:
     paths:
       - "index.html"
       - "app-source/xupertv/**"
-      - "app-source/e2e/xupertv-catalog.spec.js"
       - ".github/workflows/xupertv-catalog-check.yml"
   push:
     branches: [main]
@@ -43,20 +42,3 @@ jobs:
       - name: Test XuperTV mobile catalog only
         working-directory: app-source
         run: npx playwright test e2e/xupertv-catalog.spec.js
-
-  anime-playback-smoke:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install Playwright
-        working-directory: app-source
-        run: npm install --no-save --package-lock=false @playwright/test@1.65.0
-      - name: Install Chromium
-        working-directory: app-source
-        run: npx playwright install --with-deps chromium
-      - name: Test anime title, chapter, server retry and playback
-        working-directory: app-source
-        run: npx playwright test e2e/xupertv-catalog.spec.js --grep "Anime: ficha estable"
