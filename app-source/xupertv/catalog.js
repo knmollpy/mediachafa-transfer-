@@ -1426,7 +1426,7 @@
       '</aside>'+
       '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"KNMOLLPY")+'</strong></div>'+
       '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="search" placeholder="Buscar películas y series…" autocomplete="off"></label>'+
-      '<button class="xcat-secondary xcat-fullscreen-button" id="xcat-fullscreen-button" type="button" data-toggle-landscape aria-pressed="false">↻ Horizontal</button>'+
+      ''+
       '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
       '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
@@ -1946,8 +1946,7 @@ async function activateVideoFullscreen() {
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
       if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
-      if(button.hasAttribute("data-toggle-landscape")){void toggleXuperFullscreen();return;}
-      if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
+if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){
