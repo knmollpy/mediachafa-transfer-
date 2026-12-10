@@ -2669,3 +2669,162 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   color:#c7ddf1!important;
   font-size:9px!important;
 }
+
+
+/* Xuper TV: ficha estable al cambiar filtros, idioma, subtítulos o calidad. */
+#xupertv-root .xcat-detail{
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147482000!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:46px minmax(0,1fr)!important;
+  width:auto!important;
+  height:100vh!important;
+  min-height:0!important;
+  max-height:100vh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:hidden!important;
+  overscroll-behavior:none!important;
+  transition:none!important;
+  animation:none!important;
+  box-sizing:border-box!important;
+}
+@supports (height:100svh){
+  #xupertv-root .xcat-detail{height:100svh!important;max-height:100svh!important}
+}
+#xupertv-root .xcat-detail-top{
+  grid-row:1!important;
+  height:46px!important;
+  min-height:46px!important;
+  max-height:46px!important;
+  overflow:hidden!important;
+  transition:none!important;
+}
+#xupertv-root .xcat-detail-layout{
+  grid-row:2!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,39%) minmax(0,61%)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+  transition:none!important;
+  animation:none!important;
+}
+#xupertv-root .xcat-detail-hero{
+  grid-column:1!important;
+  grid-row:1!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow:hidden!important;
+  contain:layout paint!important;
+  transition:none!important;
+}
+#xupertv-root .xcat-detail-backdrop{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  transform:none!important;
+  transition:none!important;
+  animation:none!important;
+  object-fit:cover!important;
+  object-position:center center!important;
+}
+#xupertv-root .xcat-detail-side{
+  grid-column:2!important;
+  grid-row:1!important;
+  display:flex!important;
+  flex-direction:column!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  max-height:100%!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  scrollbar-gutter:stable!important;
+  transition:none!important;
+  animation:none!important;
+}
+#xupertv-root .xcat-detail-info,
+#xupertv-root .xcat-playback-settings,
+#xupertv-root .xcat-detail-episodes{
+  flex:0 0 auto!important;
+  min-width:0!important;
+  transition:none!important;
+  animation:none!important;
+}
+#xupertv-root .xcat-settings-grid{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+}
+#xupertv-root .xcat-settings-grid label{min-width:0!important}
+#xupertv-root .xcat-settings-grid select,
+#xupertv-root .xcat-select{
+  min-height:36px!important;
+  max-width:100%!important;
+  font-size:12px!important;
+  touch-action:manipulation;
+}
+#xupertv-root .xcat-anime-preferences{min-height:94px!important}
+#xupertv-root .xcat-anime-preferences-status{
+  display:flex!important;
+  align-items:center!important;
+  min-height:38px!important;
+  color:#a9c6df!important;
+  font-size:9px!important;
+  line-height:1.4!important;
+}
+#xupertv-root .xcat-anime-stream-choices{
+  min-height:64px!important;
+  contain:layout!important;
+  transition:none!important;
+  animation:none!important;
+}
+#xupertv-root .xcat-anime-stream-status,
+#xupertv-root .xcat-anime-stream-error{
+  display:block!important;
+  min-height:22px!important;
+  line-height:1.35!important;
+}
+#xupertv-root .xcat-anime-player-list{
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  min-height:40px!important;
+}
+#xupertv-root .xcat-anime-play-controls{min-height:60px!important}
+#xupertv-root .xcat-anime-play-status{
+  height:22px!important;
+  min-height:22px!important;
+  max-height:22px!important;
+  overflow:hidden!important;
+}
+#xupertv-root .xcat-track-controls{
+  min-height:34px!important;
+  align-content:center!important;
+  transition:none!important;
+  animation:none!important;
+}
+#xupertv-root .xcat-track-controls select{min-height:34px!important}
+@media(max-width:760px){
+  #xupertv-root .xcat-detail{grid-template-rows:40px minmax(0,1fr)!important}
+  #xupertv-root .xcat-detail-top{height:40px!important;min-height:40px!important;max-height:40px!important}
+  #xupertv-root .xcat-detail-layout{
+    grid-template-columns:minmax(0,38%) minmax(0,62%)!important;
+  }
+  #xupertv-root .xcat-detail-side{padding:6px!important;gap:6px!important}
+  #xupertv-root .xcat-anime-player-list{grid-template-columns:minmax(0,1fr)!important}
+  #xupertv-root .xcat-anime-player-choice strong,
+  #xupertv-root .xcat-anime-player-choice small{
+    white-space:normal!important;
+    overflow-wrap:anywhere!important;
+  }
+}

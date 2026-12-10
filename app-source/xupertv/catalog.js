@@ -287,35 +287,54 @@
     if(firstEpisode)void playAnimeProviderEpisode(state.detail,firstEpisode);
   }
 
+  function animeStreamMetadata(stream) {
+    const fields = [
+      stream && stream.name, stream && stream.description, stream && stream.title,
+      stream && stream.language, stream && stream.lang, stream && stream.audio,
+      stream && stream.audioLanguage, stream && stream.subtitleLanguage,
+      stream && stream.subtitles, stream && stream.subtitle
+    ].filter(value => typeof value === "string").join(" ").toLowerCase();
+    const dubbed = /\bdub\b|dubbed|doblad[oa]|doblaje/.test(fields);
+    const latino = fields.includes("🇲🇽") || /latino|mexican|es[-_]419/.test(fields);
+    const spanish = fields.includes("🇪🇸") || /castellano|spanish|español|es[-_]es/.test(fields);
+    const original = fields.includes("🇯🇵") || /\bjpn\b|japanese|japones|japonés|\boriginal\b|\bsub\b|subtit/.test(fields);
+    const explicitSubtitles = /subtitle|subtit|\bsub\b/.test(fields);
+    let audio = "unknown";
+    if (dubbed) audio = latino ? "es-419" : "es";
+    else if (original) audio = "original";
+    else if (latino) audio = "es-419";
+    else if (spanish) audio = "es";
+    let subtitles = "unknown";
+    if (dubbed) subtitles = "off";
+    else if (original || explicitSubtitles) subtitles = latino ? "es-419" : spanish ? "es" : "unknown";
+    else if (stream && (stream.subtitles === false || stream.subtitle === false)) subtitles = "off";
+    return {audio, subtitles, dubbed, original, latino, spanish};
+  }
+
   function animeStreamLanguage(stream) {
-    const value = (String((stream && stream.name) || "") + " " + String((stream && stream.description) || "")).toLowerCase();
-    if (value.includes("dub") || value.includes("doblado")) {
-      return value.includes("lat") || value.includes("mex") || value.includes("🇲🇽") ? "Español latino doblado" : "Español doblado";
+    const info = animeStreamMetadata(stream);
+    if (info.audio === "es-419") return info.dubbed ? "Español latino · doblaje" : "Audio original · subtítulos latinos";
+    if (info.audio === "es") return info.dubbed ? "Español (España) · doblaje" : "Audio en español";
+    if (info.audio === "original") {
+      if (info.subtitles === "es-419") return "Audio original · subtítulos latinos";
+      if (info.subtitles === "es") return "Audio original · subtítulos en español";
+      return "Audio original · subtítulos no indicados";
     }
-    if (value.includes("sub") || value.includes("subtit") || value.includes("🇯🇵") || value.includes("jpn")) return "Audio original · subtitulado";
     return "Idioma no indicado por el servidor";
   }
 
-  function animeStreamPreferenceScore(stream) {
-    const value = (String((stream && stream.name) || "") + " " + String((stream && stream.description) || "")).toLowerCase();
+  function animeStreamMatchesPreferences(stream) {
     const prefs = state.detailPrefs || {audio:"auto",subtitles:"auto"};
-    const dubbed = value.includes("dub") || value.includes("doblado");
-    const latino = value.includes("lat") || value.includes("mex") || value.includes("🇲🇽");
-    const original = value.includes("sub") || value.includes("subtit") || value.includes("🇯🇵") || value.includes("jpn");
-    let score = 0;
-    if (prefs.audio === "es-419") score += latino ? 8 : (dubbed ? 2 : -3);
-    else if (prefs.audio === "es") score += (dubbed && !latino) ? 8 : (dubbed ? 3 : -3);
-    else if (prefs.audio === "original") score += original ? 8 : -3;
-    if (prefs.subtitles === "es") score += original ? 5 : 0;
-    else if (prefs.subtitles === "off") score += dubbed ? 5 : (original ? -5 : 0);
-    return score;
+    const info = animeStreamMetadata(stream);
+    if (prefs.audio && prefs.audio !== "auto" && info.audio !== prefs.audio) return false;
+    if (prefs.subtitles && prefs.subtitles !== "auto" && info.subtitles !== prefs.subtitles) return false;
+    return true;
   }
 
   function rankedAnimeStreamChoices() {
     return state.animeStreamChoices
-      .map((stream, index) => ({stream, index, score:animeStreamPreferenceScore(stream)}))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 6);
+      .map((stream, index) => ({stream, index}))
+      .filter(entry => animeStreamMatchesPreferences(entry.stream));
   }
 
   function bestAnimeStreamIndex() {
@@ -323,16 +342,67 @@
     return best ? best.index : -1;
   }
 
-  function bestVisibleAnimeStreamIndex() {
-    const visible = new Set(Array.from(
-      root.querySelectorAll(".xcat-anime-player-choice [data-anime-select-stream]"),
-      button => Number(button.dataset.animeSelectStream)
-    ));
-    const best = state.animeStreamChoices
-      .map((stream, index) => ({ index, score: animeStreamPreferenceScore(stream) }))
-      .filter(entry => visible.has(entry.index))
-      .sort((a, b) => b.score - a.score)[0];
-    return best ? best.index : (visible.size ? -1 : bestAnimeStreamIndex());
+  function renderAnimeStreamPreferences() {
+    const prefs = state.detailPrefs || (state.detailPrefs = {audio:"auto",subtitles:"auto",buffer:"balanced"});
+    const all = Array.isArray(state.animeStreamChoices) ? state.animeStreamChoices : [];
+    if (!all.length) {
+      const message = state.animeStreamBusy
+        ? "Consultando los idiomas reales de los servidores…"
+        : "El idioma se determina por cada servidor disponible.";
+      return '<section class="xcat-playback-settings xcat-anime-preferences" data-signature="loading">' +
+        '<div class="xcat-settings-head"><h3>Idioma del servidor</h3><small>Según el capítulo</small></div>' +
+        '<div class="xcat-anime-preferences-status">' + esc(message) + '</div></section>';
+    }
+
+    const audioValues = Array.from(new Set(all.map(stream => animeStreamMetadata(stream).audio).filter(value => value !== "unknown")));
+    const subtitleValues = Array.from(new Set(all.map(stream => animeStreamMetadata(stream).subtitles).filter(value => value !== "unknown")));
+    if (audioValues.length <= 1 || (prefs.audio !== "auto" && !audioValues.includes(prefs.audio))) prefs.audio = "auto";
+    if (subtitleValues.length <= 1 || (prefs.subtitles !== "auto" && !subtitleValues.includes(prefs.subtitles))) prefs.subtitles = "auto";
+
+    const audioLabels = {"es-419":"Latino","es":"Español (España)","original":"Original"};
+    const subtitleLabels = {"es-419":"Español latino","es":"Español","off":"Sin subtítulos"};
+    const audioSelect = audioValues.length > 1
+      ? '<label>Audio<select id="xcat-detail-audio"><option value="auto"' + (prefs.audio === "auto" ? " selected" : "") + '>Todos</option>' +
+        audioValues.map(value => '<option value="' + value + '"' + (prefs.audio === value ? " selected" : "") + '>' + audioLabels[value] + '</option>').join("") +
+        '</select></label>'
+      : "";
+    const subtitleSelect = subtitleValues.length > 1
+      ? '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"' + (prefs.subtitles === "auto" ? " selected" : "") + '>Todos</option>' +
+        subtitleValues.map(value => '<option value="' + value + '"' + (prefs.subtitles === value ? " selected" : "") + '>' + subtitleLabels[value] + '</option>').join("") +
+        '</select></label>'
+      : "";
+    const facts = [];
+    if (audioValues.length === 1) facts.push("Audio: " + audioLabels[audioValues[0]]);
+    if (subtitleValues.length === 1) facts.push("Subtítulos: " + subtitleLabels[subtitleValues[0]]);
+    if (!audioValues.length && !subtitleValues.length) facts.push("Los servidores no informaron el idioma.");
+    const signature = JSON.stringify({audio:audioValues,subtitles:subtitleValues});
+    const controls = audioSelect + subtitleSelect;
+    const note = controls
+      ? "Estos filtros eligen el servidor que ofrece esa variante. No cambian pistas dentro de un reproductor externo."
+      : (facts.join(" · ") || "El idioma se indica en cada servidor.");
+    return '<section class="xcat-playback-settings xcat-anime-preferences" data-signature="' + esc(signature) + '">' +
+      '<div class="xcat-settings-head"><h3>Idioma del servidor</h3><small>Solo opciones disponibles</small></div>' +
+      (controls ? '<div class="xcat-settings-grid xcat-anime-preferences-grid">' + controls + '</div>' :
+        '<div class="xcat-anime-preferences-status">' + esc(note) + '</div>') +
+      (controls ? '<small class="xcat-settings-note">' + esc(note) + '</small>' : '') +
+      '</section>';
+  }
+
+  function refreshAnimeStreamPreferencesInPlace() {
+    if (!state.detail || !state.detail.animeProvider) return;
+    const current = root.querySelector(".xcat-playback-settings");
+    if (!current) return;
+    const template = document.createElement("template");
+    template.innerHTML = renderAnimeStreamPreferences();
+    const fresh = template.content.firstElementChild;
+    if (!fresh) return;
+    if (current.dataset.signature === fresh.dataset.signature) {
+      const currentStatus = current.querySelector(".xcat-anime-preferences-status");
+      const freshStatus = fresh.querySelector(".xcat-anime-preferences-status");
+      if (currentStatus && freshStatus) currentStatus.textContent = freshStatus.textContent;
+      return;
+    }
+    current.replaceWith(fresh);
   }
 
   function syncAnimeStreamChoiceSelection() {
@@ -367,8 +437,9 @@
     let status = "";
     if (state.animeStreamBusy) status = '<div class="xcat-anime-stream-status">Buscando reproductores para este capítulo…</div>';
     else if (state.animeStreamError) status = '<div class="xcat-anime-stream-error">' + esc(state.animeStreamError) + '</div>';
-    else if (!buttons) status = '<div class="xcat-anime-stream-status">Todavía no se encontraron reproductores para este capítulo.</div>';
-    else status = '<div class="xcat-anime-stream-status">' + choices.length + ' reproductores disponibles · priorizados según idioma y subtítulos</div>';
+    else if (!choices.length && state.animeStreamChoices.length) status = '<div class="xcat-anime-stream-status">No hay servidores para el idioma o los subtítulos elegidos. Cambiá los filtros.</div>';
+    else if (!choices.length) status = '<div class="xcat-anime-stream-status">Todavía no se encontraron reproductores para este capítulo.</div>';
+    else status = '<div class="xcat-anime-stream-status">' + choices.length + ' servidores compatibles con los filtros seleccionados.</div>';
     return '<div class="xcat-anime-stream-choices">' + status +
       (buttons ? '<div class="xcat-anime-player-list">' + buttons + '</div>' : '') + '</div>';
   }
@@ -393,11 +464,8 @@
       syncAnimePlayAction();
       return;
     }
-    if (current) {
-      current.innerHTML = fresh.innerHTML;
-    } else {
-      section.appendChild(fresh);
-    }
+    if (current) current.innerHTML = fresh.innerHTML;
+    else section.appendChild(fresh);
     syncAnimePlayAction();
   }
 
@@ -455,6 +523,7 @@
     state.animeStreamError = "";
     const currentEpisode = root.querySelector(".xcat-anime-current");
     if (currentEpisode) currentEpisode.textContent = episode.title || item.title;
+    refreshAnimeStreamPreferencesInPlace();
     refreshAnimeStreamChoicesInPlace();
     try {
       const path = "/stream/" + encodeURIComponent(item.type) + "/" + encodeURIComponent(episode.id) + ".json";
@@ -462,7 +531,7 @@
       if (requestId !== state.animeStreamRequestId || !state.detail || itemKey(state.detail) !== detailKey) return;
       const streams = Array.isArray(data && data.streams) ? data.streams : [];
       state.animeStreamChoices = streams.filter(stream => safeHttp(stream && stream.url) || safeHttp(stream && stream.externalUrl)).slice(0, 30);
-      state.animeStreamSelectedIndex = bestAnimeStreamIndex();
+      state.animeStreamSelectedIndex = -1;
       if (!state.animeStreamChoices.length) {
         state.animeStreamError = data && data.message ? String(data.message) : "La fuente no devolvió reproductores para este capítulo. Probá otro capítulo o idioma.";
       }
@@ -474,7 +543,11 @@
       if (requestId === state.animeStreamRequestId) {
         state.animeStreamBusy = false;
         state.animeStreamAbortController = null;
-        if (state.detail && itemKey(state.detail) === detailKey) refreshAnimeStreamChoicesInPlace();
+        if (state.detail && itemKey(state.detail) === detailKey) {
+          refreshAnimeStreamPreferencesInPlace();
+          state.animeStreamSelectedIndex = bestAnimeStreamIndex();
+          refreshAnimeStreamChoicesInPlace();
+        }
       }
     }
   }
@@ -1698,20 +1771,41 @@
     const subtitles=Array.isArray(tracks.subtitles)?tracks.subtitles:[];
     const quality=Array.isArray(tracks.quality)?tracks.quality:[];
     const selectedQuality=String(tracks.selectedQuality||"auto");
+    const signature=JSON.stringify({
+      quality:quality.map(q=>[String(q.value),String(q.label)]),
+      audio:audio.map(t=>[String(t.index),String(t.label)]),
+      subtitles:subtitles.map(t=>[String(t.index),String(t.label)])
+    });
     const qualityHtml=quality.length>1
-      ? '<label>Calidad<select id="xcat-quality-level"><option value="auto"'+(selectedQuality==="auto"?" selected":"")+'>Automática</option>'+
-        quality.map(q=>'<option value="'+esc(q.value)+'"'+(selectedQuality===String(q.value)?" selected":"")+'>'+esc(q.label)+'</option>').join("")+
-        '</select></label>'
+      ? '<label>Calidad<select id="xcat-quality-level"><option value="auto">Automática</option>'+
+        quality.map(q=>'<option value="'+esc(q.value)+'">'+esc(q.label)+'</option>').join("")+'</select></label>'
       : (quality.length===1?'<span class="xcat-track-label">Calidad: '+esc(quality[0].label)+'</span>':"");
     const audioHtml=audio.length>1
-      ? '<label>Audio<select id="xcat-audio-track">'+audio.map(t=>'<option value="'+t.index+'"'+(t.selected?' selected':'')+'>'+esc(t.label)+'</option>').join("")+'</select></label>'
+      ? '<label>Audio<select id="xcat-audio-track">'+audio.map(t=>'<option value="'+t.index+'">'+esc(t.label)+'</option>').join("")+'</select></label>'
       : (audio.length===1?'<span class="xcat-track-label">Audio: '+esc(audio[0].label)+'</span>':"");
     const subtitleHtml=subtitles.length
-      ? '<label>Subtítulos<select id="xcat-subtitle-track"><option value="-1">Desactivados</option>'+subtitles.map(t=>'<option value="'+t.index+'"'+(t.selected?' selected':'')+'>'+esc(t.label)+'</option>').join("")+'</select></label>'
+      ? '<label>Subtítulos<select id="xcat-subtitle-track"><option value="-1">Desactivados</option>'+subtitles.map(t=>'<option value="'+t.index+'">'+esc(t.label)+'</option>').join("")+'</select></label>'
       : ((quality.length||audio.length)?'<span class="xcat-track-label">Subtítulos: no disponibles</span>':"");
-    if(!qualityHtml&&!audioHtml&&!subtitleHtml){panel.hidden=true;panel.innerHTML="";return;}
-    panel.innerHTML=qualityHtml+audioHtml+subtitleHtml;
-    panel.hidden=false;
+    if(!qualityHtml&&!audioHtml&&!subtitleHtml){
+      if(!panel.hidden)panel.hidden=true;
+      if(panel.childElementCount)panel.replaceChildren();
+      panel.dataset.trackSignature="";
+      return;
+    }
+    if(panel.dataset.trackSignature!==signature){
+      panel.innerHTML=qualityHtml+audioHtml+subtitleHtml;
+      panel.dataset.trackSignature=signature;
+    }
+    const setValue=(id,value)=>{
+      const select=panel.querySelector("#"+id);
+      if(select&&document.activeElement!==select)select.value=String(value);
+    };
+    setValue("xcat-quality-level",selectedQuality);
+    const selectedAudio=audio.find(t=>t.selected);
+    if(selectedAudio)setValue("xcat-audio-track",selectedAudio.index);
+    const selectedSubtitle=subtitles.find(t=>t.selected);
+    setValue("xcat-subtitle-track",selectedSubtitle?selectedSubtitle.index:"-1");
+    if(panel.hidden)panel.hidden=false;
   }
   function syncFullscreenButton() {
     const active=Boolean(!state.videoFullscreen&&(root.classList.contains("is-fullscreen")||document.fullscreenElement===root));
@@ -2452,9 +2546,13 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(event.target.id==="xcat-detail-audio" || event.target.id==="xcat-detail-subtitles"){
         if(event.target.id==="xcat-detail-audio") state.detailPrefs.audio=event.target.value;
         else state.detailPrefs.subtitles=event.target.value;
-        // Cambia el orden de los servidores ya cargados; no detiene el video ni vuelve a pedir el capítulo.
-        state.animeStreamSelectedIndex=bestVisibleAnimeStreamIndex();
-        syncAnimeStreamChoiceSelection();
+        if(state.detail && state.detail.animeProvider){
+          const side=root.querySelector(".xcat-detail-side");
+          const scrollTop=side?side.scrollTop:0;
+          state.animeStreamSelectedIndex=bestAnimeStreamIndex();
+          refreshAnimeStreamChoicesInPlace();
+          if(side)side.scrollTop=scrollTop;
+        }
         return;
       }
       if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
@@ -2560,23 +2658,28 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
         '</div></section>';
     }
 
-    const prefs = state.detailPrefs || {audio:"auto",subtitles:"auto",buffer:"balanced"};
-    const audioValue = ["auto","es","es-419","original"].includes(prefs.audio) ? prefs.audio : "auto";
-    const subtitleValue = ["auto","es","off"].includes(prefs.subtitles) ? prefs.subtitles : "auto";
-    const bufferValue = ["balanced","compatibility","light"].includes(prefs.buffer) ? prefs.buffer : "balanced";
-    const optionsHtml = '<section class="xcat-playback-settings"><div class="xcat-settings-head"><h3>Audio y subtítulos</h3><small>Preferencia para este título</small></div>' +
-      '<div class="xcat-settings-grid">' +
-      '<label>Audio<select id="xcat-detail-audio"><option value="auto"' + (audioValue === "auto" ? " selected" : "") + '>Automático</option>' +
-      '<option value="es"' + (audioValue === "es" ? " selected" : "") + '>Español</option>' +
-      '<option value="es-419"' + (audioValue === "es-419" ? " selected" : "") + '>Latino</option>' +
-      '<option value="original"' + (audioValue === "original" ? " selected" : "") + '>Original</option></select></label>' +
-      '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"' + (subtitleValue === "auto" ? " selected" : "") + '>Automáticos</option>' +
-      '<option value="es"' + (subtitleValue === "es" ? " selected" : "") + '>Español</option>' +
-      '<option value="off"' + (subtitleValue === "off" ? " selected" : "") + '>Desactivados</option></select></label>' +
-      '<label>Buffer<select id="xcat-detail-buffer"><option value="balanced"' + (bufferValue === "balanced" ? " selected" : "") + '>Equilibrado</option>' +
-      '<option value="compatibility"' + (bufferValue === "compatibility" ? " selected" : "") + '>Estable</option>' +
-      '<option value="light"' + (bufferValue === "light" ? " selected" : "") + '>Ligero</option></select></label></div>' +
-      '<small class="xcat-settings-note">Las pistas finales dependen del reproductor seleccionado.</small></section>';
+    let optionsHtml = "";
+    if (item.animeProvider) {
+      optionsHtml = renderAnimeStreamPreferences();
+    } else {
+      const prefs = state.detailPrefs || {audio:"auto",subtitles:"auto",buffer:"balanced"};
+      const audioValue = ["auto","es","es-419","original"].includes(prefs.audio) ? prefs.audio : "auto";
+      const subtitleValue = ["auto","es","off"].includes(prefs.subtitles) ? prefs.subtitles : "auto";
+      const bufferValue = ["balanced","compatibility","light"].includes(prefs.buffer) ? prefs.buffer : "balanced";
+      optionsHtml = '<section class="xcat-playback-settings"><div class="xcat-settings-head"><h3>Audio y subtítulos</h3><small>Preferencia para este título</small></div>' +
+        '<div class="xcat-settings-grid">' +
+        '<label>Audio<select id="xcat-detail-audio"><option value="auto"' + (audioValue === "auto" ? " selected" : "") + '>Automático</option>' +
+        '<option value="es"' + (audioValue === "es" ? " selected" : "") + '>Español</option>' +
+        '<option value="es-419"' + (audioValue === "es-419" ? " selected" : "") + '>Latino</option>' +
+        '<option value="original"' + (audioValue === "original" ? " selected" : "") + '>Original</option></select></label>' +
+        '<label>Subtítulos<select id="xcat-detail-subtitles"><option value="auto"' + (subtitleValue === "auto" ? " selected" : "") + '>Automáticos</option>' +
+        '<option value="es"' + (subtitleValue === "es" ? " selected" : "") + '>Español</option>' +
+        '<option value="off"' + (subtitleValue === "off" ? " selected" : "") + '>Desactivados</option></select></label>' +
+        '<label>Buffer<select id="xcat-detail-buffer"><option value="balanced"' + (bufferValue === "balanced" ? " selected" : "") + '>Equilibrado</option>' +
+        '<option value="compatibility"' + (bufferValue === "compatibility" ? " selected" : "") + '>Estable</option>' +
+        '<option value="light"' + (bufferValue === "light" ? " selected" : "") + '>Ligero</option></select></label></div>' +
+        '<small class="xcat-settings-note">Las pistas finales dependen del reproductor seleccionado.</small></section>';
+    }
 
     const facts = item.animeProvider ? "" : '<div class="xcat-detail-facts">' +
       fact("Año", item.year) + fact("Idioma", item.language) +
