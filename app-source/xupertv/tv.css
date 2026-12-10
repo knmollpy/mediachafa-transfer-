@@ -2599,3 +2599,73 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   max-height:22px!important;
   overflow:hidden!important;
 }
+
+
+/* Stable Xuper TV detail sizing: Android native pickers can resize visualViewport. */
+#xupertv-root .xcat-detail{
+  height:100vh!important;
+  max-height:100vh!important;
+}
+@supports (height:100svh){
+  #xupertv-root .xcat-detail{
+    height:100svh!important;
+    max-height:100svh!important;
+  }
+}
+#xupertv-root .xcat-detail-layout{
+  grid-template-columns:minmax(0,39%) minmax(0,61%)!important;
+  min-width:0!important;
+  min-height:0!important;
+}
+#xupertv-root .xcat-detail-hero{
+  min-width:0!important;
+  min-height:0!important;
+  contain:layout paint!important;
+}
+#xupertv-root .xcat-detail-backdrop{
+  transform:none!important;
+  transition:none!important;
+  animation:none!important;
+  object-fit:cover!important;
+  object-position:center center!important;
+}
+#xupertv-root .xcat-detail-side{
+  min-width:0!important;
+  min-height:0!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+#xupertv-root .xcat-track-controls{
+  display:flex!important;
+  flex-wrap:wrap!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:7px 12px!important;
+  max-width:calc(100% - 12px)!important;
+}
+#xupertv-root .xcat-track-controls label{
+  display:inline-flex!important;
+  align-items:center!important;
+  gap:6px!important;
+  min-width:0!important;
+  color:#d8eaff!important;
+  font-size:10px!important;
+  font-weight:700!important;
+}
+#xupertv-root .xcat-track-controls select{
+  min-width:96px!important;
+  max-width:min(38vw,180px)!important;
+  min-height:30px!important;
+  padding:4px 7px!important;
+  border:1px solid rgba(108,174,227,.35)!important;
+  border-radius:6px!important;
+  background:#061a34!important;
+  color:#edf7ff!important;
+  font-size:10px!important;
+}
+#xupertv-root .xcat-track-controls .xcat-track-label{
+  color:#c7ddf1!important;
+  font-size:9px!important;
+}

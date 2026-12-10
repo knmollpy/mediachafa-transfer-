@@ -1693,17 +1693,24 @@
   function renderTrackControls(tracks) {
     const panel=$("xcat-track-controls");
     if(!panel)return;
-    tracks=tracks||((window.mediaChafaTV&&window.mediaChafaTV.getTracks)?window.mediaChafaTV.getTracks():{audio:[],subtitles:[]});
+    tracks=tracks||((window.mediaChafaTV&&window.mediaChafaTV.getTracks)?window.mediaChafaTV.getTracks():{audio:[],subtitles:[],quality:[]});
     const audio=Array.isArray(tracks.audio)?tracks.audio:[];
     const subtitles=Array.isArray(tracks.subtitles)?tracks.subtitles:[];
-    if(!audio.length&&!subtitles.length){panel.hidden=true;panel.innerHTML="";return;}
+    const quality=Array.isArray(tracks.quality)?tracks.quality:[];
+    const selectedQuality=String(tracks.selectedQuality||"auto");
+    const qualityHtml=quality.length>1
+      ? '<label>Calidad<select id="xcat-quality-level"><option value="auto"'+(selectedQuality==="auto"?" selected":"")+'>Automática</option>'+
+        quality.map(q=>'<option value="'+esc(q.value)+'"'+(selectedQuality===String(q.value)?" selected":"")+'>'+esc(q.label)+'</option>').join("")+
+        '</select></label>'
+      : (quality.length===1?'<span class="xcat-track-label">Calidad: '+esc(quality[0].label)+'</span>':"");
     const audioHtml=audio.length>1
       ? '<label>Audio<select id="xcat-audio-track">'+audio.map(t=>'<option value="'+t.index+'"'+(t.selected?' selected':'')+'>'+esc(t.label)+'</option>').join("")+'</select></label>'
       : (audio.length===1?'<span class="xcat-track-label">Audio: '+esc(audio[0].label)+'</span>':"");
     const subtitleHtml=subtitles.length
       ? '<label>Subtítulos<select id="xcat-subtitle-track"><option value="-1">Desactivados</option>'+subtitles.map(t=>'<option value="'+t.index+'"'+(t.selected?' selected':'')+'>'+esc(t.label)+'</option>').join("")+'</select></label>'
       : '<span class="xcat-track-label">Subtítulos: no disponibles</span>';
-    panel.innerHTML=audioHtml+subtitleHtml;
+    if(!qualityHtml&&!audioHtml&&!subtitleHtml){panel.hidden=true;panel.innerHTML="";return;}
+    panel.innerHTML=qualityHtml+audioHtml+subtitleHtml;
     panel.hidden=false;
   }
   function syncFullscreenButton() {
@@ -1981,6 +1988,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       }
     });
     root.addEventListener("change",event=>{
+      if(event.target.id==="xcat-quality-level"&&window.mediaChafaTV&&window.mediaChafaTV.selectQuality){window.mediaChafaTV.selectQuality(event.target.value);return;}
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
@@ -2430,6 +2438,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       }
     });
     root.addEventListener("change",event=>{
+      if(event.target.id==="xcat-quality-level"&&window.mediaChafaTV&&window.mediaChafaTV.selectQuality){window.mediaChafaTV.selectQuality(event.target.value);return;}
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);

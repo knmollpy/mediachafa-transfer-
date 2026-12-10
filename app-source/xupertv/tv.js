@@ -234,6 +234,53 @@
     const code = language ? " (" + language + ")" : "";
     return (name || language || ((kind === "audio" ? "Audio " : "Subtítulos ") + (index + 1))) + (name && language && !name.toLowerCase().includes(language.toLowerCase()) ? code : "");
   }
+  function getQualityLevels() {
+    const byHeight = new Map();
+    if (state.hls && Array.isArray(state.hls.levels)) {
+      state.hls.levels.forEach((level, levelIndex) => {
+        const height = Number(level && level.height || 0);
+        if (!height) return;
+        const bitrate = Number(level.bitrate || level.maxBitrate || level.averageBitrate || 0);
+        const key = String(height);
+        const previous = byHeight.get(key);
+        if (!previous || bitrate > previous.bitrate) {
+          byHeight.set(key, {
+            value:key, height, width:Number(level.width || 0), bitrate, levelIndex,
+            label:height + "p"
+          });
+        }
+      });
+    } else if (state.shaka && state.shaka.getVariantTracks) {
+      const variants = state.shaka.getVariantTracks() || [];
+      const active = variants.find(track => track.active);
+      variants.forEach(track => {
+        const height = Number(track && track.height || 0);
+        if (!height) return;
+        const key = String(height);
+        const bitrate = Number(track.bandwidth || track.videoBandwidth || 0);
+        const previous = byHeight.get(key);
+        const sameAudio = active && track.audioId && active.audioId === track.audioId;
+        const previousSameAudio = previous && active && previous.audioId && previous.audioId === active.audioId;
+        if (!previous || (sameAudio && !previousSameAudio) || (sameAudio === previousSameAudio && bitrate > previous.bitrate)) {
+          byHeight.set(key, {
+            value:key, height, width:Number(track.width || 0), bitrate, levelIndex:-1,
+            label:height + "p"
+          });
+        }
+      });
+    } else {
+      const video = $("xt-video");
+      if (video && Number(video.videoHeight) > 0) {
+        const height = Number(video.videoHeight);
+        return [{
+          value:"source", height, width:Number(video.videoWidth || 0), bitrate:0, levelIndex:-1,
+          label:height + "p · original"
+        }];
+      }
+    }
+    return Array.from(byHeight.values()).sort((a,b)=>a.height-b.height);
+  }
+
   function getTracks() {
     const video = $("xt-video");
     let audio = [], subtitles = [];
@@ -272,7 +319,7 @@
         }
       }
     }
-    return { audio, subtitles };
+    return { audio, subtitles, quality:getQualityLevels(), selectedQuality:state.selectedQuality || "auto" };
   }
   function notifyTracks() {
     if (typeof state.trackHandler === "function") {
@@ -341,6 +388,37 @@
       check();
     });
   }
+  function selectQuality(value) {
+    const requested = String(value || "auto");
+    if (requested === "auto") {
+      state.selectedQuality = "auto";
+      if (state.hls) state.hls.currentLevel = -1;
+      if (state.shaka) state.shaka.configure({ abr:{ enabled:true } });
+      notifyTracks();
+      return;
+    }
+    const quality = getQualityLevels().find(entry => entry.value === requested);
+    if (!quality) return;
+    if (state.hls) {
+      if (quality.levelIndex < 0) return;
+      // Cambia en el siguiente fragmento para conservar el búfer ya descargado.
+      state.hls.nextLevel = quality.levelIndex;
+    } else if (state.shaka) {
+      const variants = state.shaka.getVariantTracks ? state.shaka.getVariantTracks() : [];
+      const current = variants.find(track => track.active);
+      const candidates = variants.filter(track => Number(track.height || 0) === quality.height);
+      if (!candidates.length) return;
+      const target = candidates.find(track => current && track.audioId && track.audioId === current.audioId) ||
+        candidates.slice().sort((a,b)=>Number(b.bandwidth||0)-Number(a.bandwidth||0))[0];
+      state.shaka.configure({ abr:{ enabled:false } });
+      state.shaka.selectVariantTrack(target, false);
+    } else {
+      return;
+    }
+    state.selectedQuality = quality.value;
+    notifyTracks();
+  }
+
   function preferenceMatchesTrack(track, preference) {
     const value=String(track&&(track.lang||track.language||track.languageCode||track.name||track.label)||"").toLowerCase();
     if(!value)return false;
@@ -482,6 +560,7 @@
           return;
         }
         finish(null, false);
+        notifyTracks();
       };
       const onStartupError = (_event, data) => {
         if (!data || !data.fatal) return;
@@ -525,6 +604,11 @@
           notifyTracks();
         }
       });
+      const onQualityUpdate = () => {
+        if (state.current === channel && state.hls === hls) notifyTracks();
+      };
+      if (Hls.Events.LEVELS_UPDATED) hls.on(Hls.Events.LEVELS_UPDATED, onQualityUpdate);
+      if (Hls.Events.LEVEL_SWITCHED) hls.on(Hls.Events.LEVEL_SWITCHED, onQualityUpdate);
       try {
         hls.attachMedia(video);
       } catch (error) {
@@ -560,6 +644,7 @@
       return;
     }
     state.current = channel;
+    state.selectedQuality = "auto";
     $("xt-now-title").textContent = channel.name;
     $("xt-now-subtitle").textContent = channel.group + " · Lista: " + state.sourceName;
     renderChannels();
@@ -849,6 +934,7 @@
       getTracks,
       selectAudioTrack,
       selectSubtitleTrack,
+      selectQuality,
       onTracksChanged(handler) { state.trackHandler = typeof handler === "function" ? handler : null; notifyTracks(); }
     };
     // HLS.js se descarga mientras se arma Xuper TV, no al tocar un canal.
