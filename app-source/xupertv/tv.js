@@ -12,6 +12,35 @@
       return url.protocol === "http:" || url.protocol === "https:" ? url.href : null;
     } catch { return null; }
   }
+  let xuperIntroTimer = null;
+  function showXuperIntro() {
+    const host=$("xupertv-root");
+    if(!host)return;
+    const previous=host.querySelector(".xuper-intro-screen");
+    if(previous)previous.remove();
+    const intro=document.createElement("div");
+    intro.className="xuper-intro-screen";
+    intro.setAttribute("role","img");
+    intro.setAttribute("aria-label","Xuper TV v5.2.0");
+    const logo=document.createElement("img");
+    logo.src="/app-source/xupertv/xuper-intro.jpg?v=1";
+    logo.alt="Xuper TV v5.2.0";
+    logo.decoding="async";
+    intro.appendChild(logo);
+    host.appendChild(intro);
+    if(xuperIntroTimer)window.clearTimeout(xuperIntroTimer);
+    xuperIntroTimer=window.setTimeout(()=>{
+      if(!intro.isConnected)return;
+      intro.classList.add("is-leaving");
+      window.setTimeout(()=>intro.remove(),460);
+      xuperIntroTimer=null;
+    },3600);
+  }
+  function dismissXuperIntro() {
+    if(xuperIntroTimer){window.clearTimeout(xuperIntroTimer);xuperIntroTimer=null;}
+    const intro=document.querySelector("#xupertv-root .xuper-intro-screen");
+    if(intro)intro.remove();
+  }
   function parseAttrs(line) {
     const attrs = {};
     for (const match of line.matchAll(/([\w-]+)="([^"]*)"/g)) attrs[match[1].toLowerCase()] = match[2];
@@ -789,8 +818,15 @@
     $("xt-video").addEventListener("waiting", () => { if (state.current) status("Esperando datos del canal…", "loading"); });
     window.mediaChafaTV = {
       setActive(active) {
-        state.active = Boolean(active);
-        if (!state.active) { const video = $("xt-video"); if (video && !video.paused) video.pause(); }
+        const next = Boolean(active);
+        const entering = next && !state.active;
+        state.active = next;
+        if (entering) showXuperIntro();
+        if (!next) {
+          dismissXuperIntro();
+          const video = $("xt-video");
+          if (video && !video.paused) video.pause();
+        }
       },
       stop() { return releasePlayers(true); },
       playUrl(url, name, group, options) {

@@ -121,15 +121,15 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   expect(new URL(embedUrl).searchParams.get("fs")).toBe("0");
   await expect(iframe).not.toHaveAttribute("allowfullscreen", "");
   await fullscreenButton.click();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-fullscreen"))).toBe(true);
-  await expect(page.locator(".xcat-sidebar")).toBeVisible();
-  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
+  await expect(page.locator(".xcat-sidebar")).toBeHidden();
+  await expect(page.locator(".xcat-channel-rail")).toBeHidden();
   await expect(iframe).toBeAttached();
   await fullscreenButton.click();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-fullscreen"))).toBe(true);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-video-fullscreen"))).toBe(true);
   await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
 });
-test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a MediaChafa", async ({ page }) => {
+test("XuperTV mantiene TV en primer plano y el video ampliado vuelve a la interfaz sin detenerse", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await openXuperTV(page);
   await page.evaluate(() => {
@@ -150,11 +150,11 @@ test("XuperTV mantiene TV en primer plano y solo sale con el botón Volver a Med
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-player-frame > .xcat-player-fullscreen")).toBeVisible();
   await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-fullscreen"))).toBe(true);
-  await expect(page.locator(".xcat-sidebar")).toBeVisible();
-  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
+  await expect(page.locator(".xcat-sidebar")).toBeHidden();
+  await expect(page.locator(".xcat-channel-rail")).toBeHidden();
   await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
-  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-fullscreen"))).toBe(true);
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-video-fullscreen"))).toBe(true);
   await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
   await page.locator("#xcat-player [data-close-player]").click();
   await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
