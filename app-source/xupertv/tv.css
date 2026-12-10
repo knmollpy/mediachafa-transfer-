@@ -2397,8 +2397,9 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 #xupertv-root .xcat-detail{
   position:fixed!important;inset:0!important;display:grid!important;
   grid-template-rows:38px minmax(0,1fr)!important;
-  width:100%!important;height:100vh!important;height:100dvh!important;
-  max-height:100vh!important;max-height:100dvh!important;
+  width:100%!important;height:100vh!important;height:100svh!important;
+  min-height:100vh!important;min-height:100svh!important;
+  max-height:100vh!important;max-height:100svh!important;
   overflow:hidden!important;overscroll-behavior:contain!important;
 }
 #xupertv-root .xcat-detail-layout{
@@ -2420,3 +2421,8 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-detail-foot{display:none!important}
   #xupertv-root .xcat-anime-player-choice{min-height:25px!important}
 }
+
+
+/* Selector de idioma estable: actualizar servidores no debe redimensionar la ficha. */
+#xupertv-root .xcat-anime-selection{min-height:0!important;contain:layout!important}
+#xupertv-root .xcat-anime-stream-choices{min-width:0!important;contain:layout!important}
