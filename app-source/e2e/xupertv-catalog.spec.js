@@ -125,6 +125,13 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await expect(page.locator(".xcat-sidebar")).toBeHidden();
   await expect(page.locator(".xcat-channel-rail")).toBeHidden();
   await expect(iframe).toBeAttached();
+  const videoViewport=await page.evaluate(()=>({width:window.innerWidth,height:window.innerHeight}));
+  const videoRect=await iframe.evaluate(node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height};});
+  expect(Math.abs(videoRect.width-videoViewport.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(videoRect.height-videoViewport.height)).toBeLessThanOrEqual(2);
+  const closeRect=await page.locator(".xcat-immersive-exit").evaluate(node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height};});
+  expect(closeRect.width).toBeLessThanOrEqual(30);
+  expect(closeRect.height).toBeLessThanOrEqual(30);
   await fullscreenButton.click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-video-fullscreen"))).toBe(true);
   await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
