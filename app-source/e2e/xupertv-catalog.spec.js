@@ -439,6 +439,15 @@ test("Anime: ficha estable, reintento del servidor y botón visible que reproduc
   await detail.locator("[data-anime-retry-stream]").click();
   await expect(play).toBeEnabled();
   await expect(play).toContainText("Reproducir");
+  const selection = detail.locator(".xcat-anime-selection");
+  await expect(selection.locator(".xcat-anime-player-choice")).toHaveCount(1);
+  await expect(selection.locator("[data-anime-play-selected-stream]")).toBeVisible();
+  const playOrder = await selection.evaluate(node => {
+    const servers = node.querySelector(".xcat-anime-player-list");
+    const action = node.querySelector(".xcat-anime-play-controls");
+    return Boolean(servers && action && (servers.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  expect(playOrder).toBe(true);
   await play.click();
 
   const embed = page.locator(".xcat-player-frame iframe.xcat-anime-embed");
