@@ -273,14 +273,12 @@
       animeProvider:true
     });
     state.detailBusy=false;
-    const firstEpisode = (state.detail.videos || []).find(video => video && video.id && video.available !== false);
-    if (firstEpisode) {
-      state.animeStreamEpisodeId = String(firstEpisode.id);
-      renderDetail();
-      void playAnimeProviderEpisode(state.detail, firstEpisode);
-    } else {
-      renderDetail();
-    }
+    state.seriesInfo=null;
+    state.animeStreamEpisodeId="";
+    state.animeStreamChoices=[];
+    state.animeStreamBusy=false;
+    state.animeStreamError="";
+    renderDetail();
   }
 
   function animeStreamLanguage(stream) {
@@ -400,8 +398,9 @@
     const label = lines.length > 1 ? lines[1] : (lines[0] || item.animeProviderLabel || "Anime");
     const title = (episode && episode.title) || item.title;
     if (directUrl) {
-      const options = Object.assign({}, currentPlaybackOptions(), {headers, fallbackUrl:directUrl});
-      const started = await startPlayback(directUrl, title, (item.animeProviderLabel || "Anime") + " · " + label, options);
+      const proxiedUrl = streamProxyUrl(directUrl, headers) || directUrl;
+      const options = Object.assign({}, currentPlaybackOptions(), {headers, fallbackUrl:proxiedUrl});
+      const started = await startPlayback(proxiedUrl, title, (item.animeProviderLabel || "Anime") + " · " + label, options);
       if (started === true) return true;
       if (embedUrl) {
         state.detail = item;
@@ -1424,7 +1423,10 @@
   async function openDetail(item) {
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";renderDetail();
     try {
-      if(item.pelisflixSlug) {
+      if(item.animeProvider) {
+        await openAnimeProviderDetail(item);
+        return;
+      } else if(item.pelisflixSlug) {
         const url=new URL("/api/xupertv/peliculasflix",location.origin);
         url.searchParams.set("action","detail");url.searchParams.set("slug",item.pelisflixSlug);
         const data=await fetchJson(url.href);
@@ -1752,10 +1754,15 @@ async function activateVideoFullscreen() {
     const now=$("xt-now-title");if(now)now.textContent=title;
     const subtitle=$("xt-now-subtitle");if(subtitle)subtitle.textContent=group+" · "+state.sourceLabel;
     const player=window.mediaChafaTV;
-    if(!player||!player.playUrl)return setStatus("El reproductor todavía no está disponible.");
-    try{await player.playUrl(url,title,group,playerOptions);}
-    catch(error){setStatus(error.message||"No se pudo iniciar la reproducción.");}
-    if($("xcat-player"))$("xcat-player").scrollIntoView({behavior:"smooth",block:"start"});
+    if(!player||!player.playUrl){setStatus("El reproductor todavía no está disponible.");return false;}
+    try{
+      await player.playUrl(url,title,group,playerOptions);
+      if($("xcat-player"))$("xcat-player").scrollIntoView({behavior:"smooth",block:"start"});
+      return true;
+    }catch(error){
+      setStatus(error.message||"No se pudo iniciar la reproducción.");
+      return false;
+    }
   }
   function bindRoot() {
     root.addEventListener("click",event=>{
@@ -2247,7 +2254,7 @@ async function activateVideoFullscreen() {
       }
       if(event.target.id==="xcat-detail-audio"){state.detailPrefs.audio=event.target.value;renderDetail();return;}
       if(event.target.id==="xcat-detail-subtitles"){state.detailPrefs.subtitles=event.target.value;renderDetail();return;}
-      if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;return;}
+      if(event.target.id==="xcat-detail-buffer"){state.detailPrefs.buffer=event.target.value;if(state.detail)renderDetail();return;}
     });
   }
   function renderRelatedItems(item) {
