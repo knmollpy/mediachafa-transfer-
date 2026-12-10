@@ -1697,18 +1697,8 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 }
 
 
-/* La orientación horizontal es opcional: botón junto al reproductor, sin bloquear la vista vertical. */
+/* La interfaz horizontal se activa automáticamente al entrar a Xuper TV. */
 #xupertv-root .xcat-player-landscape{display:none!important}
-@media(max-width:760px) and (orientation:portrait){
-  #xupertv-root .xcat-player-landscape{
-    display:inline-flex!important;align-items:center!important;justify-content:center!important;
-    min-height:29px!important;padding:4px 8px!important;margin:0!important;
-    border:1px solid rgba(100,185,255,.38)!important;border-radius:7px!important;
-    background:rgba(12,62,110,.88)!important;color:#e8f5ff!important;
-    font:800 8px Manrope,sans-serif!important;white-space:nowrap!important;
-  }
-  #xupertv-root .xcat-rotate-hint{display:none!important}
-}
 
 /* Pantalla completa horizontal dentro de Xuper TV: conservar menú y canales. */
 #xupertv-root.is-fullscreen{
@@ -2593,4 +2583,19 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
     min-height:31px!important;
     font-size:8px!important;
   }
+}
+
+
+/* Selectores de anime: mismo tamaño y sin reconstruir la lista al cambiar preferencias. */
+#xupertv-root .xcat-anime-player-choice > button[data-anime-select-stream]{
+  flex:0 0 64px!important;
+  width:64px!important;
+  min-width:64px!important;
+  text-align:center!important;
+}
+#xupertv-root .xcat-anime-selection .xcat-anime-play-status{
+  height:22px!important;
+  min-height:22px!important;
+  max-height:22px!important;
+  overflow:hidden!important;
 }
