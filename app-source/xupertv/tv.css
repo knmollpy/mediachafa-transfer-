@@ -2304,6 +2304,8 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 #xupertv-root .xcat-anime-player-choice strong{overflow:hidden;color:#eef7ff;font-size:7px;text-overflow:ellipsis;white-space:nowrap}
 #xupertv-root .xcat-anime-player-choice small{overflow:hidden;color:#8eb8d9;font-size:6px;text-overflow:ellipsis;white-space:nowrap}
 #xupertv-root .xcat-anime-player-choice button{flex:0 0 auto;min-width:67px!important;min-height:24px!important;padding:4px 6px!important;font-size:7px!important}
+#xupertv-root .xcat-anime-player-choice.is-selected{border-color:#55a9e8!important;box-shadow:inset 0 0 0 1px rgba(85,169,232,.35)!important}
+#xupertv-root .xcat-anime-stream-play{display:flex!important;justify-content:flex-end!important;margin-top:7px!important}
 #xupertv-root .xcat-detail-foot{flex:0 0 auto!important;padding:0!important;font-size:6px!important;line-height:1.3!important}
 #xupertv-root .xcat-detail-tabs,#xupertv-root .xcat-detail-tab-content{display:none!important}
 @media(max-width:760px){
