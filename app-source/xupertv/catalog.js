@@ -778,29 +778,6 @@
     const requestOptions = Object.assign({
       method:"GET", mode:"cors", credentials:"omit", cache:"no-store"
     }, options || {});
-    let directError = null;
-
-    // The provider explicitly allows CORS. Resolve episode servers from the browser first:
-    // this avoids a slow Cloudflare-to-provider connection and preserves the provider's
-    // externalStreams=true flag, which exposes MP4Upload/Uqload/YourUpload sources.
-    if (isStreamRequest) {
-      try {
-        const directUrl = new URL(directProviderPath, ANIME_PROVIDER_BASE);
-        const directResponse = await fetch(directUrl.href, requestOptions);
-        const directData = await directResponse.json().catch(() => null);
-        if (directResponse.ok && directData && !directData.error &&
-            Array.isArray(directData.streams) && directData.streams.length) {
-          return directData;
-        }
-        directError = new Error(directData && directData.error
-          ? directData.error
-          : "La fuente no devolvió reproductores para este capítulo.");
-      } catch (error) {
-        if (requestOptions.signal && requestOptions.signal.aborted) throw error;
-        directError = error;
-      }
-    }
-
     let proxyError = null;
     try {
       const response = await fetch(endpoint.href, requestOptions);
@@ -818,28 +795,20 @@
       const message = String(error && error.message || "");
       const retryable = (error && error.name === "TypeError") ||
         /HTTP 50[0-4]|temporalmente|no se pudo conectar|tardó demasiado/i.test(message);
-      if (!retryable && !isStreamRequest) throw error;
+      if (!retryable) throw error;
     }
 
-    // Non-stream catalog/meta calls retain their proxy-first direct fallback.
-    if (!isStreamRequest) {
-      try {
-        const directUrl = new URL(providerPath, ANIME_PROVIDER_BASE);
-        const directResponse = await fetch(directUrl.href, requestOptions);
-        const directData = await directResponse.json().catch(() => null);
-        if (directResponse.ok && directData && !directData.error) return directData;
-        if (directData && directData.error) throw new Error(directData.error);
-      } catch (error) {
-        if (requestOptions.signal && requestOptions.signal.aborted) throw error;
-      }
+    // Final browser-side fallback. Keep externalStreams=true for stream routes.
+    try {
+      const directUrl = new URL(directProviderPath, ANIME_PROVIDER_BASE);
+      const directResponse = await fetch(directUrl.href, requestOptions);
+      const directData = await directResponse.json().catch(() => null);
+      if (directResponse.ok && directData && !directData.error) return directData;
+      if (directData && directData.error) throw new Error(directData.error);
+    } catch (directError) {
+      if (requestOptions.signal && requestOptions.signal.aborted) throw proxyError;
     }
-
-    if (directError && proxyError) {
-      throw new Error("No se pudieron obtener los reproductores. Acceso directo: " +
-        String(directError.message || directError) + ". Respaldo: " +
-        String(proxyError.message || proxyError));
-    }
-    throw proxyError || directError || new Error("La fuente de anime no está disponible temporalmente.");
+    throw proxyError || new Error("La fuente de anime no está disponible temporalmente.");
   }
 
   async function loadCinemeta(type,search) {
