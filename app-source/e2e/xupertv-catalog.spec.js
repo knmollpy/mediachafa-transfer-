@@ -585,6 +585,6 @@ test("RepelisPlus no abre la web completa cuando no encuentra un embed de video"
   await card.click();
   await expect(page.locator("#xcat-detail")).toBeVisible();
   await page.locator("#xcat-detail [data-play-detail]").click();
-  await expect(page.locator("#xupertv-status")).toContainText("no ofreció un reproductor incrustable");
+  await expect(page.locator("#xcat-status-top")).toContainText("no ofreció un reproductor incrustable");
   await expect(page.locator(".xcat-player-frame iframe")).toHaveCount(0);
 });
