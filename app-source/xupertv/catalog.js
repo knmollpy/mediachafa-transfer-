@@ -2018,6 +2018,14 @@
       exitButton.textContent="×";
       exitButton.title="Volver a la interfaz de Xuper TV";
       exitButton.setAttribute("aria-label","Salir de pantalla completa del video");
+      exitButton.setAttribute("data-exit-video-fullscreen","");
+      // Acción propia del control: no depende del listener delegado de la interfaz.
+      exitButton.addEventListener("click",event=>{
+        event.preventDefault();
+        event.stopPropagation();
+        if(typeof event.stopImmediatePropagation==="function")event.stopImmediatePropagation();
+        void exitVideoFullscreen();
+      },true);
       root.appendChild(exitButton);
     }else if(!immersiveActive&&exitButton){
       exitButton.remove();
