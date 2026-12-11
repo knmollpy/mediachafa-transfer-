@@ -251,11 +251,66 @@ function metadataFromPage(html, pageUrl, item) {
   return result;
 }
 
+
+function sanitizePlaybackHtml(html, pageUrl) {
+  let output = String(html || "");
+  // Quitar scripts, iframes y recursos publicitarios conocidos antes de mostrarlos.
+  output = output.replace(/<script\\b[^>]*\\bsrc\\s*=\\s*(["'])([^"']+)\\1[^>]*>\\s*<\\/script\\s*>/gi, (tag, quote, src) => {
+    const host = safeHttps(src, pageUrl);
+    return !host || /doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads|推送/i.test(host) ? "" : tag;
+  });
+  output = output.replace(/<iframe\\b([^>]*)>[\\s\\S]*?<\\/iframe\\s*>/gi, (tag, attrs) => {
+    const src = safeHttps(getAttr(attrs, "src") || getAttr(attrs, "data-src"), pageUrl);
+    return !src || /doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(src) ? "" : tag;
+  });
+  output = output.replace(/<iframe\\b([^>]*)\\/?\\s*>/gi, (tag, attrs) => {
+    const src = safeHttps(getAttr(attrs, "src") || getAttr(attrs, "data-src"), pageUrl);
+    return !src || /doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(src) ? "" : tag;
+  });
+  output = output.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, tag => {
+    return /atob\\s*\\(|window\\.open|document\\.write|popunder|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(tag) ? "" : tag;
+  });
+  const blocker = `<style id="xcat-adblock-css">
+    [id*="ad-"],[class*=" ad-"],[class^="ad-"],[id*="popup"],[class*="popup"],
+    [id*="popunder"],[class*="popunder"],[class*="banner-ad"],[class*="advert"],
+    iframe[src*="doubleclick"],iframe[src*="googlesyndication"],iframe[src*="popads"],
+    .ads,.adsbox,.ad-container,.advertisement,.popup,.popunder {display:none!important;visibility:hidden!important;pointer-events:none!important}
+  </style>
+  <script id="xcat-adblock-runtime">
+  (()=>{const blocked=/doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i;
+  const nativeOpen=window.open;window.open=(url,...args)=>{try{if(blocked.test(String(url)))return null}catch(e){}return null};
+  window.alert=()=>{};window.confirm=()=>false;
+  const clean=()=>document.querySelectorAll('iframe,script,ins,div,aside').forEach(el=>{const src=el.getAttribute('src')||el.getAttribute('data-src')||'';const marker=(el.id+' '+el.className+' '+src).toString();if(blocked.test(marker))el.remove()});
+  new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',clean);
+  })();</script>`;
+  output = output.replace(/<head\\b[^>]*>/i, match => match + '<base href="' + pageUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">' + blocker);
+  return output;
+}
+
 export async function onRequestGet({ request }) {
   const url = new URL(request.url);
   const action = url.searchParams.get("action") || "list";
   try {
     if (action === "list") return json(await listCatalog());
+    if (action === "play") {
+      const raw = url.searchParams.get("url") || "";
+      let page;
+      try { page = new URL(raw); } catch { return json({ error: "Ficha de reproducción inválida." }, 400); }
+      if (page.origin !== SITE_ORIGIN || !/^\\/(?:peliculas|series)\\/[a-z0-9-]+\\/?$/i.test(page.pathname)) {
+        return json({ error: "La ficha no pertenece al catálogo permitido." }, 403);
+      }
+      const response = await fetch(page.href, {
+        headers: { "Accept": "text/html,application/xhtml+xml", "Accept-Language": "es-AR,es;q=0.9", "Referer": SITE + "/", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/132.0.0.0 Safari/537.36" },
+        redirect: "follow", signal: AbortSignal.timeout(14000)
+      });
+      const finalUrl = new URL(response.url || page.href);
+      if (!response.ok || finalUrl.origin !== SITE_ORIGIN) return json({ error: "No se pudo cargar el reproductor de RepelisPlus." }, 502);
+      const html = sanitizePlaybackHtml(await response.text(), finalUrl.href);
+      return new Response(html, { headers: {
+        "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://repelisplus.onl https://*.repelisplus.onl; frame-src 'self' https://repelisplus.onl https://*.repelisplus.onl https://*.streamtape.com https://*.streamwish.to https://*.filemoon.sx https://*.vidhide.com https://*.uqload.com https://*.mp4upload.com; object-src 'none'; base-uri 'self' https://repelisplus.onl; form-action 'self' https://repelisplus.onl"
+      }});
+    }
     if (action === "detail") {
       const raw = url.searchParams.get("url") || "";
       let page;
