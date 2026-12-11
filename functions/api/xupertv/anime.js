@@ -102,10 +102,6 @@ export async function onRequestGet({ request }) {
       const upstreamPath = configuredExternalStream ? path : routePath;
       const target = new URL(upstreamPath, ADDON_BASE);
       if (target.origin !== ADDON_BASE) return json({ error: "Origen Anime no permitido." }, 403);
-      const timeoutSignal = AbortSignal.timeout(timeoutMs);
-      const upstreamSignal = request.signal && typeof AbortSignal.any === "function"
-        ? AbortSignal.any([request.signal, timeoutSignal])
-        : timeoutSignal;
       const upstream = await fetch(target.href, {
         method: "GET",
         headers: {
@@ -113,7 +109,7 @@ export async function onRequestGet({ request }) {
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
         },
         redirect: "follow",
-        signal: upstreamSignal
+        signal: AbortSignal.timeout(timeoutMs)
       });
 
       if (!upstream.ok) {
