@@ -687,7 +687,7 @@
     detailError:"", detailRequestId:0, seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
 
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
-    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
+    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
@@ -1367,7 +1367,7 @@
       '<button type="button" data-load-argentina="'+key+'" class="'+(state.iptvPlaylist===key?"active":"")+'" '+(state.iptvLoading?"disabled":"")+'>'+esc(playlist.label)+'</button>'
     ).join("");
     return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
-      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+'</div>'+
+      '<span class="xcat-live-dot"></span><button class="xcat-channel-toggle" type="button" data-channel-rail-toggle aria-expanded="'+String(!state.channelsCollapsed)+'" aria-label="'+(state.channelsCollapsed?'Mostrar canales':'Ocultar canales')+'" title="'+(state.channelsCollapsed?'Mostrar canales':'Ocultar canales')+'">'+(state.channelsCollapsed?'‹':'›')+'</button></header><div class="xcat-channel-tools">'+playlists+'</div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
       (state.iptvLoading?"Cargando lista IPTV…":"Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label))+
       ' · Podés cambiar de lista cuando quieras.</div></aside>';
@@ -1512,14 +1512,32 @@
     });
   }
 
+  function syncChannelRailState() {
+    if(!root)return;
+    root.classList.toggle("xcat-channels-collapsed",Boolean(state.channelsCollapsed));
+    const toggle=root.querySelector("[data-channel-rail-toggle]");
+    if(toggle){
+      const expanded=!state.channelsCollapsed;
+      toggle.setAttribute("aria-expanded",String(expanded));
+      toggle.setAttribute("aria-label",expanded?"Ocultar canales":"Mostrar canales");
+      toggle.title=expanded?"Ocultar canales":"Mostrar canales";
+      toggle.textContent=expanded?"›":"‹";
+    }
+  }
+  function setChannelRailCollapsed(collapsed) {
+    state.channelsCollapsed=Boolean(collapsed);
+    syncChannelRailState();
+  }
   function updateChannelRail() {
     const rail=root.querySelector(".xcat-channel-rail");
     if(rail)rail.outerHTML=renderArgentinaChannels();
+    syncChannelRailState();
     syncChannelSelection();
   }
 
   function updatePlayerPresentation(title,subtitle,isLive) {
     state.playerVisible=true;
+    setChannelRailCollapsed(true);
     enterPlaybackFullscreen();
     const player=$("xcat-player");
     if(player){player.classList.remove("is-idle");player.classList.add("is-playing");}
@@ -1565,6 +1583,7 @@
     const hadGuard=state.immersiveHistoryGuard;
     state.immersiveHistoryGuard=false;state.playbackImmersive=false;
     state.playerVisible=false;state.livePlaying=null;
+    state.channelsCollapsed=false;
     state.detail=null;state.detailBusy=false;state.detailError="";
     state.videoFullscreen=false;state.wasAppFullscreenBeforeVideo=false;state.wasLandscapeFallbackBeforeVideo=false;
     root.classList.remove("is-video-fullscreen","is-video-landscape-fallback","is-fullscreen","is-landscape-fallback");
@@ -1682,6 +1701,7 @@
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'</div><button class="xcat-immersive-exit" type="button" data-system-action="video-fullscreen-exit" aria-label="Volver a Xuper TV" title="Volver a Xuper TV">×</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
+    syncChannelRailState();
     bindInputs();
     syncFullscreenButton();
     updateSystemStatus();
@@ -2185,6 +2205,7 @@ async function activateVideoFullscreen() {
   function bindRoot() {
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
+      if(button.hasAttribute("data-channel-rail-toggle")){setChannelRailCollapsed(!state.channelsCollapsed);return;}
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
         const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));

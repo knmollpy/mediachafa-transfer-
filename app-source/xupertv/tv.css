@@ -4631,3 +4631,220 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 #xupertv-root .xcat-detail.hidden {
   display: none !important;
 }
+
+
+/* IPTV channels behave like a slide-away side drawer, not a full-screen cover. */
+#xupertv-root .xcat-channel-rail {
+  position: absolute !important;
+  z-index: 70 !important;
+  top: var(--xcat-header-height) !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: auto !important;
+  width: clamp(250px, 29vw, 360px) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  padding-top: 0 !important;
+  overflow: hidden !important;
+  border-left: 1px solid rgba(118, 188, 250, .26) !important;
+  box-shadow: -16px 0 38px rgba(0, 0, 0, .36) !important;
+  transform: translateX(0);
+  transition: transform .28s cubic-bezier(.2, .75, .2, 1) !important;
+  will-change: transform;
+}
+
+#xupertv-root.xcat-channels-collapsed .xcat-channel-rail {
+  transform: translateX(calc(100% - 44px)) !important;
+}
+
+#xupertv-root .xcat-channel-head {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  min-width: 0 !important;
+}
+
+#xupertv-root .xcat-channel-head > div:first-child {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+
+#xupertv-root .xcat-channel-toggle {
+  display: grid !important;
+  flex: 0 0 34px !important;
+  place-items: center !important;
+  width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  margin-left: 2px !important;
+  padding: 0 !important;
+  border: 1px solid rgba(194, 164, 103, .35) !important;
+  border-radius: 7px !important;
+  background: rgba(23, 47, 75, .95) !important;
+  color: #f3d99f !important;
+  font: 800 23px/1 Manrope, sans-serif !important;
+  cursor: pointer !important;
+}
+
+#xupertv-root .xcat-channel-toggle:hover,
+#xupertv-root .xcat-channel-toggle:focus-visible {
+  border-color: rgba(222, 191, 124, .75) !important;
+  background: rgba(39, 76, 117, .98) !important;
+  outline: 2px solid rgba(198, 163, 91, .24) !important;
+  outline-offset: 1px !important;
+}
+
+#xupertv-root .xcat-channel-rail .xcat-channel-list {
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+#xupertv-root.is-video-fullscreen .xcat-channel-rail {
+  transform: translateX(100%) !important;
+}
+
+/* Give the search field and device controls separate, balanced parts of the top bar. */
+@media (min-width: 761px) {
+  #xupertv-root .xcat-fcz-header {
+    grid-template-columns: minmax(112px, .62fr) minmax(0, 2fr) !important;
+    gap: clamp(10px, 1.4vw, 20px) !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools {
+    display: grid !important;
+    grid-template-columns: minmax(130px, 1fr) auto minmax(250px, 1.18fr) !important;
+    align-items: center !important;
+    justify-content: stretch !important;
+    gap: clamp(8px, 1.2vw, 18px) !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap {
+    position: relative !important;
+    inset: auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+  }
+
+  #xupertv-root .xcat-owner-pill {
+    justify-self: center !important;
+    margin: 0 !important;
+  }
+
+  #xupertv-root .xcat-system-status {
+    display: flex !important;
+    justify-content: space-between !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    margin-left: 0 !important;
+    padding-left: clamp(10px, 1.4vw, 20px) !important;
+    border-left: 1px solid rgba(196, 169, 107, .25) !important;
+    gap: clamp(8px, 1.25vw, 19px) !important;
+  }
+
+  #xupertv-root .xcat-system-icon {
+    flex: 0 0 31px !important;
+    width: 31px !important;
+    height: 33px !important;
+    padding: 4px !important;
+  }
+
+  #xupertv-root .xcat-system-icon svg {
+    width: 23px !important;
+    height: 23px !important;
+  }
+
+  #xupertv-root .xcat-network-state {
+    display: flex !important;
+    flex: 0 1 auto !important;
+    min-width: 0 !important;
+    margin-left: auto !important;
+  }
+
+  #xupertv-root .xcat-network-copy {
+    display: flex !important;
+    flex-direction: column !important;
+    min-width: 0 !important;
+  }
+
+  #xupertv-root .xcat-network-copy strong,
+  #xupertv-root .xcat-network-copy small {
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    white-space: nowrap !important;
+  }
+
+  #xupertv-root .xcat-system-clock {
+    flex: 0 0 auto !important;
+    margin-left: auto !important;
+  }
+}
+
+/* Smaller landscape phones keep the same right-side drawer and a compact status row. */
+@media (max-width: 760px) and (orientation: landscape) {
+  #xupertv-root .xcat-channel-rail {
+    width: min(290px, 42vw) !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools {
+    display: flex !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    gap: 5px !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap {
+    flex: 1 1 auto !important;
+    min-width: 76px !important;
+    max-width: none !important;
+  }
+
+  #xupertv-root .xcat-system-status {
+    justify-content: space-evenly !important;
+    flex: 0 1 190px !important;
+    gap: 5px !important;
+    margin-left: auto !important;
+  }
+
+  #xupertv-root .xcat-system-icon {
+    width: 22px !important;
+    height: 24px !important;
+    padding: 2px !important;
+  }
+
+  #xupertv-root .xcat-system-icon svg {
+    width: 17px !important;
+    height: 17px !important;
+  }
+
+  #xupertv-root .xcat-system-clock {
+    min-width: 34px !important;
+    font-size: 9px !important;
+  }
+}
+
+/* In portrait, the drawer can still be tucked away without covering the entire app. */
+@media (max-width: 900px) and (orientation: portrait) {
+  #xupertv-root .xcat-channel-rail {
+    width: min(300px, 78vw) !important;
+  }
+
+  #xupertv-root .xcat-channel-head {
+    padding: 7px 8px !important;
+  }
+
+  #xupertv-root .xcat-channel-toggle {
+    flex-basis: 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+    min-height: 30px !important;
+  }
+}
+
