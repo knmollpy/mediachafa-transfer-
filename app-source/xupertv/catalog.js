@@ -2197,94 +2197,87 @@ async function activateVideoFullscreen() {
   function bindRoot() {
     let channelRailDrag=null;
     let channelRailLastSwipeAt=0;
-    const railMaxOffset=rail=>Math.max(0,rail.getBoundingClientRect().width-48);
+    const getRailPositions=rail=>{
+      const host=rail.offsetParent||rail.parentElement;
+      const hostWidth=host?host.getBoundingClientRect().width:root.getBoundingClientRect().width;
+      const railWidth=rail.getBoundingClientRect().width;
+      return {open:Math.max(0,hostWidth-railWidth),closed:Math.max(0,hostWidth-48)};
+    };
     const restoreChannelRail=drag=>{
       if(!drag||!drag.rail)return;
+      drag.rail.style.removeProperty("left");
+      drag.rail.style.removeProperty("right");
       drag.rail.style.removeProperty("transition");
-      drag.rail.style.removeProperty("transform");
       drag.rail.classList.remove("xcat-channel-dragging");
     };
-    const beginChannelRailDrag=(rail,x,y,pointerId,touch)=>{
+    const beginChannelRailDrag=(event,rail)=>{
       if(!rail||channelRailDrag)return;
-      const width=rail.getBoundingClientRect().width;
-      if(width<80)return;
-      const max=railMaxOffset(rail);
+      const positions=getRailPositions(rail);
+      const target=event.target instanceof Element?event.target:rail;
       channelRailDrag={
-        pointerId,startX:x,startY:y,
-        base:state.channelsCollapsed?max:0,
-        max,rail,horizontal:false,cancelled:false,touch:Boolean(touch)
+        pointerId:event.pointerId,
+        startX:event.clientX,
+        startY:event.clientY,
+        base:state.channelsCollapsed?positions.closed:positions.open,
+        positions,
+        rail,
+        horizontal:false,
+        cancelled:false,
+        captureTarget:target
       };
+      try{target.setPointerCapture(event.pointerId);}catch(_error){}
     };
-    const moveChannelRailDrag=(x,y,prevent)=>{
+    const moveChannelRailDrag=(event)=>{
       const drag=channelRailDrag;
-      if(!drag||drag.cancelled)return false;
-      const dx=x-drag.startX,dy=y-drag.startY;
+      if(!drag||drag.pointerId!==event.pointerId||drag.cancelled)return;
+      const dx=event.clientX-drag.startX;
+      const dy=event.clientY-drag.startY;
       if(!drag.horizontal){
-        if(Math.abs(dx)<7&&Math.abs(dy)<7)return false;
-        if(Math.abs(dx)>Math.abs(dy)*1.08){
+        if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
+        if(Math.abs(dx)>Math.abs(dy)*1.05){
           drag.horizontal=true;
           drag.rail.classList.add("xcat-channel-dragging");
-        }else if(Math.abs(dy)>Math.abs(dx)*1.08){
+        }else if(Math.abs(dy)>Math.abs(dx)*1.05){
           drag.cancelled=true;
-          return false;
-        }else return false;
+          return;
+        }else return;
       }
-      if(prevent)prevent();
-      const offset=Math.max(0,Math.min(drag.max,drag.base+dx));
-      drag.rail.style.setProperty("transition","none","important");
-      drag.rail.style.setProperty("transform","translateX("+offset+"px)","important");
-      return true;
+      const left=Math.max(drag.positions.open,Math.min(drag.positions.closed,drag.base+dx));
+      drag.rail.style.setProperty("right","auto","important");
+      drag.rail.style.setProperty("left",left+"px","important");
+      if(event.cancelable)event.preventDefault();
     };
-    const finishChannelRailDrag=(x,y,cancelled)=>{
+    const finishChannelRailDrag=(event,cancelled)=>{
       const drag=channelRailDrag;
-      if(!drag)return;
+      if(!drag||drag.pointerId!==event.pointerId)return;
       channelRailDrag=null;
       if(drag.horizontal&&!cancelled){
-        const dx=x-drag.startX;
-        const threshold=Math.max(28,Math.min(58,drag.max*.14));
-        const shouldClose=drag.base===0&&dx>=threshold;
-        const shouldOpen=drag.base>0&&dx<=-threshold;
+        const dx=event.clientX-drag.startX;
+        const threshold=Math.max(22,Math.min(46,(drag.positions.closed-drag.positions.open)*.12));
+        const shouldClose=drag.base===drag.positions.open&&dx>=threshold;
+        const shouldOpen=drag.base===drag.positions.closed&&dx<=-threshold;
+        drag.rail.style.removeProperty("left");
+        drag.rail.style.removeProperty("right");
         drag.rail.style.removeProperty("transition");
         if(shouldClose||shouldOpen){
           setChannelRailCollapsed(shouldClose);
           channelRailLastSwipeAt=performance.now();
         }
-        drag.rail.style.removeProperty("transform");
         drag.rail.classList.remove("xcat-channel-dragging");
       }else restoreChannelRail(drag);
     };
 
-    // Gestos táctiles en captura global: llegan incluso cuando un botón o la lista consume el evento.
-    document.addEventListener("touchstart",event=>{
-      if(event.touches.length!==1)return;
+    // Pointer Events handle touchscreen, stylus and mouse through one path.
+    root.addEventListener("pointerdown",event=>{
+      if(!event.isPrimary||(event.pointerType==="mouse"&&event.button!==0))return;
       const target=event.target;
       const rail=target instanceof Element?target.closest(".xcat-channel-rail"):null;
       if(!rail)return;
-      const touch=event.touches[0];
-      beginChannelRailDrag(rail,touch.clientX,touch.clientY,touch.identifier,true);
-    },{capture:true,passive:true});
-    document.addEventListener("touchmove",event=>{
-      const drag=channelRailDrag;
-      if(!drag||!drag.touch)return;
-      const touch=Array.from(event.touches).find(item=>item.identifier===drag.pointerId);
-      if(!touch)return;
-      moveChannelRailDrag(touch.clientX,touch.clientY,()=>{
-        if(event.cancelable)event.preventDefault();
-      });
-    },{capture:true,passive:false});
-    document.addEventListener("touchend",event=>{
-      const drag=channelRailDrag;
-      if(!drag||!drag.touch)return;
-      const touch=Array.from(event.changedTouches).find(item=>item.identifier===drag.pointerId);
-      if(touch)finishChannelRailDrag(touch.clientX,touch.clientY,false);
-      else restoreChannelRail(drag);
-    },{capture:true,passive:true});
-    document.addEventListener("touchcancel",()=>{
-      const drag=channelRailDrag;
-      if(drag&&drag.touch){channelRailDrag=null;restoreChannelRail(drag);}
-    },{capture:true,passive:true});
-
-    // Mouse/trackpad on desktop.
+      beginChannelRailDrag(event,rail);
+    });
+    root.addEventListener("pointermove",moveChannelRailDrag);
+    root.addEventListener("pointerup",event=>finishChannelRailDrag(event,false));
+    root.addEventListener("pointercancel",event=>finishChannelRailDrag(event,true));
     root.addEventListener("pointerdown",event=>{
       if(event.pointerType!=="mouse"||!event.isPrimary||event.button!==0)return;
       const target=event.target;

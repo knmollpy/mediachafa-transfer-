@@ -4649,13 +4649,15 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   overflow: hidden !important;
   border-left: 1px solid rgba(118, 188, 250, .26) !important;
   box-shadow: -16px 0 38px rgba(0, 0, 0, .36) !important;
-  transform: translateX(0);
-  transition: transform .28s cubic-bezier(.2, .75, .2, 1) !important;
-  will-change: transform;
+  transform: none !important;
+  transition: left .26s cubic-bezier(.2, .75, .2, 1) !important;
+  will-change: left;
 }
 
 #xupertv-root.xcat-channels-collapsed .xcat-channel-rail {
-  transform: translateX(calc(100% - 48px)) !important;
+  left: calc(100% - 48px) !important;
+  right: auto !important;
+  transform: none !important;
 }
 
 #xupertv-root .xcat-channel-head {
@@ -4897,4 +4899,18 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 }
 #xupertv-root .xcat-channel-rail.xcat-channel-dragging .xcat-channel-swipe-grip {
   transition: none !important;
+}
+
+
+/* El estado plegado cambia la posición geométrica del panel, no una transformación visual. */
+#xupertv-root .xcat-channel-rail.xcat-channel-dragging {
+  transition: none !important;
+}
+#xupertv-root .xcat-channel-rail {
+  touch-action: pan-y !important;
+}
+#xupertv-root .xcat-channel-rail .xcat-channel-head,
+#xupertv-root .xcat-channel-rail .xcat-channel-tools,
+#xupertv-root .xcat-channel-rail .xcat-channel-list {
+  touch-action: pan-y !important;
 }
