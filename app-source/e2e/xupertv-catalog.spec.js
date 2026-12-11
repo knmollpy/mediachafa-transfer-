@@ -122,7 +122,7 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   await expect(iframe).not.toHaveAttribute("allowfullscreen", "");
   await fullscreenButton.click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
-  await expect(page.locator(".xcat-sidebar")).toBeHidden();
+  await expect(page.locator(".xcat-fcz-header")).toBeHidden();
   await expect(page.locator(".xcat-channel-rail")).toBeHidden();
   await expect(iframe).toBeAttached();
   const videoViewport=await page.evaluate(()=>({width:window.innerWidth,height:window.innerHeight}));
@@ -153,7 +153,8 @@ test("XuperTV mantiene TV en primer plano y el video ampliado vuelve a la interf
   expect(playbackUrl.pathname).toBe("/api/xupertv/stream");
   expect(playbackUrl.searchParams.get("url")).toBe("https://stratus.stream.cespi.unlp.edu.ar/hls/tvunlp.m3u8");
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
-  await expect(page.locator(".xcat-sidebar")).toBeVisible();
+  await expect(page.locator(".xcat-fcz-header")).toBeVisible();
+  await page.locator('[data-go-screen="live"]').click();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-player-frame > .xcat-player-fullscreen")).toBeVisible();
   await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
