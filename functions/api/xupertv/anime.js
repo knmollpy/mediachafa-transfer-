@@ -95,7 +95,12 @@ export async function onRequestGet({ request }) {
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      const target = new URL(routePath, ADDON_BASE);
+      // Keep the provider's externalStreams=true route prefix when forwarding.
+      // The normalized routePath is only for validation and stream detection; removing
+      // this prefix silently disables external players and can make a valid episode
+      // look like an upstream 502/empty response.
+      const upstreamPath = configuredExternalStream ? path : routePath;
+      const target = new URL(upstreamPath, ADDON_BASE);
       if (target.origin !== ADDON_BASE) return json({ error: "Origen Anime no permitido." }, 403);
       const timeoutSignal = AbortSignal.timeout(timeoutMs);
       const upstreamSignal = request.signal && typeof AbortSignal.any === "function"
