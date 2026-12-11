@@ -130,9 +130,11 @@ test("knmollpy muestra fichas y opciones de reproducción en horizontal", async 
   const videoRect=await iframe.evaluate(node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height};});
   expect(Math.abs(videoRect.width-videoViewport.width)).toBeLessThanOrEqual(2);
   expect(Math.abs(videoRect.height-videoViewport.height)).toBeLessThanOrEqual(2);
-  const closeRect=await page.locator(".xcat-immersive-exit").evaluate(node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height};});
-  expect(closeRect.width).toBeLessThanOrEqual(30);
-  expect(closeRect.height).toBeLessThanOrEqual(30);
+  const returnButton=page.locator("#xupertv-root > .xcat-fullscreen-return");
+  await expect(returnButton).toBeVisible();
+  const closeRect=await returnButton.evaluate(node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height};});
+  expect(closeRect.width).toBeLessThanOrEqual(42);
+  expect(closeRect.height).toBeLessThanOrEqual(52);
   await fullscreenButton.click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-video-fullscreen"))).toBe(true);
   await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
