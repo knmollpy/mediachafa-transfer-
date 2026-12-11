@@ -3246,3 +3246,9 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 @media(min-width:761px) and (max-width:1050px){
   #xupertv-root .xcat-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
 }
+
+
+/* The FCZ header must disappear together with the catalog during video-only playback. */
+#xupertv-root.is-video-fullscreen .xcat-fcz-header{display:none!important}
+#xupertv-root.is-video-fullscreen .xcat-main-column{grid-column:1!important;grid-row:1!important}
+#xupertv-root.is-video-fullscreen .xcat-player{margin:0!important}
