@@ -162,8 +162,25 @@ test("XuperTV mantiene TV en primer plano y el video ampliado vuelve a la interf
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
   await expect(page.locator(".xcat-fcz-header")).toBeHidden();
   await expect(page.locator(".xcat-channel-rail")).toBeHidden();
-  await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
+  const returnButton = page.locator("#xupertv-root > .xcat-fullscreen-return");
+  await expect(returnButton).toBeVisible();
+  await returnButton.click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-video-fullscreen"))).toBe(true);
+  await expect(page.locator("#xcat-player")).toHaveClass(/is-playing/);
+  await expect(page.locator(".xcat-fcz-header")).toBeVisible();
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  expect(await page.evaluate(() => window.__livePlayback)).not.toBeNull();
+
+  await page.evaluate(() => {
+    const root = document.querySelector("#xupertv-root");
+    root.classList.add("is-fullscreen");
+    const button = root.querySelector(".xcat-fullscreen-return");
+    button.hidden = false;
+  });
+  await expect(returnButton).toBeVisible();
+  await returnButton.click();
+  await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-fullscreen"))).toBe(true);
+  await expect(page.locator("#xcat-player")).toHaveClass(/is-playing/);
   await expect(page.locator("#files-tab")).not.toHaveClass(/active/);
   await page.locator("#xcat-player [data-close-player]").click();
   await expect(page.locator("#tv-panel")).not.toHaveClass(/hidden/);
