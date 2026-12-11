@@ -531,3 +531,60 @@ test("Xuper TV entra automáticamente en modo horizontal y elimina el botón man
   await expect(page.locator("#xcat-fullscreen-button")).toHaveCount(0);
   expect(await page.evaluate(() => window.__xuperAutoFullscreenTarget)).toBe("xupertv-root");
 });
+
+
+test("RepelisPlus queda dentro de Xuper TV y bloquea popups y desvíos", async ({ page }) => {
+  let popupCount = 0;
+  page.on("popup", () => popupCount++);
+  await page.route("**/api/xupertv/repelisplus**", async route => {
+    const url = new URL(route.request().url());
+    const action = url.searchParams.get("action");
+    const result = action === "detail"
+      ? { id: "repelis-movie-cookie-test", type: "movie", title: "Película Repelis de prueba", repelisPage: "https://repelisplus.onl/peliculas/cookie-test", playerUrl: "https://player.example.test/embed/cookie-test", playerMode: "embed" }
+      : { items: [{ id: "repelis-movie-cookie-test", type: "movie", category: "movie", title: "Película Repelis de prueba", poster: "https://image.example.test/repelis.jpg", repelisPage: "https://repelisplus.onl/peliculas/cookie-test" }], counts: { movies: 1, series: 0, anime: 0 } };
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(result) });
+  });
+  await page.route("https://player.example.test/embed/cookie-test", route => route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<script>try{window.top.location.href='https://ads.example.test/'}catch(e){};try{window.open('https://ads.example.test/','_blank')}catch(e){}</script><p>Player de prueba</p>"
+  }));
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openXuperTV(page);
+  await page.locator('[data-go-screen="movies"]').click();
+  const card = page.locator('[data-open-item="movie:repelis-movie-cookie-test"]');
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.locator("#xcat-detail")).toBeVisible();
+  await page.locator("#xcat-detail [data-play-detail]").click();
+  const iframe = page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  await expect(iframe).toBeAttached();
+  await expect(iframe).toHaveAttribute("sandbox", /allow-scripts/);
+  await expect(iframe).toHaveAttribute("sandbox", /allow-forms/);
+  await expect(iframe).toHaveAttribute("allow", /autoplay/);
+  await expect(page.locator(".xcat-player-official-link")).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(page.url()).not.toContain("ads.example.test");
+  expect(popupCount).toBe(0);
+});
+
+test("RepelisPlus no abre la web completa cuando no encuentra un embed de video", async ({ page }) => {
+  await page.route("**/api/xupertv/repelisplus**", async route => {
+    const url = new URL(route.request().url());
+    const action = url.searchParams.get("action");
+    const result = action === "detail"
+      ? { id: "repelis-movie-no-embed", type: "movie", title: "Sin reproductor de prueba", repelisPage: "https://repelisplus.onl/peliculas/sin-embed", playerUrl: "", playerMode: "unavailable" }
+      : { items: [{ id: "repelis-movie-no-embed", type: "movie", category: "movie", title: "Sin reproductor de prueba", poster: "", repelisPage: "https://repelisplus.onl/peliculas/sin-embed" }], counts: { movies: 1, series: 0, anime: 0 } };
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify(result) });
+  });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openXuperTV(page);
+  await page.locator('[data-go-screen="movies"]').click();
+  const card = page.locator('[data-open-item="movie:repelis-movie-no-embed"]');
+  await expect(card).toBeVisible();
+  await card.click();
+  await expect(page.locator("#xcat-detail")).toBeVisible();
+  await page.locator("#xcat-detail [data-play-detail]").click();
+  await expect(page.locator("#xupertv-status")).toContainText("no ofreció un reproductor incrustable");
+  await expect(page.locator(".xcat-player-frame iframe")).toHaveCount(0);
+});
