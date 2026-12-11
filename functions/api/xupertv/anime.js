@@ -90,7 +90,7 @@ export async function onRequestGet({ request }) {
 
   let lastStatus = 0;
   let lastError = null;
-  const timeoutMs = isStream ? 12000 : 12000;
+  const timeoutMs = isStream ? 8000 : 12000;
   const maxAttempts = isStream ? 1 : 2;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
