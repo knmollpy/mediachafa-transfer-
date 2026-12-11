@@ -2278,29 +2278,6 @@ async function activateVideoFullscreen() {
     root.addEventListener("pointermove",moveChannelRailDrag);
     root.addEventListener("pointerup",event=>finishChannelRailDrag(event,false));
     root.addEventListener("pointercancel",event=>finishChannelRailDrag(event,true));
-    root.addEventListener("pointerdown",event=>{
-      if(event.pointerType!=="mouse"||!event.isPrimary||event.button!==0)return;
-      const target=event.target;
-      const rail=target instanceof Element?target.closest(".xcat-channel-rail"):null;
-      if(!rail)return;
-      beginChannelRailDrag(rail,event.clientX,event.clientY,event.pointerId,false);
-      if(channelRailDrag){try{rail.setPointerCapture(event.pointerId);}catch(_error){}}
-    });
-    root.addEventListener("pointermove",event=>{
-      const drag=channelRailDrag;
-      if(!drag||drag.touch||drag.pointerId!==event.pointerId)return;
-      moveChannelRailDrag(event.clientX,event.clientY,()=>{
-        if(event.cancelable)event.preventDefault();
-      });
-    });
-    root.addEventListener("pointerup",event=>{
-      const drag=channelRailDrag;
-      if(drag&&!drag.touch&&drag.pointerId===event.pointerId)finishChannelRailDrag(event.clientX,event.clientY,false);
-    });
-    root.addEventListener("pointercancel",event=>{
-      const drag=channelRailDrag;
-      if(drag&&!drag.touch&&drag.pointerId===event.pointerId){channelRailDrag=null;restoreChannelRail(drag);}
-    });
     root.addEventListener("click",event=>{
       if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<500&&
          event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
