@@ -1366,7 +1366,7 @@
     const playlists=Object.entries(IPTV_PLAYLISTS).map(([key,playlist])=>
       '<button type="button" data-load-argentina="'+key+'" class="'+(state.iptvPlaylist===key?"active":"")+'" '+(state.iptvLoading?"disabled":"")+'>'+esc(playlist.label)+'</button>'
     ).join("");
-    return '<aside class="xcat-channel-rail"><div class="xcat-channel-swipe-grip" data-channel-swipe-grip aria-hidden="true"><span></span></div><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
+    return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
       '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+'</div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
       (state.iptvLoading?"Cargando lista IPTV…":"Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label))+
@@ -1446,6 +1446,7 @@
         '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4" fill="currentColor"/><path d="M4.2 20c.4-4.1 3.5-6.4 7.8-6.4s7.4 2.3 7.8 6.4" fill="currentColor"/></svg></button>'+
       '<button class="xcat-system-icon" type="button" data-system-action="notifications" title="Notificaciones" aria-label="Notificaciones">'+
         '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" fill="currentColor" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.2"/></svg></button>'+
+      '<button class="xcat-system-icon xcat-stop-channel" type="button" data-stop-channel '+(state.livePlaying?'':'disabled')+' title="Detener canal y volver a elegir" aria-label="Detener canal y volver a elegir">■</button>'+
       '<span class="xcat-system-divider" aria-hidden="true"></span>'+
       '<div class="xcat-network-state" id="xcat-network-state" title="Estado de conexión">'+
         '<span class="xcat-wifi-bars" id="xcat-wifi-bars" data-level="0" aria-hidden="true"><i></i><i></i><i></i><i></i></span>'+
@@ -1453,7 +1454,7 @@
       '<time class="xcat-system-clock" id="xcat-system-clock" aria-label="Hora local">--:--</time>'+
       '<button class="xcat-system-icon xcat-accessibility" type="button" data-system-action="accessibility" aria-pressed="false" title="Accesibilidad" aria-label="Activar modo de accesibilidad">'+
         '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4" r="2.2" fill="currentColor"/><path d="M4 8.5h16M12 8.5v5.1m0 0-4.2 6.1m4.2-6.1 4.2 6.1M7.5 8.5l-1.7 5m10.7-5 1.7 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>'+
-      '<button class="xcat-system-icon xcat-system-exit" type="button" data-system-action="exit" title="Volver a MediaChafa" aria-label="Volver a MediaChafa">‹</button></div>';
+      '<button class="xcat-system-icon xcat-system-exit" type="button" data-system-action="toggle-horizontal" title="Salir del modo horizontal" aria-label="Salir del modo horizontal">⤢</button></div>';
   }
   function updateSystemStatus() {
     const clock=$("xcat-system-clock");
@@ -1529,7 +1530,9 @@
 
   function updatePlayerPresentation(title,subtitle,isLive) {
     state.playerVisible=true;
-    setChannelRailCollapsed(true);
+    setChannelRailCollapsed(Boolean(isLive));
+    const stopChannelButton=root.querySelector("[data-stop-channel]");
+    if(stopChannelButton)stopChannelButton.disabled=!isLive;
     enterPlaybackFullscreen();
     const player=$("xcat-player");
     if(player){player.classList.remove("is-idle");player.classList.add("is-playing");}
@@ -1573,16 +1576,23 @@
 
   async function stopPlaybackInPlace(fromHistory) {
     const hadGuard=state.immersiveHistoryGuard;
+    if(state.videoFullscreen||root.classList.contains("is-video-fullscreen"))await exitVideoFullscreen();
+    const keepHorizontal=Boolean(root.classList.contains("is-fullscreen")||document.fullscreenElement===root);
+    const keepLandscapeFallback=Boolean(root.classList.contains("is-landscape-fallback"));
     state.immersiveHistoryGuard=false;state.playbackImmersive=false;
     state.playerVisible=false;state.livePlaying=null;
     state.channelsCollapsed=false;
     state.detail=null;state.detailBusy=false;state.detailError="";
     state.videoFullscreen=false;state.wasAppFullscreenBeforeVideo=false;state.wasLandscapeFallbackBeforeVideo=false;
-    root.classList.remove("is-video-fullscreen","is-video-landscape-fallback","is-fullscreen","is-landscape-fallback");
+    root.classList.remove("is-video-fullscreen","is-video-landscape-fallback");
+    root.classList.toggle("is-fullscreen",keepHorizontal);
+    root.classList.toggle("is-landscape-fallback",keepHorizontal&&keepLandscapeFallback);
     document.documentElement.classList.remove("xcat-video-lock");
     document.body.classList.remove("xcat-video-lock");
-    if(document.fullscreenElement===root){try{await document.exitFullscreen();}catch{}}
-    try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch{}
+    if(!keepHorizontal&&document.fullscreenElement===root){try{await document.exitFullscreen();}catch{}}
+    if(!keepHorizontal){
+      try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch{}
+    }
     try{if(window.mediaChafaTV&&window.mediaChafaTV.stop)await window.mediaChafaTV.stop();}catch{}
     const frame=root.querySelector(".xcat-player-frame");
     if(frame){
@@ -1600,6 +1610,7 @@
     const sub=$("xt-now-subtitle");if(sub)sub.textContent="TV en vivo · Películas · Series";
     const kicker=root.querySelector(".xcat-player-heading .xcat-kicker");if(kicker)kicker.textContent="XUPER TV";
     const close=root.querySelector("[data-close-player]");if(close)close.hidden=true;
+    const stopChannelButton=root.querySelector("[data-stop-channel]");if(stopChannelButton)stopChannelButton.disabled=true;
     const content=$("xcat-content");if(content)content.hidden=false;
     const detail=$("xcat-detail");if(detail)detail.classList.add("hidden");
     const tracks=$("xcat-track-controls");if(tracks){tracks.hidden=true;tracks.replaceChildren();}
@@ -1691,7 +1702,7 @@
       '</header>'+
       '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
-      renderArgentinaChannels()+'</div><button class="xcat-immersive-exit" type="button" data-system-action="video-fullscreen-exit" aria-label="Volver a Xuper TV" title="Volver a Xuper TV">×</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
+      renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     syncChannelRailState();
     bindInputs();
@@ -2009,10 +2020,6 @@
     }
     return true;
   }
-  function exitToMediaChafa(event) {
-    if(event){event.preventDefault();event.stopPropagation();if(event.stopImmediatePropagation)event.stopImmediatePropagation();}
-    void stopPlaybackInPlace();
-  }
   async function activateXuperFullscreen() {
     root.classList.add("is-fullscreen");
     syncFullscreenButton();
@@ -2179,7 +2186,7 @@ async function activateVideoFullscreen() {
   }
   async function startPlayback(url,title,group,playerOptions) {
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
-    state.playerVisible=true;setChannelRailCollapsed(true);render();
+    state.playerVisible=true;setChannelRailCollapsed(Boolean(state.livePlaying));render();
     const titleNode=$("xcat-player-title");if(titleNode)titleNode.textContent=title;
     const now=$("xt-now-title");if(now)now.textContent=title;
     const subtitle=$("xt-now-subtitle");if(subtitle)subtitle.textContent=group+" · "+state.sourceLabel;
@@ -2195,136 +2202,7 @@ async function activateVideoFullscreen() {
     }
   }
   function bindRoot() {
-    let channelRailDrag=null;
-    let channelRailLastSwipeAt=0;
-    const railMetrics=rail=>{
-      const host=rail.parentElement||root;
-      const hostRect=host.getBoundingClientRect();
-      const railRect=rail.getBoundingClientRect();
-      return {
-        openLeft:Math.max(0,hostRect.width-railRect.width),
-        closedLeft:Math.max(0,hostRect.width-56),
-        currentLeft:Math.max(0,railRect.left-hostRect.left)
-      };
-    };
-    const clearDragStyles=rail=>{
-      rail.style.removeProperty("left");
-      rail.style.removeProperty("right");
-      rail.style.removeProperty("transition");
-      rail.classList.remove("xcat-channel-dragging");
-    };
-    const beginRailSwipe=(rail,id,x,y,kind)=>{
-      if(!rail||channelRailDrag)return;
-      const m=railMetrics(rail);
-      if(m.closedLeft<=m.openLeft)return;
-      channelRailDrag={
-        id,startX:x,startY:y,startLeft:m.currentLeft,
-        openLeft:m.openLeft,closedLeft:m.closedLeft,
-        horizontal:false,rail,kind
-      };
-    };
-    const moveRailSwipe=(x,y,prevent)=>{
-      const drag=channelRailDrag;
-      if(!drag)return false;
-      const dx=x-drag.startX,dy=y-drag.startY;
-      if(!drag.horizontal){
-        if(Math.abs(dx)<5&&Math.abs(dy)<5)return false;
-        if(Math.abs(dx)<=Math.abs(dy)*1.05)return false;
-        drag.horizontal=true;
-        drag.rail.classList.add("xcat-channel-dragging");
-      }
-      const left=Math.max(drag.openLeft,Math.min(drag.closedLeft,drag.startLeft+dx));
-      drag.rail.style.setProperty("right","auto","important");
-      drag.rail.style.setProperty("left",left+"px","important");
-      if(prevent)prevent();
-      return true;
-    };
-    const finishRailSwipe=(id,x,cancelled)=>{
-      const drag=channelRailDrag;
-      if(!drag||drag.id!==id)return;
-      channelRailDrag=null;
-      if(cancelled||!drag.horizontal){
-        clearDragStyles(drag.rail);
-        return;
-      }
-      const dx=x-drag.startX;
-      const threshold=Math.max(28,Math.min(42,(drag.closedLeft-drag.openLeft)*.12));
-      const startedCollapsed=drag.startLeft>(drag.openLeft+drag.closedLeft)/2;
-      const shouldClose=!startedCollapsed&&dx>=threshold;
-      const shouldOpen=startedCollapsed&&dx<=-threshold;
-      clearDragStyles(drag.rail);
-      if(shouldClose||shouldOpen){
-        setChannelRailCollapsed(shouldClose);
-        channelRailLastSwipeAt=performance.now();
-      }
-    };
-
-    // Celulares/tablets: eventos táctiles nativos en captura global.
-    document.addEventListener("touchstart",event=>{
-      if(event.touches.length!==1)return;
-      const target=event.target instanceof Element?event.target:null;
-      const rail=target&&target.closest(".xcat-channel-rail");
-      if(!rail)return;
-      const touch=event.touches[0];
-      beginRailSwipe(rail,touch.identifier,touch.clientX,touch.clientY,"touch");
-    },{capture:true,passive:true});
-    document.addEventListener("touchmove",event=>{
-      const drag=channelRailDrag;
-      if(!drag||drag.kind!=="touch")return;
-      const touch=Array.from(event.touches).find(item=>item.identifier===drag.id);
-      if(!touch)return;
-      moveRailSwipe(touch.clientX,touch.clientY,()=>{
-        if(event.cancelable)event.preventDefault();
-      });
-    },{capture:true,passive:false});
-    document.addEventListener("touchend",event=>{
-      const drag=channelRailDrag;
-      if(!drag||drag.kind!=="touch")return;
-      const touch=Array.from(event.changedTouches).find(item=>item.identifier===drag.id);
-      if(touch)finishRailSwipe(touch.identifier,touch.clientX,false);
-      else{channelRailDrag=null;clearDragStyles(drag.rail);}
-    },{capture:true,passive:true});
-    document.addEventListener("touchcancel",()=>{
-      const drag=channelRailDrag;
-      if(drag&&drag.kind==="touch"){channelRailDrag=null;clearDragStyles(drag.rail);}
-    },{capture:true,passive:true});
-
-    // PC: mouse, sin interferir con los eventos táctiles del teléfono.
-    document.addEventListener("pointerdown",event=>{
-      if(event.pointerType!=="mouse"||!event.isPrimary||event.button!==0)return;
-      const target=event.target instanceof Element?event.target:null;
-      const rail=target&&target.closest(".xcat-channel-rail");
-      if(!rail)return;
-      beginRailSwipe(rail,event.pointerId,event.clientX,event.clientY,"mouse");
-    },true);
-    document.addEventListener("pointermove",event=>{
-      if(!channelRailDrag||channelRailDrag.kind!=="mouse"||channelRailDrag.id!==event.pointerId)return;
-      moveRailSwipe(event.clientX,event.clientY,()=>{
-        if(event.cancelable)event.preventDefault();
-      });
-    },{capture:true,passive:false});
-    document.addEventListener("pointerup",event=>{
-      if(channelRailDrag&&channelRailDrag.kind==="mouse")finishRailSwipe(event.pointerId,event.clientX,false);
-    },true);
-    document.addEventListener("pointercancel",event=>{
-      if(channelRailDrag&&channelRailDrag.kind==="mouse")finishRailSwipe(event.pointerId,event.clientX,true);
-    },true);
-
     root.addEventListener("click",event=>{
-
-      if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<180&&
-         event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
-
-      if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<500&&
-         event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
-        event.preventDefault();
-        event.stopPropagation();
-        return;
-      }
       const button=event.target.closest("button");if(!button)return;
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
@@ -2727,12 +2605,10 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
           setStatus(enabled?"Accesibilidad activada: controles y textos ampliados.":"Accesibilidad desactivada.");
           return;
         }
-        if(action==="video-fullscreen-exit"){
-          event.preventDefault();event.stopPropagation();void exitVideoFullscreen();
-          return;
-        }
-        if(action==="exit"){
-          exitToMediaChafa(event);
+        if(action==="toggle-horizontal"){
+          event.preventDefault();
+          event.stopPropagation();
+          void toggleXuperFullscreen();
           return;
         }
       }
@@ -2744,6 +2620,10 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(button.dataset.userMediaRemove) {
         state.userMedia=state.userMedia.filter(entry=>entry.id!==button.dataset.userMediaRemove);
         saveUserMedia();renderContentOnly();setStatus("Enlace eliminado de tu biblioteca local.");return;
+      }
+      if(button.hasAttribute("data-stop-channel")){
+        void stopPlaybackInPlace();
+        return;
       }
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
