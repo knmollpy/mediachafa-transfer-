@@ -1007,8 +1007,14 @@
     if(state.screen==="home"){
       const movies=mergeItems("movie"),series=mergeItems("series");
       const freeMovies=FREE_CATALOG.filter(x=>x.type==="movie"),freeAnime=FREE_CATALOG.filter(x=>x.category==="anime");
-      return renderHero()+cardRow("Películas gratis en español",freeMovies,"free")+cardRow("Anime gratis y legal",freeAnime,"free")+
-        cardRow("Películas de tu fuente",movies,"movies")+cardRow("Series de tu fuente",series,"series")+
+      return renderHero()+
+        cardRow("Destacados",getItems("featured"),"featured")+
+        cardRow("Novedades",getItems("new"),"new")+
+        cardRow("Más populares",getItems("ranking"),"ranking")+
+        cardRow("Películas gratis en español",freeMovies,"free")+
+        cardRow("Anime",getItems("anime"),"anime")+
+        cardRow("Películas de tu fuente",movies,"movies")+
+        cardRow("Series de tu fuente",series,"series")+
         cardRow("Mi lista",movies.concat(series,FREE_CATALOG).filter(x=>state.favorites.has(itemKey(x))),"mylist")+
         (!movies.length&&!series.length&&!freeMovies.length&&!freeAnime.length?emptyOrLoading():"");
     }
