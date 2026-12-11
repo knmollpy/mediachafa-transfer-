@@ -4626,3 +4626,8 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
     grid-template-columns: minmax(0, 34%) minmax(0, 66%) !important;
   }
 }
+
+/* Keep the catalog detail dialog hidden until a title is actually selected. */
+#xupertv-root .xcat-detail.hidden {
+  display: none !important;
+}
