@@ -2,11 +2,13 @@ const SOURCES = [
   {
     channelId: "UCcwAhRYAH_BZm203kdgE5iA",
     name: "FILMIX en Español",
+    language: "es",
     url: "https://www.youtube.com/@FILMIXenEspañol"
   },
   {
     channelId: "UCH6uKFPQcZLihwbnzxnw1dA",
     name: "V Español",
+    language: "es",
     url: "https://www.youtube.com/@VEspanol"
   }
 ];
@@ -51,12 +53,18 @@ function attribute(source, name) {
   return match ? decodeXml(match[1]) : "";
 }
 
-function isFullSpanishMovie(title) {
-  const value = String(title || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (/\b(trailer|teaser|avance|shorts?|clip|escena|entrevista|behind the scenes|making of|promo)\b/.test(value)) return false;
-  const isFeature = /pelicula\s+completa|pelicula completa|largometraje|full\s+(?:[a-z]+\s+)?movie|pelicula\s+entera/.test(value);
-  const isSpanish = /espanol|spanish|latino|castellano|pelicula completa/.test(value);
-  return isFeature && isSpanish;
+function normalizeFilmText(value) {
+  return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+}
+
+function isFullSpanishMovie(title, description, source) {
+  const titleValue = normalizeFilmText(title);
+  const value = titleValue + " " + normalizeFilmText(description);
+  if (/\b(trailer|teaser|avance|shorts?|clip|escena|entrevista|behind the scenes|making of|promo)\b/.test(titleValue)) return false;
+  const isFeature = /\bpelicula(?:s)?\s+completa(?:s)?\b|\blargometraje\b|\bfull\s+(?:[a-z]+\s+)?movies?\b|\bfull[- ]length\s+(?:feature\s+)?film\b|\bpelicula\s+entera\b/.test(value);
+  const isSpanish = /\b(espanol|spanish|latino|latina|castellano|pelicula(?:s)?\s+completa(?:s)?)\b/.test(value);
+  const explicitlyEnglish = /\b(in english|movie in english|film in english|english audio|audio in english)\b/.test(value);
+  return isFeature && !explicitlyEnglish && (isSpanish || Boolean(source && source.language === "es"));
 }
 
 function parseFeed(xml, source) {
@@ -65,10 +73,10 @@ function parseFeed(xml, source) {
     const body = entry[1];
     const videoId = tag(body, "yt:videoId");
     const title = tag(body, "title");
-    if (!/^[\w-]{11}$/.test(videoId) || !isFullSpanishMovie(title)) continue;
-    const publishedAt = tag(body, "published") || tag(body, "updated");
     const mediaGroup = (body.match(/<media:group\b[^>]*>[\s\S]*?<\/media:group>/i) || [])[0] || "";
     const description = tag(mediaGroup, "media:description").slice(0, 650);
+    if (!/^[\w-]{11}$/.test(videoId) || !isFullSpanishMovie(title, description, source)) continue;
+    const publishedAt = tag(body, "published") || tag(body, "updated");
     const thumbnailMatch = mediaGroup.match(/<media:thumbnail\b[^>]*>/i);
     const thumbnail = thumbnailMatch ? attribute(thumbnailMatch[0], "url") : "";
     items.push({
