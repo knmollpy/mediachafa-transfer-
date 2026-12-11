@@ -681,7 +681,7 @@
     catch { setStatus("No se pudo guardar la biblioteca local. Revisá el almacenamiento del navegador."); }
   }
   const state = {
-    screen:"live", movies:[], series:[], searchMovies:[], searchSeries:[],
+    screen:"home", movies:[], series:[], searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", detailRequestId:0, seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
@@ -908,7 +908,7 @@
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-    const titles={live:"TV EN VIVO",home:"INICIO",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
+    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA",3d:"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
     const scroll=root.querySelector(".xcat-main-scroll");if(scroll)scroll.scrollTop=0;
@@ -952,17 +952,42 @@
     if(state.catalogError)return '<div class="xcat-empty"><strong>No pudimos obtener el catálogo.</strong><p>'+esc(state.catalogError)+'</p><button class="xcat-secondary" type="button" data-reload>Reintentar</button></div>';
     return "";
   }
+  function catalogItemYear(item) {
+    const match=String(item&&item.year||"").match(/(?:19|20)\\d{2}/);
+    return match?Number(match[0]):0;
+  }
+  function catalogItemRating(item) {
+    const rating=Number(String(item&&item.rating||"").replace(",","."));
+    return Number.isFinite(rating)?rating:0;
+  }
+  function catalogItemText(item) {
+    return norm([item&&item.title,item&&item.synopsis,item&&item.category,
+      Array.isArray(item&&item.genres)?item.genres.join(" "):item&&item.genres].filter(Boolean).join(" "));
+  }
   function getItems(screen) {
-    const sourceItems=mergeItems("movie").concat(mergeItems("series"));
+    const movies=mergeItems("movie"),series=mergeItems("series");
+    const sourceItems=movies.concat(series);
+    const animeItems=sourceItems.filter(x=>(x.genres||[]).some(g=>/animation|animacion|anime/i.test(g))||/anime/i.test(x.title));
+    const allItems=sourceItems.concat(state.animeProviderItems,FREE_CATALOG);
     let items;
-    if(screen==="movies")items=mergeItems("movie").concat(FREE_CATALOG.filter(x=>x.type==="movie"));
-    else if(screen==="series")items=mergeItems("series").concat(FREE_CATALOG.filter(x=>x.type==="series"));
-    else if(screen==="anime")items=sourceItems.filter(x=>(x.genres||[]).some(g=>/animation|animacion|anime/i.test(g))||/anime/i.test(x.title)).concat(state.animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
-    else if(screen==="kids")items=sourceItems.filter(x=>(x.genres||[]).some(g=>/family|animation|familia|infantil/i.test(g))).concat(FREE_CATALOG.filter(x=>x.category==="kids"));
+    if(screen==="movies")items=movies.concat(FREE_CATALOG.filter(x=>x.type==="movie"));
+    else if(screen==="series")items=series.concat(FREE_CATALOG.filter(x=>x.type==="series"));
+    else if(screen==="anime")items=animeItems.concat(state.animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
+    else if(screen==="kids")items=sourceItems.filter(x=>/(family|animation|familia|infantil|kids|dibujos|children)/i.test(catalogItemText(x))).concat(FREE_CATALOG.filter(x=>x.category==="kids"));
+    else if(screen==="documentary")items=allItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x)));
+    else if(screen==="sports")items=allItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x)));
+    else if(screen==="music")items=allItems.filter(x=>/(music|musica|concierto|concert|musical|festival)/i.test(catalogItemText(x)));
+    else if(screen==="3d")items=allItems.filter(x=>/(^|\\s)(3d|3 d|3 dimensiones)(\\s|$)/i.test(catalogItemText(x)));
+    else if(screen==="uhd")items=allItems.filter(x=>/(^|\\s)(uhd|4k|2160p|ultra hd)(\\s|$)/i.test(catalogItemText(x)));
+    else if(screen==="specials")items=allItems.filter(x=>/(special|especial|coleccion especial|edicion especial|bonus|detras de camaras)/i.test(catalogItemText(x)));
+    else if(screen==="featured"||screen==="new"||screen==="ranking"||screen==="all")items=allItems.slice();
     else if(screen==="free")items=FREE_CATALOG.slice();
-    else if(screen==="mylist")items=sourceItems.concat(FREE_CATALOG).filter(x=>state.favorites.has(itemKey(x)));
+    else if(screen==="mylist")items=allItems.filter(x=>state.favorites.has(itemKey(x)));
     else if(screen==="search")items=mergeItems("movie",state.searchMovies).concat(mergeItems("series",state.searchSeries),FREE_CATALOG);
     else items=[];
+    if(screen==="new")items.sort((a,b)=>catalogItemYear(b)-catalogItemYear(a)||catalogItemRating(b)-catalogItemRating(a));
+    else if(screen==="ranking")items.sort((a,b)=>catalogItemRating(b)-catalogItemRating(a)||catalogItemYear(b)-catalogItemYear(a));
+    else if(screen==="featured")items.sort((a,b)=>(Number(Boolean(b.poster))-Number(Boolean(a.poster)))||catalogItemRating(b)-catalogItemRating(a)||catalogItemYear(b)-catalogItemYear(a));
     const query=norm(state.query);
     return items.filter(item=>{
       const favOk=screen!=="mylist"||state.favorites.has(itemKey(item));
@@ -989,7 +1014,7 @@
     }
     if(state.screen==="live")return renderLive();
     const items=getItems(state.screen);
-    const title={movies:"Películas",series:"Series",anime:"Anime",kids:"Infantil",free:"Gratis para ver",mylist:"Mi lista",search:"Resultados"}[state.screen]||"Catálogo";
+    const title={featured:"Destacados",new:"Novedades",ranking:"Ranking",all:"Todo el catálogo",movies:"Películas",series:"Series",anime:"Anime",kids:"Infantil",documentary:"Documentales",sports:"Deportes",music:"Música",3d:"3D",uhd:"UHD",specials:"Especiales",free:"Gratis para ver",mylist:"Mi lista",search:"Resultados"}[state.screen]||"Catálogo";
     const genreOptions=state.screen==="anime"
       ? ["Acción","Aventura","Comedia","Drama","Ciencia ficción","Fantasía","Romance","Terror","Misterio","Deportes","Magia","Escolar","Mecha","Histórico","Militar","Sobrenatural","Suspenso"]
       : ["Acción","Aventura","Animación","Comedia","Crimen","Documental","Drama","Familia","Fantasía","Historia","Terror","Misterio","Romance","Ciencia ficción","Suspenso"];
@@ -1607,16 +1632,26 @@
     const focusedInput=captureFocusedInput(root);
     const tabs=[
       ["home","⌂","INICIO"],
+      ["featured","✦","DESTACADOS"],
+      ["new","◷","NOVEDADES"],
+      ["ranking","★","RANKING"],
       ["live","◉","TV EN VIVO"],
+      ["all","▦","TODO"],
       ["movies","▣","PELÍCULAS"],
       ["series","▤","SERIES"],
-      ["anime","✦","ANIME"],
+      ["anime","✧","ANIME"],
       ["kids","♧","INFANTIL"],
+      ["documentary","▤","DOCS"],
+      ["sports","⚽","DEPORTES"],
+      ["music","♫","MÚSICA"],
+      ["3d","◇","3D"],
+      ["uhd","4K","UHD"],
+      ["specials","✪","ESPECIALES"],
       ["free","☆","GRATIS"],
       ["mylist","♥","MI LISTA"],
       ["cloudstream","⌕","EXPLORAR"]
     ];
-    const sectionTitle={live:"TV EN VIVO",home:"INICIO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
+    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA",3d:"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
     root.innerHTML='<div class="xcat-tv-layout" data-screen="'+esc(state.screen)+'">'+
       '<header class="xcat-fcz-header">'+
         '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>MEDIA CHAFA</small></div></div>'+
