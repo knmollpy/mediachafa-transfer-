@@ -1998,9 +1998,9 @@
   }
   function playRepelisPlus(item) {
     if(!item||!item.repelisPage)return setStatus("Esta ficha no tiene una página de RepelisPlus válida.");
-    const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl);
-    if(!page||!player||new URL(page).origin!=="https://repelisplus.onl"||new URL(player).protocol!=="https:")
-      return setStatus("RepelisPlus no ofreció un reproductor incrustable. Para evitar desvíos, Xuper TV no abrirá su página externa.");
+    const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl)||page;
+    if(!page||!player||new URL(page).origin!=="https://repelisplus.onl"||new URL(player).protocol!=="https:"||new URL(player).origin!== "https://repelisplus.onl" && !item.playerUrl)
+      return setStatus("No se pudo preparar una reproducción segura de RepelisPlus.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";
     state.livePlaying=null;state.sourceLabel="RepelisPlus";
@@ -2018,8 +2018,8 @@
     syncFullscreenButton();
     const trackPanel=$("xcat-track-controls");
     if(trackPanel){trackPanel.hidden=false;trackPanel.innerHTML='<span class="xcat-track-label">Elegí audio y subtítulos desde el reproductor de RepelisPlus.</span>';}
-    setStatus("Cargando RepelisPlus dentro de Xuper TV. Las ventanas emergentes y los desvíos fuera del reproductor están bloqueados.");
-    iframe.addEventListener("load",()=>setStatus("Reproductor de RepelisPlus cargado dentro de Xuper TV."),{once:true});
+    setStatus(item.playerUrl ? "Cargando el reproductor de RepelisPlus dentro de Xuper TV…" : "Cargando la ficha de RepelisPlus en el reproductor aislado de Xuper TV…");
+    iframe.addEventListener("load",()=>setStatus("RepelisPlus está cargado dentro de Xuper TV. Las ventanas emergentes y la navegación fuera del reproductor están bloqueadas."),{once:true});
   }
 
   function renderTrackControls(tracks) {
