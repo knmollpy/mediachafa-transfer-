@@ -296,7 +296,7 @@ export async function onRequestGet({ request }) {
       const raw = url.searchParams.get("url") || "";
       let page;
       try { page = new URL(raw); } catch { return json({ error: "Ficha de reproducción inválida." }, 400); }
-      if (page.origin !== SITE_ORIGIN || !/^\\/(?:peliculas|series)\\/[a-z0-9-]+\\/?$/i.test(page.pathname)) {
+      if (page.origin !== SITE_ORIGIN || !/^\/(?:peliculas|series)\/[a-z0-9-]+\/?$/i.test(page.pathname)) {
         return json({ error: "La ficha no pertenece al catálogo permitido." }, 403);
       }
       const response = await fetch(page.href, {
