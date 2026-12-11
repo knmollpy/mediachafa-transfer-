@@ -908,7 +908,7 @@
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA",3d:"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
+    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
     const scroll=root.querySelector(".xcat-main-scroll");if(scroll)scroll.scrollTop=0;
@@ -1020,7 +1020,7 @@
     }
     if(state.screen==="live")return renderLive();
     const items=getItems(state.screen);
-    const title={featured:"Destacados",new:"Novedades",ranking:"Ranking",all:"Todo el catálogo",movies:"Películas",series:"Series",anime:"Anime",kids:"Infantil",documentary:"Documentales",sports:"Deportes",music:"Música",3d:"3D",uhd:"UHD",specials:"Especiales",free:"Gratis para ver",mylist:"Mi lista",search:"Resultados"}[state.screen]||"Catálogo";
+    const title={featured:"Destacados",new:"Novedades",ranking:"Ranking",all:"Todo el catálogo",movies:"Películas",series:"Series",anime:"Anime",kids:"Infantil",documentary:"Documentales",sports:"Deportes",music:"Música","3d":"3D",uhd:"UHD",specials:"Especiales",free:"Gratis para ver",mylist:"Mi lista",search:"Resultados"}[state.screen]||"Catálogo";
     const genreOptions=state.screen==="anime"
       ? ["Acción","Aventura","Comedia","Drama","Ciencia ficción","Fantasía","Romance","Terror","Misterio","Deportes","Magia","Escolar","Mecha","Histórico","Militar","Sobrenatural","Suspenso"]
       : ["Acción","Aventura","Animación","Comedia","Crimen","Documental","Drama","Familia","Fantasía","Historia","Terror","Misterio","Romance","Ciencia ficción","Suspenso"];
@@ -1657,7 +1657,7 @@
       ["mylist","♥","MI LISTA"],
       ["cloudstream","⌕","EXPLORAR"]
     ];
-    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA",3d:"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
+    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
     root.innerHTML='<div class="xcat-tv-layout" data-screen="'+esc(state.screen)+'">'+
       '<header class="xcat-fcz-header">'+
         '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>MEDIA CHAFA</small></div></div>'+
