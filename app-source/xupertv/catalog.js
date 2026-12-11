@@ -1582,6 +1582,7 @@
     state.immersiveHistoryGuard=false;state.playbackImmersive=false;
     state.playerVisible=false;state.livePlaying=null;
     state.channelsCollapsed=false;
+    syncChannelRailState();
     state.detail=null;state.detailBusy=false;state.detailError="";
     state.videoFullscreen=false;state.wasAppFullscreenBeforeVideo=false;state.wasLandscapeFallbackBeforeVideo=false;
     root.classList.remove("is-video-fullscreen","is-video-landscape-fallback");
