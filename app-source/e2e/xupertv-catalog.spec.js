@@ -96,7 +96,7 @@ test("Xuper TV FCZ muestra las secciones del APK y mantiene la TV regional", asy
 test("knmollpy muestra fichas y opciones de reproducción en horizontal", async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await openXuperTV(page);
-  await page.locator('[data-go-screen="movies"]').click();
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
   await page.locator('[data-open-item="movie:free-filmix-black-dragon"]').click();
 
   await expect(page.locator("#xcat-detail")).toBeVisible();
@@ -446,7 +446,7 @@ test("Anime: ficha estable, reintento del servidor y botón visible que reproduc
   );
 
   await openXuperTV(page);
-  await page.locator('[data-go-screen="anime"]').click();
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
   const animeCard = page.locator('[data-open-item="series:anime-provider:animeav1:mock-anime"]');
   await expect(animeCard).toBeVisible();
   await animeCard.click();
@@ -551,7 +551,7 @@ test("RepelisPlus queda dentro de Xuper TV y bloquea popups y desvíos", async (
   }));
   await page.setViewportSize({ width: 844, height: 390 });
   await openXuperTV(page);
-  await page.locator('[data-go-screen="movies"]').click();
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
   const card = page.locator('[data-open-item="movie:repelis-movie-cookie-test"]');
   await expect(card).toBeVisible();
   await card.click();
@@ -568,23 +568,36 @@ test("RepelisPlus queda dentro de Xuper TV y bloquea popups y desvíos", async (
   expect(popupCount).toBe(0);
 });
 
-test("RepelisPlus no abre la web completa cuando no encuentra un embed de video", async ({ page }) => {
+test("RepelisPlus mantiene dentro del reproductor las fichas sin iframe directo", async ({ page }) => {
+  let popupCount = 0;
+  page.on("popup", () => popupCount++);
   await page.route("**/api/xupertv/repelisplus**", async route => {
     const url = new URL(route.request().url());
     const action = url.searchParams.get("action");
     const result = action === "detail"
-      ? { id: "repelis-movie-no-embed", type: "movie", title: "Sin reproductor de prueba", repelisPage: "https://repelisplus.onl/peliculas/sin-embed", playerUrl: "", playerMode: "unavailable" }
-      : { items: [{ id: "repelis-movie-no-embed", type: "movie", category: "movie", title: "Sin reproductor de prueba", poster: "", repelisPage: "https://repelisplus.onl/peliculas/sin-embed" }], counts: { movies: 1, series: 0, anime: 0 } };
+      ? { id: "repelis-movie-no-embed", type: "movie", title: "Sin iframe directo de prueba", repelisPage: "https://repelisplus.onl/peliculas/sin-embed", playerUrl: "https://repelisplus.onl/peliculas/sin-embed", playerMode: "sandboxed-page" }
+      : { items: [{ id: "repelis-movie-no-embed", type: "movie", category: "movie", title: "Sin iframe directo de prueba", poster: "", repelisPage: "https://repelisplus.onl/peliculas/sin-embed" }], counts: { movies: 1, series: 0, anime: 0 } };
     return route.fulfill({ contentType: "application/json", body: JSON.stringify(result) });
   });
+  await page.route("https://repelisplus.onl/peliculas/sin-embed", route => route.fulfill({
+    status: 200,
+    contentType: "text/html",
+    body: "<script>try{window.top.location.href='https://ads.example.test/'}catch(e){};try{window.open('https://ads.example.test/','_blank')}catch(e){}</script><p>Ficha de película con reproductor dinámico</p>"
+  }));
   await page.setViewportSize({ width: 844, height: 390 });
   await openXuperTV(page);
-  await page.locator('[data-go-screen="movies"]').click();
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
   const card = page.locator('[data-open-item="movie:repelis-movie-no-embed"]');
   await expect(card).toBeVisible();
   await card.click();
   await expect(page.locator("#xcat-detail")).toBeVisible();
   await page.locator("#xcat-detail [data-play-detail]").click();
-  await expect(page.locator("#xcat-status-top")).toContainText("no ofreció un reproductor incrustable");
-  await expect(page.locator(".xcat-player-frame iframe")).toHaveCount(0);
+  const iframe = page.locator(".xcat-player-frame iframe.xcat-official-embed");
+  await expect(iframe).toBeAttached();
+  await expect(iframe).toHaveAttribute("src", "https://repelisplus.onl/peliculas/sin-embed");
+  await expect(iframe).toHaveAttribute("sandbox", /allow-scripts/);
+  await expect(iframe).toHaveAttribute("sandbox", /allow-same-origin/);
+  await page.waitForTimeout(300);
+  expect(page.url()).not.toContain("ads.example.test");
+  expect(popupCount).toBe(0);
 });
