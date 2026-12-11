@@ -255,20 +255,20 @@ function metadataFromPage(html, pageUrl, item) {
 function sanitizePlaybackHtml(html, pageUrl) {
   let output = String(html || "");
   // Quitar scripts, iframes y recursos publicitarios conocidos antes de mostrarlos.
-  output = output.replace(/<script\\b[^>]*\\bsrc\\s*=\\s*(["'])([^"']+)\\1[^>]*>\\s*<\\/script\\s*>/gi, (tag, quote, src) => {
+  output = output.replace(/<script\b[^>]*\bsrc\s*=\s*(["'])([^"']+)\1[^>]*>\s*<\/script\s*>/gi, (tag, quote, src) => {
     const host = safeHttps(src, pageUrl);
     return !host || /doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads|推送/i.test(host) ? "" : tag;
   });
-  output = output.replace(/<iframe\\b([^>]*)>[\\s\\S]*?<\\/iframe\\s*>/gi, (tag, attrs) => {
+  output = output.replace(/<iframe\b([^>]*)>[\s\S]*?<\/iframe\s*>/gi, (tag, attrs) => {
     const src = safeHttps(getAttr(attrs, "src") || getAttr(attrs, "data-src"), pageUrl);
     return !src || /doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(src) ? "" : tag;
   });
-  output = output.replace(/<iframe\\b([^>]*)\\/?\\s*>/gi, (tag, attrs) => {
+  output = output.replace(/<iframe\b([^>]*)\/?\s*>/gi, (tag, attrs) => {
     const src = safeHttps(getAttr(attrs, "src") || getAttr(attrs, "data-src"), pageUrl);
     return !src || /doubleclick|googlesyndication|googleadservices|adservice|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(src) ? "" : tag;
   });
-  output = output.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, tag => {
-    return /atob\\s*\\(|window\\.open|document\\.write|popunder|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(tag) ? "" : tag;
+  output = output.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, tag => {
+    return /atob\s*\(|window\.open|document\.write|popunder|popads|popcash|exoclick|juicyads|trafficjunky|adsterra|propellerads/i.test(tag) ? "" : tag;
   });
   const blocker = `<style id="xcat-adblock-css">
     [id*="ad-"],[class*=" ad-"],[class^="ad-"],[id*="popup"],[class*="popup"],
@@ -283,7 +283,7 @@ function sanitizePlaybackHtml(html, pageUrl) {
   const clean=()=>document.querySelectorAll('iframe,script,ins,div,aside').forEach(el=>{const src=el.getAttribute('src')||el.getAttribute('data-src')||'';const marker=(el.id+' '+el.className+' '+src).toString();if(blocked.test(marker))el.remove()});
   new MutationObserver(clean).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('DOMContentLoaded',clean);
   })();</script>`;
-  output = output.replace(/<head\\b[^>]*>/i, match => match + '<base href="' + pageUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">' + blocker);
+  output = output.replace(/<head\b[^>]*>/i, match => match + '<base href="' + pageUrl.replace(/&/g, "&amp;").replace(/"/g, "&quot;") + '">' + blocker);
   return output;
 }
 
@@ -308,7 +308,7 @@ export async function onRequestGet({ request }) {
       const html = sanitizePlaybackHtml(await response.text(), finalUrl.href);
       return new Response(html, { headers: {
         "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
-        "Content-Security-Policy": "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://repelisplus.onl https://*.repelisplus.onl; frame-src 'self' https://repelisplus.onl https://*.repelisplus.onl https://*.streamtape.com https://*.streamwish.to https://*.filemoon.sx https://*.vidhide.com https://*.uqload.com https://*.mp4upload.com; object-src 'none'; base-uri 'self' https://repelisplus.onl; form-action 'self' https://repelisplus.onl"
+        "Content-Security-Policy": "default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:; frame-src 'self' https: blob:; object-src 'none'; base-uri 'self' https://repelisplus.onl; form-action 'self' https://repelisplus.onl"
       }});
     }
     if (action === "detail") {
