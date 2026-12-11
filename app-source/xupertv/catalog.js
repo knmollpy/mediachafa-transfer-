@@ -2019,13 +2019,15 @@
       exitButton.title="Volver a la interfaz de Xuper TV";
       exitButton.setAttribute("aria-label","Salir de pantalla completa del video");
       exitButton.setAttribute("data-exit-video-fullscreen","");
-      // Acción propia del control: no depende del listener delegado de la interfaz.
-      exitButton.addEventListener("click",event=>{
+      // Acción propia del control: funciona también con el toque físico en móviles.
+      const leaveVideoFullscreen=event=>{
         event.preventDefault();
         event.stopPropagation();
         if(typeof event.stopImmediatePropagation==="function")event.stopImmediatePropagation();
         void exitVideoFullscreen();
-      },true);
+      };
+      exitButton.addEventListener("pointerup",leaveVideoFullscreen,true);
+      exitButton.addEventListener("click",leaveVideoFullscreen,true);
       root.appendChild(exitButton);
     }else if(!immersiveActive&&exitButton){
       exitButton.remove();
