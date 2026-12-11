@@ -3630,3 +3630,999 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
     width:calc(100vw - var(--xcat-sidebar-width))!important;
   }
 }
+
+
+/* Xuper TV landscape-first responsive layout: desktop and phone share the same horizontal composition. */
+#tv-panel:not(.hidden) {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 99999 !important;
+  display: block !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-width: none !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #080808 !important;
+}
+
+#tv-panel:not(.hidden) #xupertv-root,
+#xupertv-root {
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: #080808 !important;
+}
+
+#xupertv-root .xcat-tv-layout {
+  --xcat-sidebar-width: clamp(184px, 15vw, 226px);
+  --xcat-header-height: clamp(68px, 8.5vh, 82px);
+  position: relative !important;
+  isolation: isolate !important;
+  display: grid !important;
+  grid-template-columns: var(--xcat-sidebar-width) minmax(0, 1fr) !important;
+  grid-template-rows: var(--xcat-header-height) minmax(0, 1fr) !important;
+  gap: 0 !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  background: #080808 !important;
+  color: #eee8db !important;
+}
+
+#xupertv-root .xcat-tv-layout > * {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+}
+
+#xupertv-root .xcat-sidebar {
+  grid-column: 1 !important;
+  grid-row: 1 / 3 !important;
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  height: 100dvh !important;
+  min-height: 0 !important;
+  padding: 14px 13px 12px !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+}
+
+#xupertv-root .xcat-sidebar .xcat-brand-tv {
+  min-height: 67px !important;
+  margin: 0 0 13px !important;
+  padding: 0 7px 12px !important;
+  gap: 10px !important;
+}
+
+#xupertv-root .xcat-sidebar .xcat-brand-mark {
+  flex: 0 0 36px !important;
+  width: 36px !important;
+  height: 36px !important;
+  font-size: 29px !important;
+}
+
+#xupertv-root .xcat-sidebar .xcat-brand-tv strong {
+  font-size: 15px !important;
+}
+
+#xupertv-root .xcat-sidebar .xcat-brand-tv small {
+  font-size: 8px !important;
+  letter-spacing: 1.1px !important;
+}
+
+#xupertv-root .xcat-side-nav {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  flex-direction: column !important;
+  gap: 3px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
+#xupertv-root .xcat-side-nav button {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 37px !important;
+  padding: 6px 9px !important;
+  white-space: nowrap !important;
+}
+
+#xupertv-root .xcat-side-nav button > span {
+  flex: 0 0 19px !important;
+  width: 19px !important;
+  height: 20px !important;
+  font-size: 15px !important;
+}
+
+#xupertv-root .xcat-side-nav button > strong {
+  display: block !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+  font-size: 9px !important;
+  letter-spacing: .55px !important;
+  text-align: left !important;
+  text-overflow: ellipsis !important;
+  white-space: nowrap !important;
+}
+
+#xupertv-root .xcat-nav-group-label {
+  margin: 13px 0 5px !important;
+  padding: 0 7px !important;
+  font-size: 8px !important;
+  letter-spacing: 1.4px !important;
+}
+
+#xupertv-root .xcat-sidebar-bottom {
+  display: block !important;
+  margin-top: auto !important;
+  padding: 12px 5px 0 !important;
+}
+
+#xupertv-root .xcat-sidebar-bottom small {
+  font-size: 7px !important;
+}
+
+#xupertv-root .xcat-fcz-header {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  position: relative !important;
+  z-index: 60 !important;
+  display: grid !important;
+  grid-template-columns: minmax(112px, .72fr) minmax(0, 1.5fr) !important;
+  grid-template-rows: minmax(0, 1fr) !important;
+  align-items: center !important;
+  gap: 10px !important;
+  width: 100% !important;
+  height: var(--xcat-header-height) !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 9px clamp(12px, 2vw, 26px) !important;
+}
+
+#xupertv-root .xcat-topbar-title {
+  grid-column: 1 !important;
+  grid-row: 1 !important;
+  display: grid !important;
+  gap: 4px !important;
+  min-width: 0 !important;
+  padding: 0 10px 0 0 !important;
+  border: 0 !important;
+}
+
+#xupertv-root .xcat-topbar-title .xcat-kicker {
+  font-size: 8px !important;
+  letter-spacing: 1.4px !important;
+}
+
+#xupertv-root .xcat-topbar-title > strong {
+  font-size: 13px !important;
+  letter-spacing: .7px !important;
+}
+
+#xupertv-root .xcat-fcz-tools {
+  grid-column: 2 !important;
+  grid-row: 1 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-end !important;
+  gap: clamp(5px, 1vw, 12px) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+}
+
+#xupertv-root .xcat-fcz-tools .xcat-search-wrap {
+  position: relative !important;
+  inset: auto !important;
+  z-index: 1 !important;
+  display: flex !important;
+  flex: 1 1 220px !important;
+  width: auto !important;
+  min-width: 90px !important;
+  max-width: 540px !important;
+  height: 39px !important;
+  margin: 0 !important;
+  padding: 0 11px !important;
+  border-radius: 7px !important;
+  box-shadow: none !important;
+}
+
+#xupertv-root .xcat-fcz-tools .xcat-search-wrap input {
+  width: 100% !important;
+  min-width: 0 !important;
+  height: 37px !important;
+  font-size: 10px !important;
+}
+
+#xupertv-root .xcat-owner-pill {
+  flex: 0 0 auto !important;
+  min-width: 0 !important;
+  min-height: 32px !important;
+  padding: 6px 9px !important;
+  font-size: 8px !important;
+}
+
+#xupertv-root .xcat-system-status {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: clamp(4px, .8vw, 10px) !important;
+  min-width: 0 !important;
+}
+
+#xupertv-root .xcat-system-icon {
+  flex: 0 0 auto !important;
+  width: 29px !important;
+  height: 31px !important;
+  padding: 3px !important;
+}
+
+#xupertv-root .xcat-system-icon svg {
+  width: 21px !important;
+  height: 21px !important;
+}
+
+#xupertv-root .xcat-system-divider {
+  height: 27px !important;
+}
+
+#xupertv-root .xcat-wifi-bars {
+  flex-basis: 23px !important;
+  width: 23px !important;
+  height: 21px !important;
+}
+
+#xupertv-root .xcat-system-clock {
+  min-width: 43px !important;
+  font-size: 12px !important;
+}
+
+#xupertv-root .xcat-main-column {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  position: relative !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: 100% !important;
+  height: calc(100dvh - var(--xcat-header-height)) !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+#xupertv-root .xcat-main-scroll {
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  padding: 14px clamp(12px, 2vw, 27px) 22px !important;
+  overflow: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+#xupertv-root .xcat-main-scroll .xcat-grid {
+  grid-template-columns: repeat(auto-fill, minmax(clamp(104px, 9.5vw, 154px), 1fr)) !important;
+  gap: 15px clamp(8px, 1vw, 14px) !important;
+}
+
+#xupertv-root .xcat-main-scroll .xcat-live-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important;
+}
+
+#xupertv-root .xcat-hero {
+  min-height: clamp(210px, 34vh, 330px) !important;
+  margin: 4px 0 20px !important;
+}
+
+#xupertv-root .xcat-channel-rail {
+  position: absolute !important;
+  z-index: 45 !important;
+  top: var(--xcat-header-height) !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: var(--xcat-sidebar-width) !important;
+  width: auto !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+}
+
+#xupertv-root .xcat-channel-head {
+  flex: 0 0 auto !important;
+  min-height: 74px !important;
+  padding: 10px 14px !important;
+}
+
+#xupertv-root .xcat-channel-tools {
+  flex: 0 0 auto !important;
+  min-height: 41px !important;
+  max-height: 41px !important;
+  padding: 0 12px 6px !important;
+}
+
+#xupertv-root .xcat-channel-list {
+  display: flex !important;
+  flex: 1 1 auto !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  padding: 0 8px 8px !important;
+  overflow: auto !important;
+}
+
+#xupertv-root .xcat-channel-item {
+  grid-template-columns: 44px minmax(0, 1fr) 15px !important;
+  min-height: 56px !important;
+  gap: 8px !important;
+  padding: 5px 8px !important;
+}
+
+#xupertv-root .xcat-channel-mark,
+#xupertv-root .xcat-channel-item > img {
+  width: 44px !important;
+  height: 44px !important;
+}
+
+#xupertv-root .xcat-detail {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 100000 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 42%) minmax(0, 58%) !important;
+  grid-template-rows: 54px auto minmax(0, 1fr) auto !important;
+  gap: 0 !important;
+  width: 100vw !important;
+  height: 100dvh !important;
+  max-height: 100dvh !important;
+  overflow: hidden !important;
+  background: #070707 !important;
+}
+
+#xupertv-root .xcat-detail-top {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  min-height: 54px !important;
+  padding: 8px 14px !important;
+}
+
+#xupertv-root .xcat-detail-hero {
+  grid-column: 1 !important;
+  grid-row: 2 / 5 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  align-items: flex-end !important;
+}
+
+#xupertv-root .xcat-detail-info {
+  width: 100% !important;
+  max-width: none !important;
+  padding: clamp(12px, 2vw, 25px) !important;
+}
+
+#xupertv-root .xcat-detail-info h2 {
+  margin: 7px 0 9px !important;
+  font-size: clamp(18px, 2.5vw, 34px) !important;
+  line-height: 1.08 !important;
+  overflow-wrap: anywhere !important;
+}
+
+#xupertv-root .xcat-detail-meta {
+  gap: 5px 8px !important;
+  font-size: 8px !important;
+}
+
+#xupertv-root .xcat-detail-info p {
+  display: -webkit-box !important;
+  max-width: 100% !important;
+  margin: 8px 0 !important;
+  overflow: hidden !important;
+  font-size: 10px !important;
+  line-height: 1.42 !important;
+  -webkit-box-orient: vertical !important;
+  -webkit-line-clamp: 5 !important;
+}
+
+#xupertv-root .xcat-detail-actions {
+  gap: 6px !important;
+  margin-top: 9px !important;
+}
+
+#xupertv-root .xcat-detail-actions button {
+  min-height: 32px !important;
+  padding: 7px 9px !important;
+  font-size: 9px !important;
+}
+
+#xupertv-root .xcat-detail-loading {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  min-width: 0 !important;
+  padding: 7px 13px !important;
+  font-size: 9px !important;
+  overflow-wrap: anywhere !important;
+}
+
+#xupertv-root .xcat-detail-facts {
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 12px 14px !important;
+  gap: 8px !important;
+}
+
+#xupertv-root .xcat-detail-facts span {
+  font-size: 8px !important;
+}
+
+#xupertv-root .xcat-detail-facts strong {
+  font-size: 9px !important;
+  overflow-wrap: anywhere !important;
+}
+
+#xupertv-root .xcat-episodes {
+  grid-column: 2 !important;
+  grid-row: 3 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+  padding: 10px 13px !important;
+  overflow: auto !important;
+}
+
+#xupertv-root .xcat-detail:has(.xcat-episodes) {
+  grid-template-rows: 54px auto minmax(0, 1fr) auto !important;
+}
+
+#xupertv-root .xcat-detail:has(.xcat-episodes) .xcat-detail-facts {
+  grid-row: 2 !important;
+}
+
+#xupertv-root .xcat-detail:has(.xcat-episodes) .xcat-episodes {
+  grid-row: 3 !important;
+}
+
+#xupertv-root .xcat-detail-foot {
+  grid-column: 2 !important;
+  grid-row: 4 !important;
+  min-width: 0 !important;
+  padding: 9px 13px !important;
+  font-size: 8px !important;
+  line-height: 1.4 !important;
+}
+
+#xupertv-root .xcat-detail:not(:has(.xcat-episodes)) {
+  grid-template-rows: 54px auto minmax(0, 1fr) auto !important;
+}
+
+#xupertv-root .xcat-detail:not(:has(.xcat-episodes)) .xcat-detail-facts {
+  grid-row: 3 !important;
+}
+
+#xupertv-root .xcat-detail:not(:has(.xcat-episodes)) .xcat-detail-foot {
+  grid-row: 4 !important;
+}
+
+#xupertv-root.is-video-fullscreen .xcat-tv-layout {
+  display: block !important;
+}
+
+#xupertv-root.is-video-fullscreen .xcat-main-column,
+#xupertv-root.is-video-fullscreen .xcat-main-scroll {
+  width: 100% !important;
+  height: 100dvh !important;
+  padding: 0 !important;
+}
+
+/* Landscape phones and compact tablets: keep navigation on the left and all controls in one top row. */
+@media (max-width: 1100px) and (orientation: landscape) {
+  #xupertv-root .xcat-tv-layout {
+    --xcat-sidebar-width: clamp(62px, 9.2vw, 98px);
+    --xcat-header-height: 56px;
+    grid-template-columns: var(--xcat-sidebar-width) minmax(0, 1fr) !important;
+    grid-template-rows: var(--xcat-header-height) minmax(0, 1fr) !important;
+  }
+
+  #xupertv-root .xcat-sidebar {
+    padding: 7px 4px !important;
+  }
+
+  #xupertv-root .xcat-sidebar .xcat-brand-tv {
+    justify-content: center !important;
+    min-height: 43px !important;
+    margin: 0 0 7px !important;
+    padding: 0 0 6px !important;
+  }
+
+  #xupertv-root .xcat-sidebar .xcat-brand-mark {
+    flex-basis: 29px !important;
+    width: 29px !important;
+    height: 29px !important;
+    font-size: 24px !important;
+  }
+
+  #xupertv-root .xcat-sidebar .xcat-brand-tv > div:last-child,
+  #xupertv-root .xcat-sidebar-bottom {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-nav-group-label {
+    margin: 7px 0 3px !important;
+    padding: 0 1px !important;
+    font-size: 6px !important;
+    letter-spacing: .35px !important;
+    text-align: center !important;
+  }
+
+  #xupertv-root .xcat-side-nav {
+    gap: 2px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button {
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 1px !important;
+    min-height: 37px !important;
+    padding: 3px 1px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button > span {
+    flex-basis: 18px !important;
+    width: 18px !important;
+    height: 18px !important;
+    font-size: 13px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button > strong {
+    max-width: 100% !important;
+    font-size: 6px !important;
+    letter-spacing: 0 !important;
+    text-align: center !important;
+  }
+
+  #xupertv-root .xcat-fcz-header {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    padding: 5px 8px !important;
+    gap: 0 !important;
+  }
+
+  #xupertv-root .xcat-topbar-title {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    justify-content: flex-end !important;
+    gap: 5px !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap {
+    flex: 1 1 120px !important;
+    min-width: 70px !important;
+    max-width: none !important;
+    height: 35px !important;
+    padding: 0 8px !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap input {
+    height: 33px !important;
+    font-size: 9px !important;
+  }
+
+  #xupertv-root .xcat-owner-pill {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-system-status {
+    gap: 3px !important;
+  }
+
+  #xupertv-root .xcat-system-icon {
+    width: 23px !important;
+    height: 25px !important;
+  }
+
+  #xupertv-root .xcat-system-icon svg {
+    width: 18px !important;
+    height: 18px !important;
+  }
+
+  #xupertv-root .xcat-system-divider {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-wifi-bars {
+    flex-basis: 19px !important;
+    width: 19px !important;
+    height: 18px !important;
+  }
+
+  #xupertv-root .xcat-system-clock {
+    min-width: 35px !important;
+    font-size: 9px !important;
+  }
+
+  #xupertv-root .xcat-main-column {
+    height: calc(100dvh - 56px) !important;
+  }
+
+  #xupertv-root .xcat-main-scroll {
+    padding: 8px 11px 14px !important;
+  }
+
+  #xupertv-root .xcat-main-scroll .xcat-grid {
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)) !important;
+    gap: 10px 8px !important;
+  }
+
+  #xupertv-root .xcat-main-scroll .xcat-live-grid {
+    grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  #xupertv-root .xcat-hero {
+    min-height: 174px !important;
+    margin: 2px 0 13px !important;
+  }
+
+  #xupertv-root .xcat-hero-content {
+    width: min(520px, 82%) !important;
+    padding: 15px 17px !important;
+  }
+
+  #xupertv-root .xcat-hero h2 {
+    font-size: clamp(19px, 3vw, 27px) !important;
+  }
+
+  #xupertv-root .xcat-channel-rail {
+    top: 56px !important;
+    left: var(--xcat-sidebar-width) !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  #xupertv-root .xcat-channel-head {
+    min-height: 58px !important;
+    padding: 6px 10px !important;
+  }
+
+  #xupertv-root .xcat-channel-head h2 {
+    margin: 2px 0 !important;
+    font-size: 13px !important;
+  }
+
+  #xupertv-root .xcat-channel-tools {
+    min-height: 34px !important;
+    max-height: 34px !important;
+    padding: 0 8px 4px !important;
+  }
+
+  #xupertv-root .xcat-channel-tools button {
+    min-height: 27px !important;
+    padding: 4px 8px !important;
+    font-size: 8px !important;
+  }
+
+  #xupertv-root .xcat-channel-item {
+    grid-template-columns: 38px minmax(0, 1fr) 12px !important;
+    min-height: 47px !important;
+    gap: 6px !important;
+    padding: 3px 6px !important;
+  }
+
+  #xupertv-root .xcat-channel-mark,
+  #xupertv-root .xcat-channel-item > img {
+    width: 38px !important;
+    height: 38px !important;
+  }
+
+  #xupertv-root .xcat-detail {
+    grid-template-columns: minmax(0, 39%) minmax(0, 61%) !important;
+  }
+
+  #xupertv-root .xcat-detail-top {
+    min-height: 46px !important;
+    padding: 6px 10px !important;
+  }
+
+  #xupertv-root .xcat-detail-info {
+    padding: 10px !important;
+  }
+
+  #xupertv-root .xcat-detail-info p {
+    -webkit-line-clamp: 3 !important;
+    font-size: 8px !important;
+  }
+
+  #xupertv-root .xcat-detail-facts {
+    padding: 7px 9px !important;
+    gap: 5px !important;
+  }
+
+  #xupertv-root .xcat-episodes {
+    padding: 7px 9px !important;
+  }
+
+  #xupertv-root .xcat-episode {
+    padding: 7px !important;
+  }
+}
+
+/* Portrait fallback remains compact, but the catalogue and detail view keep a two-column composition. */
+@media (max-width: 900px) and (orientation: portrait) {
+  #xupertv-root .xcat-tv-layout {
+    --xcat-sidebar-width: clamp(56px, 12vw, 78px);
+    --xcat-header-height: 58px;
+    grid-template-columns: var(--xcat-sidebar-width) minmax(0, 1fr) !important;
+    grid-template-rows: var(--xcat-header-height) minmax(0, 1fr) !important;
+  }
+
+  #xupertv-root .xcat-sidebar {
+    padding: 7px 3px !important;
+  }
+
+  #xupertv-root .xcat-sidebar .xcat-brand-tv {
+    justify-content: center !important;
+    min-height: 42px !important;
+    margin: 0 0 7px !important;
+    padding: 0 0 5px !important;
+  }
+
+  #xupertv-root .xcat-sidebar .xcat-brand-mark {
+    flex-basis: 29px !important;
+    width: 29px !important;
+    height: 29px !important;
+    font-size: 23px !important;
+  }
+
+  #xupertv-root .xcat-sidebar .xcat-brand-tv > div:last-child,
+  #xupertv-root .xcat-sidebar-bottom {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-nav-group-label {
+    margin: 7px 0 3px !important;
+    padding: 0 !important;
+    font-size: 5px !important;
+    letter-spacing: 0 !important;
+    text-align: center !important;
+  }
+
+  #xupertv-root .xcat-side-nav {
+    gap: 2px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button {
+    flex-direction: column !important;
+    justify-content: center !important;
+    gap: 1px !important;
+    min-height: 37px !important;
+    padding: 3px 1px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button > span {
+    flex-basis: 17px !important;
+    width: 17px !important;
+    height: 17px !important;
+    font-size: 13px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button > strong {
+    font-size: 5px !important;
+    letter-spacing: 0 !important;
+    text-align: center !important;
+  }
+
+  #xupertv-root .xcat-fcz-header {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: minmax(0, 1fr) !important;
+    padding: 5px 6px !important;
+  }
+
+  #xupertv-root .xcat-topbar-title {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    gap: 4px !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap {
+    flex: 1 1 85px !important;
+    min-width: 58px !important;
+    max-width: none !important;
+    height: 33px !important;
+    padding: 0 7px !important;
+  }
+
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap input {
+    height: 31px !important;
+    font-size: 8px !important;
+  }
+
+  #xupertv-root .xcat-owner-pill {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-system-status {
+    gap: 2px !important;
+  }
+
+  #xupertv-root .xcat-system-icon {
+    width: 20px !important;
+    height: 23px !important;
+    padding: 2px !important;
+  }
+
+  #xupertv-root .xcat-system-icon svg {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  #xupertv-root .xcat-system-divider,
+  #xupertv-root .xcat-system-icon[data-system-action="profile"],
+  #xupertv-root .xcat-system-icon[data-system-action="notifications"],
+  #xupertv-root .xcat-system-icon[data-system-action="accessibility"] {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-system-clock {
+    min-width: 31px !important;
+    font-size: 8px !important;
+  }
+
+  #xupertv-root .xcat-main-column {
+    height: calc(100dvh - 58px) !important;
+  }
+
+  #xupertv-root .xcat-main-scroll {
+    padding: 8px 7px 14px !important;
+  }
+
+  #xupertv-root .xcat-main-scroll .xcat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px 7px !important;
+  }
+
+  #xupertv-root .xcat-main-scroll .xcat-live-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  #xupertv-root .xcat-channel-rail {
+    top: 58px !important;
+    left: var(--xcat-sidebar-width) !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
+  #xupertv-root .xcat-channel-head {
+    min-height: 55px !important;
+    padding: 6px 8px !important;
+  }
+
+  #xupertv-root .xcat-channel-head h2 {
+    font-size: 12px !important;
+  }
+
+  #xupertv-root .xcat-channel-tools {
+    min-height: 33px !important;
+    max-height: 33px !important;
+    padding: 0 6px 4px !important;
+  }
+
+  #xupertv-root .xcat-channel-tools button {
+    min-height: 26px !important;
+    padding: 4px 7px !important;
+    font-size: 8px !important;
+  }
+
+  #xupertv-root .xcat-channel-item {
+    grid-template-columns: 34px minmax(0, 1fr) 10px !important;
+    min-height: 45px !important;
+    gap: 5px !important;
+    padding: 3px !important;
+  }
+
+  #xupertv-root .xcat-channel-mark,
+  #xupertv-root .xcat-channel-item > img {
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  #xupertv-root .xcat-detail {
+    grid-template-columns: minmax(0, 37%) minmax(0, 63%) !important;
+  }
+
+  #xupertv-root .xcat-detail-top {
+    min-height: 46px !important;
+    padding: 5px 8px !important;
+  }
+
+  #xupertv-root .xcat-detail-info {
+    padding: 8px !important;
+  }
+
+  #xupertv-root .xcat-detail-info h2 {
+    font-size: 16px !important;
+  }
+
+  #xupertv-root .xcat-detail-info p {
+    display: none !important;
+  }
+
+  #xupertv-root .xcat-detail-meta {
+    font-size: 7px !important;
+  }
+
+  #xupertv-root .xcat-detail-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    padding: 6px !important;
+    gap: 5px !important;
+  }
+
+  #xupertv-root .xcat-detail-facts strong {
+    font-size: 8px !important;
+  }
+
+  #xupertv-root .xcat-episodes {
+    padding: 6px !important;
+  }
+
+  #xupertv-root .xcat-episode {
+    padding: 6px !important;
+  }
+}
+
+@media (max-width: 370px) and (orientation: portrait) {
+  #xupertv-root .xcat-tv-layout {
+    --xcat-sidebar-width: 52px;
+  }
+
+  #xupertv-root .xcat-side-nav button {
+    min-height: 34px !important;
+  }
+
+  #xupertv-root .xcat-side-nav button > strong {
+    font-size: 4.5px !important;
+  }
+
+  #xupertv-root .xcat-detail {
+    grid-template-columns: minmax(0, 34%) minmax(0, 66%) !important;
+  }
+}
