@@ -961,11 +961,11 @@
       items.slice(0,18).map(posterCard).join("")+'</div></section>';
   }
   function renderHero() {
-    const item=mergeItems("movie")[0]||FREE_CATALOG[0]||mergeItems("series")[0];
+    const item=getItems("featured")[0]||FREE_CATALOG[0]||mergeItems("series")[0];
     if(!item)return '<section class="xcat-hero xcat-hero-empty"><div><span class="xcat-kicker">TU CINE EN MEDIA CHAFA</span><h2>Películas y series</h2><p>Explorá el catálogo y conectá tu fuente para reproducir tus títulos.</p><button class="xcat-primary" type="button" data-open-source>Conectar mi servidor</button></div></section>';
     const bg=item.backdrop||item.poster;
     return '<section class="xcat-hero">'+(bg?'<img class="xcat-hero-image" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-hero-scrim"></div><div class="xcat-hero-content"><span class="xcat-kicker">'+(item.freeVideoId?"GRATIS · REPRODUCCIÓN INTEGRADA":"DISPONIBLE EN TU FUENTE")+'</span><h2>'+esc(item.title)+'</h2>'+
+      '<div class="xcat-hero-scrim"></div><div class="xcat-hero-content"><span class="xcat-kicker">'+(item.repelisPage?"CATÁLOGO · REPELISPLUS":(item.freeVideoId?"GRATIS · REPRODUCCIÓN INTEGRADA":"DISPONIBLE EN TU FUENTE"))+'</span><h2>'+esc(item.title)+'</h2>'+
       '<div class="xcat-hero-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,2).join(" · "))+'</span>':"")+'</div><p>'+esc((item.synopsis||"Consultá la ficha para conocer más detalles.").slice(0,190))+'</p>'+
       '<div class="xcat-hero-actions"><button class="xcat-primary" type="button" data-open-item="'+esc(itemKey(item))+'">Ver información</button>'+favButton(item)+'</div></div></section>';
@@ -1057,8 +1057,8 @@
         cardRow("Más populares",getItems("ranking"),"ranking")+
         cardRow("Películas gratis en español",freeMovies,"free")+
         cardRow("Anime",getItems("anime"),"anime")+
-        cardRow("Películas de tu fuente",movies,"movies")+
-        cardRow("Series de tu fuente",series,"series")+
+        cardRow("Películas",movies,"movies")+
+        cardRow("Series",series,"series")+
         cardRow("Mi lista",movies.concat(series,FREE_CATALOG).filter(x=>state.favorites.has(itemKey(x))),"mylist")+
         (!movies.length&&!series.length&&!freeMovies.length&&!freeAnime.length?emptyOrLoading():"");
     }
