@@ -1998,9 +1998,12 @@
   }
   function playRepelisPlus(item) {
     if(!item||!item.repelisPage)return setStatus("Esta ficha no tiene una página de RepelisPlus válida.");
-    const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl)||page;
-    if(!page||!player||new URL(page).origin!=="https://repelisplus.onl"||new URL(player).protocol!=="https:"||new URL(player).origin!== "https://repelisplus.onl" && !item.playerUrl)
+    const page=safeHttp(item.repelisPage);
+    if(!page||new URL(page).origin!=="https://repelisplus.onl")
       return setStatus("No se pudo preparar una reproducción segura de RepelisPlus.");
+    const playbackUrl=new URL("/api/xupertv/repelisplus",location.origin);
+    playbackUrl.searchParams.set("action","play");
+    playbackUrl.searchParams.set("url",page);
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";
     state.livePlaying=null;state.sourceLabel="RepelisPlus";
@@ -2009,18 +2012,18 @@
     if(!frame)return setStatus("No se encontró el reproductor central de Xuper TV.");
     const iframe=document.createElement("iframe");
     iframe.title=item.title+" · RepelisPlus";
-    // Aplicar el aislamiento antes de asignar src: permite cookies y el reproductor,
-    // pero bloquea popups, descargas y navegación de nivel superior.
-    iframe.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-storage-access-by-user-activation");
+    // El proxy limpia recursos publicitarios. El origen opaco impide que el contenido
+    // proxificado acceda al DOM de MediaChafa; también bloquea popups y navegación superior.
+    iframe.setAttribute("sandbox","allow-scripts allow-forms allow-presentation allow-pointer-lock");
     iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";iframe.allowFullscreen=true;
     iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
-    iframe.src=player;
+    iframe.src=playbackUrl.href;
     const fullscreenButton=getFullscreenOverlayButton(frame);frame.replaceChildren(iframe,fullscreenButton);
     syncFullscreenButton();
     const trackPanel=$("xcat-track-controls");
     if(trackPanel){trackPanel.hidden=false;trackPanel.innerHTML='<span class="xcat-track-label">Elegí audio y subtítulos desde el reproductor de RepelisPlus.</span>';}
-    setStatus(item.playerMode==="sandboxed-page" ? "Cargando la ficha de RepelisPlus en el reproductor aislado de Xuper TV…" : "Cargando el reproductor de RepelisPlus dentro de Xuper TV…");
-    iframe.addEventListener("load",()=>setStatus("RepelisPlus está cargado dentro de Xuper TV. Las ventanas emergentes y la navegación fuera del reproductor están bloqueadas."),{once:true});
+    setStatus("Limpiando anuncios y preparando la reproducción dentro de Xuper TV…");
+    iframe.addEventListener("load",()=>setStatus("Reproductor filtrado cargado dentro de Xuper TV. Los popups y desvíos están bloqueados."),{once:true});
   }
 
   function renderTrackControls(tracks) {
