@@ -1939,7 +1939,7 @@
     } catch(error) {setStatus("No se completó la búsqueda: "+(error.message||error));}
   }
   function findItem(key) {
-    return cloudCatalogItems().concat(state.licensedMovieItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
+    return cloudCatalogItems().concat(state.animeProviderItems,state.licensedMovieItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
   }
   async function openDetail(item) {
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";renderDetail();
