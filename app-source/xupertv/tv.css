@@ -4931,3 +4931,21 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-free-source-copy strong{font-size:11px}
   #xupertv-root .xcat-free-source-copy>span{font-size:9px}
 }
+
+
+/* Netflix shortcut in the Xuper TV header */
+#xupertv-root .xcat-netflix-link{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:36px;padding:7px 11px;border:1px solid rgba(229,9,20,.38);
+  border-radius:9px;background:rgba(229,9,20,.09);color:#fff;
+  text-decoration:none;font-size:10px;font-weight:900;letter-spacing:.65px;
+  white-space:nowrap;transition:background .16s ease,border-color .16s ease,transform .16s ease;
+}
+#xupertv-root .xcat-netflix-link:hover{
+  background:rgba(229,9,20,.2);border-color:rgba(229,9,20,.8);transform:translateY(-1px);
+}
+#xupertv-root .xcat-netflix-logo{display:block;width:14px;height:18px;flex:0 0 14px}
+#xupertv-root .xcat-netflix-link:focus-visible{outline:2px solid #f6121d;outline-offset:2px}
+@media(max-width:620px){
+  #xupertv-root .xcat-netflix-link{min-height:34px;padding:6px 9px;font-size:9px}
+}
