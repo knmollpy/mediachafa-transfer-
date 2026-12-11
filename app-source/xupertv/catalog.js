@@ -2226,12 +2226,15 @@ async function activateVideoFullscreen() {
         return;
       }
       const dx=event.clientX-drag.startX;
-      const finalLeft=Math.max(drag.openLeft,Math.min(drag.closedLeft,drag.startLeft+dx));
-      const mid=(drag.openLeft+drag.closedLeft)/2;
-      const collapse=finalLeft>=mid;
+      const swipeDistance=Math.max(30,Math.min(48,(drag.closedLeft-drag.openLeft)*.14));
+      const startedCollapsed=drag.startLeft>(drag.openLeft+drag.closedLeft)/2;
+      const shouldClose=!startedCollapsed&&dx>=swipeDistance;
+      const shouldOpen=startedCollapsed&&dx<=-swipeDistance;
       clearDragStyles(drag.rail);
-      setChannelRailCollapsed(collapse);
-      channelRailLastSwipeAt=performance.now();
+      if(shouldClose||shouldOpen){
+        setChannelRailCollapsed(shouldClose);
+        channelRailLastSwipeAt=performance.now();
+      }
     };
 
     // Captura global: el gesto se detecta aunque el dedo empiece sobre un botón, logo o texto.
@@ -2276,7 +2279,7 @@ async function activateVideoFullscreen() {
     document.addEventListener("pointercancel",event=>finishChannelRailDrag(event,true),true);
 
     root.addEventListener("click",event=>{
-      if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<550&&
+      if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<220&&
          event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
         event.preventDefault();
         event.stopPropagation();
