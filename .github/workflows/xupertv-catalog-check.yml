@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "app-source/xupertv/**"
+      - "app-source/e2e/xupertv-catalog.spec.js"
       - ".github/workflows/xupertv-catalog-check.yml"
   push:
     branches: [main]
