@@ -689,7 +689,8 @@
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
-    repelisItems:[],repelisBusy:false,repelisReady:false,repelisError:"",\n    cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
+    repelisItems:[],repelisBusy:false,repelisReady:false,repelisError:"",
+    cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
@@ -2333,7 +2334,8 @@ async function activateVideoFullscreen() {
         void exitVideoFullscreen();
         return;
       }
-      if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}\n      if(button.hasAttribute("data-repelis-retry")){void loadRepelisCatalog(true);return;}
+      if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
+      if(button.hasAttribute("data-repelis-retry")){void loadRepelisCatalog(true);return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){
