@@ -899,7 +899,7 @@
   }
   function setScreen(screen) {
     const resetAnime=screen==="anime"&&(state.screen!=="anime"||state.genre!=="all"||Boolean(state.animeProviderQuery));
-    state.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
+    state.screen=screen;const tvLayout=root.querySelector(".xcat-tv-layout");if(tvLayout)tvLayout.dataset.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
     if(resetAnime){
       state.query="";state.animeProviderQuery="";state.animeProviderItems=[];
       state.animeProviderReady=false;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
@@ -908,7 +908,7 @@
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-    const titles={live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
+    const titles={live:"TV",home:"INICIO",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
     const scroll=root.querySelector(".xcat-main-scroll");if(scroll)scroll.scrollTop=0;
@@ -1400,7 +1400,7 @@
         state.iptvInitialized=true;
         updateChannelRail();
         // El primer canal solo se inicia en la carga inicial de Xuper TV, nunca al cambiar de región.
-        if(autoPlayFirst&&!state.livePlaying&&!state.playerVisible){
+        if(autoPlayFirst&&state.screen==="live"&&!state.livePlaying&&!state.playerVisible){
           const first=state.m3uLive[0]||ARGENTINA_CHANNELS[0];
           if(first)void playLive(first);
         }
@@ -1606,23 +1606,29 @@
   function renderShell() {
     const focusedInput=captureFocusedInput(root);
     const tabs=[
-      ["live","▣","TV"],
-      ["home","★","DESTACADOS"],
-      ["movies","▰","PELÍCULA"],
+      ["home","⌂","INICIO"],
+      ["live","◉","TV EN VIVO"],
+      ["movies","▣","PELÍCULAS"],
       ["series","▤","SERIES"],
-      ["kids","▧","KIDS"],
       ["anime","✦","ANIME"],
+      ["kids","♧","INFANTIL"],
+      ["free","☆","GRATIS"],
+      ["mylist","♥","MI LISTA"],
       ["cloudstream","⌕","EXPLORAR"]
     ];
-    root.innerHTML='<div class="xcat-tv-layout"><aside class="xcat-sidebar">'+
-      '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>TV</small></div></div>'+
-      '<nav class="xcat-side-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
-      '</aside>'+
-      '<section class="xcat-main-column"><header class="xcat-topbar"><div class="xcat-topbar-title"><span class="xcat-kicker">KNMOLLPY</span><strong>'+({live:"TV",home:"DESTACADOS",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",cloudstream:"EXPLORAR",mylist:"MI LISTA"}[state.screen]||"KNMOLLPY")+'</strong></div>'+
-      '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
-      ''+
-      '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div></header>'+
-      '<main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
+    const sectionTitle={live:"TV EN VIVO",home:"INICIO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
+    root.innerHTML='<div class="xcat-tv-layout" data-screen="'+esc(state.screen)+'">'+
+      '<header class="xcat-fcz-header">'+
+        '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>MEDIA CHAFA</small></div></div>'+
+        '<div class="xcat-topbar-title"><span class="xcat-kicker">CATÁLOGO MULTIMEDIA</span><strong>'+sectionTitle+'</strong></div>'+
+        '<nav class="xcat-side-nav xcat-fcz-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
+        '<div class="xcat-fcz-tools">'+
+          '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
+          '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
+        '</div>'+
+        '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
+      '</header>'+
+      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'</div><button class="xcat-immersive-exit" type="button" data-system-action="video-fullscreen-exit" aria-label="Volver a Xuper TV" title="Volver a Xuper TV">×</button><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
