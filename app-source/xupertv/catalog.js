@@ -908,7 +908,7 @@
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-    const titles={live:"TV",home:"INICIO",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
+    const titles={live:"TV EN VIVO",home:"INICIO",movies:"PELÍCULA",series:"SERIES",kids:"KIDS",anime:"ANIME",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
     const scroll=root.querySelector(".xcat-main-scroll");if(scroll)scroll.scrollTop=0;
