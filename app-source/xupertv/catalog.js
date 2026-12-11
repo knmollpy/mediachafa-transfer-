@@ -180,35 +180,6 @@
     {label:"AnimeJara Latino",url:"https://animejara.com/"},
     {label:"DoramasYT",url:"https://www.doramasyt.com/"}
   ];
-  const CATEGORY_CATALOG_SOURCES = {
-    movies: [
-      {name:"ViX Gratis",mark:"VX",tag:"Películas en español · gratis con anuncios",description:"Películas, novelas y series en español; el catálogo gratuito cambia según país.",url:"https://vix.com/index.es-ar.html"},
-      {name:"Filmzie",mark:"FZ",tag:"Películas gratis",description:"Catálogo legal de cine independiente; verificá idioma y subtítulos en cada ficha.",url:"https://filmzie.com/"},
-      {name:"Plex · En español",mark:"PX",tag:"Películas y series en español · gratis con anuncios",description:"Catálogo en español; revisá el audio y los subtítulos disponibles en cada ficha.",url:"https://watch.plex.tv/es/on-demand/category/en-espanol"},
-      {name:"Mercado Play",mark:"MP",tag:"Películas gratis en Argentina",description:"Películas y series sin costo; los idiomas y la disponibilidad dependen de cada título.",url:"https://play.mercadolibre.com.ar/filtrar/gratis"},
-      {name:"CINE.AR Play",mark:"AR",tag:"Cine argentino · gratis",description:"Películas, series y documentales nacionales. Requiere registro gratuito.",url:"https://play.cine.ar/"},
-      {name:"Pluto TV",mark:"PT",tag:"Películas a demanda y canales",description:"Catálogo gratuito con anuncios; comprobá idioma y subtítulos en cada título.",url:"https://pluto.tv/latam"},
-      {name:"Runtime Español",mark:"RT",tag:"Programación en español · gratis",description:"Películas y series en español. La disponibilidad puede variar por región.",url:"https://www.runtime.tv/es/linear/runtime-espanol"},
-      {name:"JustWatch Argentina",mark:"JW",tag:"Buscador de películas",description:"Encontrá dónde está disponible cada película y filtrá por opciones gratuitas.",url:"https://www.justwatch.com/ar/peliculas"}
-    ],
-    series: [
-      {name:"ViX Gratis",mark:"VX",tag:"Series y novelas en español · gratis",description:"Series, novelas y episodios gratuitos; algunos títulos requieren Premium.",url:"https://vix.com/index.es-ar.html"},
-      {name:"Mercado Play",mark:"MP",tag:"Series gratis en Argentina",description:"Series y temporadas disponibles sin suscripción; revisá los detalles de cada título.",url:"https://play.mercadolibre.com.ar/filtrar/gratis"},
-      {name:"Plex · En español",mark:"PX",tag:"Series y películas en español",description:"Explorá títulos en español y verificá audio/subtítulos en la ficha.",url:"https://watch.plex.tv/es/on-demand/category/en-espanol"},
-      {name:"Pluto TV",mark:"PT",tag:"Series a demanda y canales",description:"Series gratuitas con anuncios; el idioma depende del contenido y la región.",url:"https://pluto.tv/latam"},
-      {name:"Runtime Español",mark:"RT",tag:"Series en español · gratis",description:"Programación gratuita en español; disponibilidad regional variable.",url:"https://www.runtime.tv/es/linear/runtime-espanol"},
-      {name:"CINE.AR Play",mark:"AR",tag:"Series argentinas · gratis",description:"Producciones nacionales, documentales y series. Registro gratuito.",url:"https://play.cine.ar/"},
-      {name:"JustWatch Argentina",mark:"JW",tag:"Buscador de series",description:"Consultá dónde ver cada serie y filtrá por servicios gratuitos.",url:"https://www.justwatch.com/ar/series"}
-    ],
-    anime: [
-      {name:"Pluto TV",mark:"PT",tag:"Canales de anime gratis",description:"Revisá los canales y títulos de anime disponibles en Argentina.",url:"https://pluto.tv/latam"},
-      {name:"Mercado Play",mark:"MP",tag:"Anime y animación gratis",description:"Buscá títulos de animación; audio y subtítulos dependen de cada ficha.",url:"https://play.mercadolibre.com.ar/filtrar/gratis"},
-      {name:"Crunchyroll",mark:"CR",tag:"Anime subtitulado y doblado",description:"Catálogo de anime con opciones de idioma por título; requiere suscripción.",url:"https://www.crunchyroll.com/es/videos/anime"},
-      {name:"TMS Anime Latino · YouTube",mark:"TMS",tag:"Episodios oficiales en español",description:"Canal oficial del estudio con series y episodios publicados en español.",url:"https://www.youtube.com/@TMSAnimeLatino"},
-      {name:"Crunchyroll en Español · YouTube",mark:"CR",tag:"Canal oficial en español",description:"Trailers y publicaciones oficiales; los episodios completos dependen de cada publicación.",url:"https://www.youtube.com/@CrunchyrollenEspañol"}
-    ]
-  };
-
   function animeProviderItem(meta,provider) {
     if(!meta||!meta.id||!meta.name)return null;
     const mediaType=String(meta.type||"series").toLowerCase();
@@ -1031,34 +1002,11 @@
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
   function renderLive() { return ""; }
-  function renderFreeProviderSection() {
-    const providers = [
-      {name:"ViX Gratis",mark:"VX",tag:"Películas y series en español",description:"Contenido gratuito con anuncios; algunos títulos son exclusivos de Premium.",url:"https://vix.com/index.es-ar.html"},
-      {name:"Filmzie",mark:"FZ",tag:"Cine independiente gratis",description:"Películas gratuitas y legales; revisá el idioma disponible en cada título.",url:"https://filmzie.com/"},
-      {name:"CINE.AR Play",mark:"AR",tag:"Cine argentino",description:"Películas, series y documentales nacionales gratis. Requiere registro gratuito.",url:"https://play.cine.ar/"},
-      {name:"Mercado Play",mark:"MP",tag:"Gratis en Argentina",description:"Películas y series que podés ver sin pagar una suscripción.",url:"https://play.mercadolibre.com.ar/filtrar/gratis"},
-      {name:"Pluto TV",mark:"PT",tag:"Gratis con anuncios",description:"Películas a demanda y canales temáticos en vivo.",url:"https://pluto.tv/"},
-      {name:"Plex",mark:"PX",tag:"Películas gratis",description:"Catálogo gratuito a demanda con anuncios y disponibilidad internacional.",url:"https://watch.plex.tv/es/on-demand"},
-      {name:"Runtime",mark:"RT",tag:"Español · gratis",description:"Películas y series gratuitas en español.",url:"https://www.runtime.tv/es/"},
-      {name:"JustWatch Argentina",mark:"JW",tag:"Buscador de disponibilidad",description:"Buscá una película y filtrá por opciones gratuitas para saber dónde verla en Argentina.",url:"https://www.justwatch.com/ar/peliculas"}
-    ];
-    return '<section class="xcat-free-sources"><header class="xcat-free-sources-head"><div><span class="xcat-kicker">FUENTES DISPONIBLES EN ARGENTINA</span><h3>Catálogos oficiales para ver gratis</h3><p>Entrá al servicio para reproducir desde su propio reproductor. La disponibilidad cambia según el país y los derechos de cada película.</p></div></header>'+
-      '<div class="xcat-free-source-grid">'+providers.map(provider=>'<a class="xcat-free-source-card" href="'+esc(provider.url)+'" target="_blank" rel="noopener noreferrer"><span class="xcat-free-source-mark">'+esc(provider.mark)+'</span><span class="xcat-free-source-copy"><strong>'+esc(provider.name)+'</strong><small>'+esc(provider.tag)+'</small><span>'+esc(provider.description)+'</span></span><span class="xcat-free-source-arrow" aria-hidden="true">↗</span></a>').join("")+'</div></section>';
-  }
-  function renderCategorySources(screen) {
-    const providers=CATEGORY_CATALOG_SOURCES[screen]||[];
-    if(!providers.length)return "";
-    const heading={movies:"Catálogos oficiales de películas en español",series:"Catálogos oficiales de series en español",anime:"Anime con audio o subtítulos en español"}[screen]||"Catálogos oficiales";
-    const description="Accesos organizados por contenido. La reproducción se abre en el servicio oficial; idioma, subtítulos, registro y disponibilidad pueden variar según cada título y región.";
-    return '<section class="xcat-free-sources xcat-category-sources"><header class="xcat-free-sources-head"><div><span class="xcat-kicker">FUENTES EN ESPAÑOL</span><h3>'+esc(heading)+'</h3><p>'+esc(description)+'</p></div></header>'+
-      '<div class="xcat-free-source-grid">'+providers.map(provider=>'<a class="xcat-free-source-card" href="'+esc(provider.url)+'" target="_blank" rel="noopener noreferrer"><span class="xcat-free-source-mark">'+esc(provider.mark)+'</span><span class="xcat-free-source-copy"><strong>'+esc(provider.name)+'</strong><small>'+esc(provider.tag)+'</small><span>'+esc(provider.description)+'</span></span><span class="xcat-free-source-arrow" aria-hidden="true">↗</span></a>').join("")+'</div></section>';
-  }
-
   function renderContent() {
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="free"){
       const freeItems=getItems("free");
-      return renderFreeProviderSection()+'<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de Xuper TV</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
+      return '<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de Xuper TV</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
     }
     if(state.screen==="home"){
       const movies=mergeItems("movie");
@@ -1100,7 +1048,7 @@
     return '<div class="xcat-page-head"><div><span class="xcat-kicker">EXPLORAR</span><h2>'+title+'</h2><p>'+items.length+' títulos disponibles</p></div>'+
       '<select class="xcat-select" id="xcat-genre"><option value="all">Todos los géneros</option>'+
       genreOptions.map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
-      '</select></div>'+animeState+animeCatalogNote+grid+more+renderCategorySources(state.screen);
+      '</select></div>'+animeState+animeCatalogNote+grid+more;
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
