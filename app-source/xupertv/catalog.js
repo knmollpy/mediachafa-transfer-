@@ -1002,8 +1002,24 @@
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
   function renderLive() { return ""; }
+  function renderFreeProviderSection() {
+    const providers = [
+      {name:"CINE.AR Play",mark:"AR",tag:"Cine argentino",description:"Películas, series y documentales nacionales gratis. Requiere registro gratuito.",url:"https://play.cine.ar/"},
+      {name:"Mercado Play",mark:"MP",tag:"Gratis en Argentina",description:"Películas y series que podés ver sin pagar una suscripción.",url:"https://play.mercadolibre.com.ar/filtrar/gratis"},
+      {name:"Pluto TV",mark:"PT",tag:"Gratis con anuncios",description:"Películas a demanda y canales temáticos en vivo.",url:"https://pluto.tv/"},
+      {name:"Plex",mark:"PX",tag:"Películas gratis",description:"Catálogo gratuito a demanda con anuncios y disponibilidad internacional.",url:"https://watch.plex.tv/es/on-demand"},
+      {name:"Runtime",mark:"RT",tag:"Español · gratis",description:"Películas y series gratuitas en español.",url:"https://www.runtime.tv/es/"},
+      {name:"JustWatch Argentina",mark:"JW",tag:"Buscador de disponibilidad",description:"Buscá una película y filtrá por opciones gratuitas para saber dónde verla en Argentina.",url:"https://www.justwatch.com/ar/peliculas"}
+    ];
+    return '<section class="xcat-free-sources"><header class="xcat-free-sources-head"><div><span class="xcat-kicker">FUENTES DISPONIBLES EN ARGENTINA</span><h3>Catálogos oficiales para ver gratis</h3><p>Entrá al servicio para reproducir desde su propio reproductor. La disponibilidad cambia según el país y los derechos de cada película.</p></div></header>'+
+      '<div class="xcat-free-source-grid">'+providers.map(provider=>'<a class="xcat-free-source-card" href="'+esc(provider.url)+'" target="_blank" rel="noopener noreferrer"><span class="xcat-free-source-mark">'+esc(provider.mark)+'</span><span class="xcat-free-source-copy"><strong>'+esc(provider.name)+'</strong><small>'+esc(provider.tag)+'</small><span>'+esc(provider.description)+'</span></span><span class="xcat-free-source-arrow" aria-hidden="true">↗</span></a>').join("")+'</div></section>';
+  }
   function renderContent() {
     if(state.screen==="cloudstream")return renderCloudStreamPage();
+    if(state.screen==="free"){
+      const freeItems=getItems("free");
+      return renderFreeProviderSection()+'<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de Xuper TV</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
+    }
     if(state.screen==="home"){
       const movies=mergeItems("movie"),series=mergeItems("series");
       const freeMovies=FREE_CATALOG.filter(x=>x.type==="movie"),freeAnime=FREE_CATALOG.filter(x=>x.category==="anime");
