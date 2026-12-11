@@ -3619,3 +3619,14 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-channel-rail{left:100px!important;width:min(820px,calc(100vw - 120px))!important}
   #xupertv-root .xcat-fcz-tools .xcat-search-wrap{width:min(520px,calc(100vw - 14px))!important}
 }
+
+@media(max-width:760px){
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap{
+    left:calc(var(--xcat-sidebar-width) + 7px)!important;
+    width:calc(100vw - var(--xcat-sidebar-width) - 14px)!important;
+  }
+  #xupertv-root .xcat-channel-rail{
+    left:var(--xcat-sidebar-width)!important;
+    width:calc(100vw - var(--xcat-sidebar-width))!important;
+  }
+}
