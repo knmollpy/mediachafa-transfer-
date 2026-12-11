@@ -4859,3 +4859,42 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   opacity: .95;
   pointer-events: none;
 }
+
+
+/* Agarradera táctil visible y fácil de tomar para ocultar/mostrar los canales. */
+#xupertv-root .xcat-channel-rail {
+  isolation: isolate !important;
+}
+#xupertv-root .xcat-channel-swipe-grip {
+  position: absolute !important;
+  z-index: 120 !important;
+  top: 50% !important;
+  left: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 30px !important;
+  height: 104px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid rgba(141, 202, 255, .55) !important;
+  border-left: 0 !important;
+  border-radius: 0 12px 12px 0 !important;
+  background: linear-gradient(90deg, rgba(13, 53, 91, .98), rgba(18, 77, 126, .96)) !important;
+  box-shadow: 5px 0 16px rgba(0, 0, 0, .24), 0 0 16px rgba(74, 165, 241, .2) !important;
+  transform: translateY(-50%) !important;
+  touch-action: none !important;
+  pointer-events: auto !important;
+  cursor: ew-resize !important;
+}
+#xupertv-root .xcat-channel-swipe-grip span {
+  display: block !important;
+  width: 4px !important;
+  height: 44px !important;
+  border-radius: 10px !important;
+  background: rgba(222, 241, 255, .95) !important;
+  box-shadow: 0 0 10px rgba(119, 196, 255, .55) !important;
+}
+#xupertv-root .xcat-channel-rail.xcat-channel-dragging .xcat-channel-swipe-grip {
+  transition: none !important;
+}

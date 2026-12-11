@@ -1366,7 +1366,7 @@
     const playlists=Object.entries(IPTV_PLAYLISTS).map(([key,playlist])=>
       '<button type="button" data-load-argentina="'+key+'" class="'+(state.iptvPlaylist===key?"active":"")+'" '+(state.iptvLoading?"disabled":"")+'>'+esc(playlist.label)+'</button>'
     ).join("");
-    return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
+    return '<aside class="xcat-channel-rail"><div class="xcat-channel-swipe-grip" data-channel-swipe-grip aria-hidden="true"><span></span></div><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
       '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+'</div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
       (state.iptvLoading?"Cargando lista IPTV…":"Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label))+
@@ -2254,16 +2254,16 @@ async function activateVideoFullscreen() {
       }else restoreChannelRail(drag);
     };
 
-    // Android/iOS: manejar el gesto táctil de forma directa, sin depender de Pointer Capture.
-    root.addEventListener("touchstart",event=>{
+    // Gestos táctiles en captura global: llegan incluso cuando un botón o la lista consume el evento.
+    document.addEventListener("touchstart",event=>{
       if(event.touches.length!==1)return;
       const target=event.target;
       const rail=target instanceof Element?target.closest(".xcat-channel-rail"):null;
       if(!rail)return;
       const touch=event.touches[0];
       beginChannelRailDrag(rail,touch.clientX,touch.clientY,touch.identifier,true);
-    },{passive:true});
-    root.addEventListener("touchmove",event=>{
+    },{capture:true,passive:true});
+    document.addEventListener("touchmove",event=>{
       const drag=channelRailDrag;
       if(!drag||!drag.touch)return;
       const touch=Array.from(event.touches).find(item=>item.identifier===drag.pointerId);
@@ -2271,18 +2271,18 @@ async function activateVideoFullscreen() {
       moveChannelRailDrag(touch.clientX,touch.clientY,()=>{
         if(event.cancelable)event.preventDefault();
       });
-    },{passive:false});
-    root.addEventListener("touchend",event=>{
+    },{capture:true,passive:false});
+    document.addEventListener("touchend",event=>{
       const drag=channelRailDrag;
       if(!drag||!drag.touch)return;
       const touch=Array.from(event.changedTouches).find(item=>item.identifier===drag.pointerId);
       if(touch)finishChannelRailDrag(touch.clientX,touch.clientY,false);
       else restoreChannelRail(drag);
-    },{passive:true});
-    root.addEventListener("touchcancel",()=>{
+    },{capture:true,passive:true});
+    document.addEventListener("touchcancel",()=>{
       const drag=channelRailDrag;
       if(drag&&drag.touch){channelRailDrag=null;restoreChannelRail(drag);}
-    },{passive:true});
+    },{capture:true,passive:true});
 
     // Mouse/trackpad on desktop.
     root.addEventListener("pointerdown",event=>{
