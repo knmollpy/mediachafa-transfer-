@@ -4848,42 +4848,36 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 }
 
 
-/* One persistent escape control for every Xuper TV fullscreen layout. */
-#xupertv-root>.xcat-fullscreen-return{
+/* Small video-only exit control, shown only while the video is fullscreen. */
+#xupertv-root>.xcat-immersive-exit{display:none!important}
+#xupertv-root.is-video-fullscreen>.xcat-immersive-exit{
   position:fixed!important;
-  top:50%!important;
+  top:max(10px,env(safe-area-inset-top))!important;
   right:max(10px,env(safe-area-inset-right))!important;
   left:auto!important;
-  transform:translateY(-50%)!important;
   z-index:2147483647!important;
   display:flex!important;
   align-items:center!important;
   justify-content:center!important;
-  width:38px!important;
-  height:48px!important;
-  min-width:38px!important;
-  min-height:48px!important;
+  width:30px!important;
+  height:30px!important;
+  min-width:30px!important;
+  min-height:30px!important;
+  max-width:30px!important;
+  max-height:30px!important;
   margin:0!important;
   padding:0!important;
-  border:1px solid rgba(255,255,255,.62)!important;
-  border-radius:999px!important;
-  background:rgba(3,16,34,.9)!important;
+  border:1px solid rgba(255,255,255,.4)!important;
+  border-radius:50%!important;
+  background:rgba(0,0,0,.68)!important;
   color:#fff!important;
-  box-shadow:0 4px 18px rgba(0,0,0,.48)!important;
-  font:700 23px/1 sans-serif!important;
+  box-shadow:0 2px 8px rgba(0,0,0,.3)!important;
+  font:400 21px/1 Arial,sans-serif!important;
   cursor:pointer!important;
   touch-action:manipulation!important;
-  -webkit-tap-highlight-color:transparent!important;
-  backdrop-filter:blur(9px);
-  -webkit-backdrop-filter:blur(9px);
+  pointer-events:auto!important;
 }
-#xupertv-root>.xcat-fullscreen-return[hidden]{display:none!important}
-@media(max-width:760px) and (orientation:portrait){
-  #xupertv-root.is-fullscreen.is-landscape-fallback>.xcat-fullscreen-return,
-  #xupertv-root.is-video-fullscreen.is-video-landscape-fallback>.xcat-fullscreen-return{
-    top:max(10px,env(safe-area-inset-top))!important;
-    right:auto!important;
-    left:50%!important;
-    transform:translateX(-50%) rotate(-90deg)!important;
-  }
+#xupertv-root.is-video-fullscreen>.xcat-immersive-exit:focus-visible{
+  outline:2px solid rgba(160,210,255,.95)!important;
+  outline-offset:2px!important;
 }
