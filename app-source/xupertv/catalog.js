@@ -2000,7 +2000,7 @@
     if(!item||!item.repelisPage)return setStatus("Esta ficha no tiene una página de RepelisPlus válida.");
     const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl);
     if(!page||!player||new URL(page).origin!=="https://repelisplus.onl"||new URL(player).protocol!=="https:")
-      return setStatus("La URL del reproductor de RepelisPlus no es válida.");
+      return setStatus("RepelisPlus no ofreció un reproductor incrustable. Para evitar desvíos, Xuper TV no abrirá su página externa.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";
     state.livePlaying=null;state.sourceLabel="RepelisPlus";
@@ -2009,21 +2009,17 @@
     if(!frame)return setStatus("No se encontró el reproductor central de Xuper TV.");
     const iframe=document.createElement("iframe");
     iframe.title=item.title+" · RepelisPlus";iframe.src=player;
-    iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share";iframe.allowFullscreen=true;
+    // Aislar el reproductor externo: permite ejecutar el player y aceptar cookies,
+    // pero impide ventanas emergentes y navegación de la página contenedora.
+    iframe.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-modals allow-presentation allow-pointer-lock allow-storage-access-by-user-activation");
+    iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";iframe.allowFullscreen=true;
     iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
     const fullscreenButton=getFullscreenOverlayButton(frame);frame.replaceChildren(iframe,fullscreenButton);
-    const controls=root.querySelector(".xcat-player-controls");
-    if(controls){
-      const old=controls.querySelector(".xcat-player-official-link");if(old)old.remove();
-      const link=document.createElement("a");link.className="xcat-player-official-link";
-      link.href=page;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir en RepelisPlus ↗";
-      controls.insertBefore(link,controls.firstChild);
-    }
     syncFullscreenButton();
     const trackPanel=$("xcat-track-controls");
     if(trackPanel){trackPanel.hidden=false;trackPanel.innerHTML='<span class="xcat-track-label">Elegí audio y subtítulos desde el reproductor de RepelisPlus.</span>';}
-    setStatus("Cargando el reproductor original de RepelisPlus dentro de Xuper TV…");
-    iframe.addEventListener("load",()=>setStatus("Reproductor de RepelisPlus cargado. Si no aparece, usá «Abrir en RepelisPlus»."),{once:true});
+    setStatus("Cargando RepelisPlus dentro de Xuper TV. Las ventanas emergentes y los desvíos fuera del reproductor están bloqueados.");
+    iframe.addEventListener("load",()=>setStatus("Reproductor de RepelisPlus cargado dentro de Xuper TV."),{once:true});
   }
 
   function renderTrackControls(tracks) {
