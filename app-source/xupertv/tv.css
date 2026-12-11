@@ -4881,3 +4881,53 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   outline:2px solid rgba(160,210,255,.95)!important;
   outline-offset:2px!important;
 }
+
+
+/* Free legal movie catalogs for Argentina. */
+#xupertv-root .xcat-free-sources{
+  margin:18px 0 28px;padding:20px;
+  border:1px solid rgba(113,174,232,.18);border-radius:16px;
+  background:linear-gradient(145deg,rgba(13,34,59,.96),rgba(6,17,32,.96));
+}
+#xupertv-root .xcat-free-sources-head{margin-bottom:15px}
+#xupertv-root .xcat-free-sources-head h3,
+#xupertv-root .xcat-free-in-app .xcat-row-head h3{
+  margin:4px 0 6px;color:#edf6ff;font-size:clamp(15px,1.5vw,19px);font-weight:850;
+}
+#xupertv-root .xcat-free-sources-head p{
+  max-width:780px;margin:0;color:#9cb5d0;font-size:11px;line-height:1.55;
+}
+#xupertv-root .xcat-free-source-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;
+}
+#xupertv-root .xcat-free-source-card{
+  display:flex;align-items:center;gap:11px;min-width:0;min-height:92px;
+  padding:12px;border:1px solid rgba(116,174,226,.18);border-radius:12px;
+  background:rgba(7,22,41,.82);color:#edf6ff;text-decoration:none;
+  transition:border-color .16s ease,background .16s ease,transform .16s ease;
+}
+#xupertv-root .xcat-free-source-card:hover{
+  border-color:rgba(84,178,255,.55);background:rgba(13,43,74,.96);transform:translateY(-1px);
+}
+#xupertv-root .xcat-free-source-mark{
+  display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;
+  border:1px solid rgba(114,187,246,.28);border-radius:10px;
+  background:linear-gradient(145deg,#164a79,#102b4a);
+  color:#cceaff;font-size:11px;font-weight:900;letter-spacing:-.4px;
+}
+#xupertv-root .xcat-free-source-copy{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+#xupertv-root .xcat-free-source-copy strong{font-size:12px;font-weight:850}
+#xupertv-root .xcat-free-source-copy small{color:#79c7ff;font-size:9px;font-weight:750}
+#xupertv-root .xcat-free-source-copy>span{color:#9eb4ca;font-size:9px;line-height:1.4}
+#xupertv-root .xcat-free-source-arrow{flex:0 0 auto;color:#83caff;font-size:17px}
+#xupertv-root .xcat-free-in-app{margin-top:20px}
+@media(max-width:900px){
+  #xupertv-root .xcat-free-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:560px){
+  #xupertv-root .xcat-free-sources{margin:12px 0 20px;padding:13px;border-radius:12px}
+  #xupertv-root .xcat-free-source-grid{grid-template-columns:1fr;gap:8px}
+  #xupertv-root .xcat-free-source-card{min-height:76px;padding:10px}
+  #xupertv-root .xcat-free-source-copy strong{font-size:11px}
+  #xupertv-root .xcat-free-source-copy>span{font-size:9px}
+}
