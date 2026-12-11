@@ -2187,7 +2187,7 @@ async function activateVideoFullscreen() {
   }
   async function startPlayback(url,title,group,playerOptions) {
     state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
-    state.playerVisible=true;render();
+    state.playerVisible=true;setChannelRailCollapsed(true);render();
     const titleNode=$("xcat-player-title");if(titleNode)titleNode.textContent=title;
     const now=$("xt-now-title");if(now)now.textContent=title;
     const subtitle=$("xt-now-subtitle");if(subtitle)subtitle.textContent=group+" · "+state.sourceLabel;
