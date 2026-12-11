@@ -1998,7 +1998,7 @@
   }
   function playRepelisPlus(item) {
     if(!item||!item.repelisPage)return setStatus("Esta ficha no tiene una página de RepelisPlus válida.");
-    const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl)||safeHttp(item.repelisPage);
+    const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl);
     if(!page||!player||new URL(page).origin!=="https://repelisplus.onl"||new URL(player).protocol!=="https:")
       return setStatus("La URL del reproductor de RepelisPlus no es válida.");
     if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
