@@ -152,7 +152,7 @@
       language:"Español latino",sourceName:"TMS Anime Latino",freeVideoId:"Hv8I7MPLCw4"
     },
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
-  const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId || item.animeProvider));
+  const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId || item.animeProvider || item.repelisPage));
   const ANIME_PROVIDER_BASE = "https://pigamer37.alwaysdata.net";
   const ANIME_PROVIDER_COMMON_GENRES = {
     "Acción":"accion","Aventura":"aventura","Comedia":"comedia","Drama":"drama",
@@ -689,7 +689,7 @@
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
-    cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
+    repelisItems:[],repelisBusy:false,repelisReady:false,repelisError:"",\n    cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
@@ -883,6 +883,29 @@
       renderContentOnly();setStatus(state.catalogError+" Revisá tu conexión.");
     } finally {state.catalogBusy=false;}
   }
+  async function loadRepelisCatalog(force) {
+    if(state.repelisBusy||(state.repelisReady&&!force))return;
+    state.repelisBusy=true;state.repelisError="";renderContentOnly();
+    try{
+      const url=new URL("/api/xupertv/repelisplus",location.origin);
+      url.searchParams.set("action","list");
+      const data=await fetchJson(url.href);
+      const items=Array.isArray(data&&data.items)?data.items:[];
+      const allowed=items.filter(item=>{
+        try{const page=new URL(item.repelisPage);return page.protocol==="https:"&&page.origin==="https://repelisplus.onl"&&/^\/(?:peliculas|series)\/[a-z0-9-]+\/?$/i.test(page.pathname);}
+        catch{return false;}
+      }).map(item=>Object.assign({},item,{source:"RepelisPlus",sourceName:"RepelisPlus",poster:safeHttp(item.poster)||"",backdrop:safeHttp(item.backdrop)||safeHttp(item.poster)||""}));
+      if(!allowed.length)throw new Error("RepelisPlus no devolvió fichas utilizables.");
+      state.repelisItems=allowed;state.repelisReady=true;state.repelisError="";
+      const movies=allowed.filter(x=>x.type==="movie"&&x.category!=="anime").length;
+      const series=allowed.filter(x=>x.type==="series"&&x.category!=="anime").length;
+      const anime=allowed.filter(x=>x.category==="anime").length;
+      setStatus("RepelisPlus: "+movies+" películas, "+series+" series y "+anime+" títulos de anime.");
+    }catch(error){
+      state.repelisError=error&&error.message?error.message:"No se pudo conectar con RepelisPlus.";
+      setStatus(state.repelisError);
+    }finally{state.repelisBusy=false;renderContentOnly();}
+  }
   function setStatus(message) {
     const value=message||"";
     const node=$("xcat-status-top");if(node)node.textContent=value;
@@ -965,14 +988,18 @@
       Array.isArray(item&&item.genres)?item.genres.join(" "):item&&item.genres].filter(Boolean).join(" "));
   }
   function getItems(screen) {
-    const movies=mergeItems("movie"),series=mergeItems("series");
+    const repelisMovies=state.repelisItems.filter(x=>x.type==="movie"&&x.category!=="anime");
+    const repelisSeries=state.repelisItems.filter(x=>x.type==="series"&&x.category!=="anime");
+    const repelisAnime=state.repelisItems.filter(x=>x.category==="anime");
+    const movies=mergeItems("movie").concat(repelisMovies);
+    const series=mergeItems("series").concat(repelisSeries);
     const sourceItems=movies.concat(series);
     const animeItems=sourceItems.filter(x=>(x.genres||[]).some(g=>/animation|animacion|anime/i.test(g))||/anime/i.test(x.title));
-    const allItems=sourceItems.concat(state.animeProviderItems,FREE_CATALOG);
+    const allItems=sourceItems.concat(repelisAnime,state.animeProviderItems,FREE_CATALOG);
     let items;
     if(screen==="movies")items=movies.concat(FREE_CATALOG.filter(x=>x.type==="movie"));
     else if(screen==="series")items=series.concat(FREE_CATALOG.filter(x=>x.type==="series"));
-    else if(screen==="anime")items=animeItems.concat(state.animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
+    else if(screen==="anime")items=animeItems.concat(repelisAnime,state.animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
     else if(screen==="kids")items=sourceItems.filter(x=>/(family|animation|familia|infantil|kids|dibujos|children)/i.test(catalogItemText(x))).concat(FREE_CATALOG.filter(x=>x.category==="kids"));
     else if(screen==="documentary")items=allItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x)));
     else if(screen==="sports")items=allItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x)));
@@ -983,7 +1010,7 @@
     else if(screen==="featured"||screen==="new"||screen==="ranking"||screen==="all")items=allItems.slice();
     else if(screen==="free")items=FREE_CATALOG.slice();
     else if(screen==="mylist")items=allItems.filter(x=>state.favorites.has(itemKey(x)));
-    else if(screen==="search")items=mergeItems("movie",state.searchMovies).concat(mergeItems("series",state.searchSeries),FREE_CATALOG);
+    else if(screen==="search")items=mergeItems("movie",state.searchMovies).concat(mergeItems("series",state.searchSeries),state.repelisItems,FREE_CATALOG);
     else items=[];
     if(screen==="new")items.sort((a,b)=>catalogItemYear(b)-catalogItemYear(a)||catalogItemRating(b)-catalogItemRating(a));
     else if(screen==="ranking")items.sort((a,b)=>catalogItemRating(b)-catalogItemRating(a)||catalogItemYear(b)-catalogItemYear(a));
@@ -1021,7 +1048,8 @@
       return renderFreeProviderSection()+'<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de Xuper TV</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
     }
     if(state.screen==="home"){
-      const movies=mergeItems("movie"),series=mergeItems("series");
+      const movies=mergeItems("movie").concat(state.repelisItems.filter(x=>x.type==="movie"&&x.category!=="anime"));
+      const series=mergeItems("series").concat(state.repelisItems.filter(x=>x.type==="series"&&x.category!=="anime"));
       const freeMovies=FREE_CATALOG.filter(x=>x.type==="movie"),freeAnime=FREE_CATALOG.filter(x=>x.category==="anime");
       return renderHero()+
         cardRow("Destacados",getItems("featured"),"featured")+
@@ -1050,6 +1078,9 @@
     const animeCatalogNote=state.screen==="anime"&&!state.animeProviderQuery&&state.genre==="all"
       ? '<div class="xcat-anime-status">La lista inicial muestra animes en emisión. Usá el buscador o los géneros para recorrer los catálogos completos por páginas.</div>'
       : "";
+    const repelisStatus=state.repelisBusy
+      ? '<div class="xcat-anime-status">Sincronizando RepelisPlus…</div>'
+      : (state.repelisError?'<div class="xcat-anime-status" role="status">'+esc(state.repelisError)+' <button type="button" class="xcat-link-button" data-repelis-retry>Reintentar RepelisPlus</button></div>':"");
     const grid=items.length||!(state.screen==="anime"&&state.animeProviderBusy)
       ? renderGrid(items)
       : "";
@@ -1059,7 +1090,7 @@
     return '<div class="xcat-page-head"><div><span class="xcat-kicker">EXPLORAR</span><h2>'+title+'</h2><p>'+items.length+' títulos disponibles</p></div>'+
       '<select class="xcat-select" id="xcat-genre"><option value="all">Todos los géneros</option>'+
       genreOptions.map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
-      '</select></div>'+animeState+animeCatalogNote+grid+more;
+      '</select></div>'+animeState+repelisStatus+animeCatalogNote+grid+more;
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
@@ -1964,6 +1995,36 @@
     if(controls){controls.hidden=false;controls.innerHTML='<span class="xcat-track-label">Audio: '+esc(item.language||"Español")+'. Si ofrece otros audios o subtítulos, elegilos desde ⚙ / CC dentro del reproductor.</span>';}
     setStatus("Reproducción oficial en el reproductor central. Si no comienza automáticamente, tocá ▶ dentro del video.");
   }
+  function playRepelisPlus(item) {
+    if(!item||!item.repelisPage)return setStatus("Esta ficha no tiene una página de RepelisPlus válida.");
+    const page=safeHttp(item.repelisPage),player=safeHttp(item.playerUrl)||safeHttp(item.repelisPage);
+    if(!page||!player||new URL(page).origin!=="https://repelisplus.onl"||new URL(player).protocol!=="https:")
+      return setStatus("La URL del reproductor de RepelisPlus no es válida.");
+    if(window.mediaChafaTV&&window.mediaChafaTV.stop)void window.mediaChafaTV.stop();
+    state.detail=null;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";
+    state.livePlaying=null;state.sourceLabel="RepelisPlus";
+    updatePlayerPresentation(item.title,"RepelisPlus · "+(item.category==="anime"?"Anime":item.type==="series"?"Serie":"Película"),false);
+    const frame=root.querySelector(".xcat-player-frame");
+    if(!frame)return setStatus("No se encontró el reproductor central de Xuper TV.");
+    const iframe=document.createElement("iframe");
+    iframe.title=item.title+" · RepelisPlus";iframe.src=player;
+    iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen; web-share";iframe.allowFullscreen=true;
+    iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
+    const fullscreenButton=getFullscreenOverlayButton(frame);frame.replaceChildren(iframe,fullscreenButton);
+    const controls=root.querySelector(".xcat-player-controls");
+    if(controls){
+      const old=controls.querySelector(".xcat-player-official-link");if(old)old.remove();
+      const link=document.createElement("a");link.className="xcat-player-official-link";
+      link.href=page;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Abrir en RepelisPlus ↗";
+      controls.insertBefore(link,controls.firstChild);
+    }
+    syncFullscreenButton();
+    const trackPanel=$("xcat-track-controls");
+    if(trackPanel){trackPanel.hidden=false;trackPanel.innerHTML='<span class="xcat-track-label">Elegí audio y subtítulos desde el reproductor de RepelisPlus.</span>';}
+    setStatus("Cargando el reproductor original de RepelisPlus dentro de Xuper TV…");
+    iframe.addEventListener("load",()=>setStatus("Reproductor de RepelisPlus cargado. Si no aparece, usá «Abrir en RepelisPlus»."),{once:true});
+  }
+
   function renderTrackControls(tracks) {
     const panel=$("xcat-track-controls");
     if(!panel)return;
@@ -2272,7 +2333,7 @@ async function activateVideoFullscreen() {
         void exitVideoFullscreen();
         return;
       }
-      if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
+      if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}\n      if(button.hasAttribute("data-repelis-retry")){void loadRepelisCatalog(true);return;}
       if(button.hasAttribute("data-open-source")){showSource();return;}
       if(button.hasAttribute("data-close-source")){closeSource();return;}
       if(button.hasAttribute("data-close-player")){
@@ -2440,7 +2501,7 @@ async function activateVideoFullscreen() {
     }catch(error){setStatus("No se completó la búsqueda: "+(error.message||error));}
   }
   function findItem(key) {
-    return FREE_CATALOG.concat(state.animeProviderItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(x=>itemKey(x)===key);
+    return FREE_CATALOG.concat(state.repelisItems,state.animeProviderItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(x=>itemKey(x)===key);
   }
   async function openDetail(item) {
     const requestId = ++state.detailRequestId;
@@ -2462,7 +2523,18 @@ async function activateVideoFullscreen() {
     state.animeStreamBusy = false;
     renderDetail();
     try {
-      if (item.animeProvider) {
+      if(item.repelisPage){
+        try{
+          const url=new URL("/api/xupertv/repelisplus",location.origin);
+          url.searchParams.set("action","detail");url.searchParams.set("url",item.repelisPage);
+          const data=await fetchJson(url.href);
+          if(requestId!==state.detailRequestId)return;
+          if(data&&data.playerUrl)state.detail=Object.assign({},item,data,{id:item.id,type:item.type,category:item.category,repelisPage:item.repelisPage});
+        }catch(error){
+          if(requestId!==state.detailRequestId)return;
+          state.detailError=error&&error.message?error.message:"No se pudo consultar la ficha de RepelisPlus.";
+        }
+      } else if (item.animeProvider) {
         await openAnimeProviderDetail(item, requestId);
         return;
       } else if (item.pelisflixSlug) {
@@ -2558,6 +2630,7 @@ async function activateVideoFullscreen() {
     return {preferredAudio:prefs.audio||"auto",preferredSubtitles:prefs.subtitles||"auto",bufferProfile:prefs.buffer||"balanced"};
   }
   async function playDetail(item) {
+    if(item&&item.repelisPage)return playRepelisPlus(item);
     if(item&&item.pelisflixSlug)return playPeliculasFlix(item);
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
     if(item&&item.animeProvider){
@@ -2746,7 +2819,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
         saveFavorites();renderDetail();return;
       }
       if(button.hasAttribute("data-play-detail")){
-        if(state.detail&&state.detail.type!=="series")enterPlaybackFullscreen();
+        if(state.detail&&(state.detail.type!=="series"||state.detail.repelisPage))enterPlaybackFullscreen();
         void playDetail(state.detail);return;
       }
       if(button.dataset.animePlayEpisode){
@@ -2808,7 +2881,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
   function renderRelatedItems(item) {
     const source=item.type==="series"?mergeItems("series"):mergeItems("movie");
     const free=FREE_CATALOG.filter(entry=>entry.type===item.type);
-    const candidates=source.concat(free).filter(entry=>itemKey(entry)!==itemKey(item)&&hasPlayableSource(entry));
+    const candidates=source.concat(state.repelisItems,free).filter(entry=>itemKey(entry)!==itemKey(item)&&hasPlayableSource(entry));
     const wanted=(item.genres||[]).map(norm).filter(Boolean);
     const scored=candidates.map(entry=>({item:entry,score:(entry.genres||[]).map(norm).filter(g=>wanted.includes(g)).length}))
       .sort((a,b)=>b.score-a.score);
@@ -2832,16 +2905,20 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     const animeVideos = item.animeProvider && Array.isArray(item.videos)
       ? item.videos.filter(video => video && video.id && video.available !== false) : [];
     const pelisflixDirect = Boolean(item.pelisflixSlug && (item.servers || []).some(server => server.direct));
-    const available = Boolean(item.providerData || item.freeVideoId || item.animeProvider || pelisflixDirect);
-    const kicker = item.animeProvider
-      ? (item.animeProviderLabel || "ANIME") + " · CATÁLOGO"
-      : (item.pelisflixSlug ? "PELÍCULA · PELICULASFLIX" :
-        (isSeries ? "SERIE" : "PELÍCULA") + (item.freeVideoId ? " · CANAL OFICIAL" : (available ? " · LISTO PARA REPRODUCIR" : " · CATÁLOGO")));
+    const available = Boolean(item.providerData || item.freeVideoId || item.animeProvider || pelisflixDirect || item.repelisPage);
+    const kicker = item.repelisPage
+      ? (item.category==="anime" ? "ANIME" : (isSeries ? "SERIE" : "PELÍCULA")) + " · REPELISPLUS"
+      : (item.animeProvider
+        ? (item.animeProviderLabel || "ANIME") + " · CATÁLOGO"
+        : (item.pelisflixSlug ? "PELÍCULA · PELICULASFLIX" :
+          (isSeries ? "SERIE" : "PELÍCULA") + (item.freeVideoId ? " · CANAL OFICIAL" : (available ? " · LISTO PARA REPRODUCIR" : " · CATÁLOGO"))));
     const meta = [item.year, item.runtime, item.rating ? ("★ " + item.rating) : "",
       ...(Array.isArray(item.genres) ? item.genres.slice(0, 3) : [])].filter(Boolean);
 
     let play = "";
-    if (item.animeProvider) {
+    if(item.repelisPage){
+      play='<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
+    } else if (item.animeProvider) {
       play = "";
     } else if (item.freeVideoId) {
       play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
@@ -2873,7 +2950,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
           '<button type="button" class="xcat-secondary xcat-anime-retry-action" data-anime-retry-stream hidden>↻ Reintentar</button>' +
           '<small class="xcat-anime-play-status" role="status" aria-live="polite">Elegí el reproductor y tocá Reproducir.</small>' +
         '</div></section>';
-    } else if (isSeries && !item.freeVideoId && !item.animeProvider) {
+    } else if (isSeries && !item.freeVideoId && !item.animeProvider && !item.repelisPage) {
       const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
       const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
       if (!state.season && seasons.length) state.season = seasons[0];
@@ -2895,6 +2972,8 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
         : '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-empty">' +
           (state.detailBusy ? "Cargando temporadas…" : "La fuente no entregó temporadas para esta serie.") +
           '</div></section>';
+    } else if(isSeries && item.repelisPage){
+      episodesHtml='<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-empty">Las temporadas y los capítulos se seleccionan en el reproductor original.</div></section>';
     } else if (isSeries && item.freeVideoId) {
       episodesHtml = '<section class="xcat-episodes xcat-detail-episodes"><div class="xcat-detail-single-episode">' +
         '<span>CONTENIDO DISPONIBLE</span><strong>' + esc(item.title) +
@@ -2906,7 +2985,9 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     }
 
     let optionsHtml = "";
-    if (item.animeProvider) {
+    if(item.repelisPage){
+      optionsHtml='<section class="xcat-playback-settings"><small class="xcat-settings-note">El audio y los subtítulos se eligen desde los controles del reproductor original.</small></section>';
+    } else if (item.animeProvider) {
       optionsHtml = renderAnimeStreamPreferences();
     } else {
       const prefs = state.detailPrefs || {audio:"auto",subtitles:"auto",buffer:"balanced"};
@@ -2931,11 +3012,13 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     const facts = item.animeProvider ? "" : '<div class="xcat-detail-facts">' +
       fact("Año", item.year) + fact("Idioma", item.language) +
       fact("Fuente", item.sourceName || item.source || item.animeProviderLabel || state.sourceLabel) + '</div>';
-    const note = item.animeProvider
-      ? ""
-      : (item.pelisflixSlug ? (pelisflixDirect ? "PeliculasFlix · archivo directo." : "PeliculasFlix · sin archivo directo compatible.") :
-        (item.freeVideoId ? "Publicado por " + (item.sourceName || "el canal oficial") + "." :
-          (available ? "Fuente conectada: " + state.sourceLabel : "Ficha informativa.")));
+    const note = item.repelisPage
+      ? "RepelisPlus · reproductor incrustado dentro de Xuper TV."
+      : (item.animeProvider
+        ? ""
+        : (item.pelisflixSlug ? (pelisflixDirect ? "PeliculasFlix · archivo directo." : "PeliculasFlix · sin archivo directo compatible.") :
+          (item.freeVideoId ? "Publicado por " + (item.sourceName || "el canal oficial") + "." :
+            (available ? "Fuente conectada: " + state.sourceLabel : "Ficha informativa."))));
 
     panel.innerHTML =
       '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Catálogo</button>' +
@@ -2945,7 +3028,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
         '<div class="xcat-detail-hero">' +
           (bg ? '<img class="xcat-detail-backdrop" src="' + esc(bg) + '" alt="" referrerpolicy="no-referrer">' : '<div class="xcat-detail-no-image">XUPER TV</div>') +
           '<div class="xcat-detail-gradient"></div><span class="xcat-detail-image-tag">' +
-          (isSeries || item.animeProvider ? "SERIE / ANIME" : "PELÍCULA") + '</span></div>' +
+          (item.category==="anime" ? "ANIME" : (isSeries || item.animeProvider ? "SERIE / ANIME" : "PELÍCULA")) + '</span></div>' +
         '<section class="xcat-detail-side' + (item.animeProvider ? ' xcat-anime-detail' : '') + '">' +
           '<div class="xcat-detail-info"><span class="xcat-kicker">' + esc(kicker) + '</span><h2>' + esc(item.title) + '</h2>' +
             '<div class="xcat-detail-meta">' + meta.map(value => '<span>' + esc(value) + '</span>').join("") + '</div>' +
@@ -3022,6 +3105,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     bindSourceForms();
     if(window.mediaChafaTV&&window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
     if(!state.catalogReady)void loadCatalogs();
+    if(!state.repelisReady)void loadRepelisCatalog();
     // La lista argentina se carga sola al abrir XuperTV; el selector permite cambiar de región/categoría.
     if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
   }
