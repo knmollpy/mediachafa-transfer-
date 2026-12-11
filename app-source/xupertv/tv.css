@@ -3252,3 +3252,12 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 #xupertv-root.is-video-fullscreen .xcat-fcz-header{display:none!important}
 #xupertv-root.is-video-fullscreen .xcat-main-column{grid-column:1!important;grid-row:1!important}
 #xupertv-root.is-video-fullscreen .xcat-player{margin:0!important}
+
+/* Keep poster density predictable despite older legacy grid rules. */
+#xupertv-root .xcat-main-scroll .xcat-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+@media(max-width:1200px){
+  #xupertv-root .xcat-main-scroll .xcat-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+}
+@media(max-width:760px){
+  #xupertv-root .xcat-main-scroll .xcat-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px 8px!important}
+}
