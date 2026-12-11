@@ -36,7 +36,7 @@ test("Xuper TV FCZ muestra las secciones del APK y mantiene la TV regional", asy
   await expect(page.locator(".xcat-brand-tv small")).toHaveText("MEDIA CHAFA");
   await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
-  await expect(page.locator(".xcat-channel-rail")).toBeHidden();
+  await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await page.locator('[data-go-screen="live"]').click();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-system-status")).toBeVisible();
@@ -80,7 +80,7 @@ test("Xuper TV FCZ muestra las secciones del APK y mantiene la TV regional", asy
   await expect(page.locator("#xcat-source-sheet")).toBeAttached();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".xcat-fcz-nav")).toBeVisible();
+  await expect(page.locator(".xcat-side-nav")).toBeVisible();
   const width = await page.locator(".xcat-tv-layout").evaluate(node => node.scrollWidth);
   const viewport = await page.evaluate(() => document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(viewport + 2);
