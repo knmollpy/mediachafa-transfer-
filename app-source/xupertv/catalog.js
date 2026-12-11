@@ -1367,7 +1367,7 @@
       '<button type="button" data-load-argentina="'+key+'" class="'+(state.iptvPlaylist===key?"active":"")+'" '+(state.iptvLoading?"disabled":"")+'>'+esc(playlist.label)+'</button>'
     ).join("");
     return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
-      '<span class="xcat-live-dot"></span><button class="xcat-channel-toggle" type="button" data-channel-rail-toggle aria-expanded="'+String(!state.channelsCollapsed)+'" aria-label="'+(state.channelsCollapsed?'Mostrar canales':'Ocultar canales')+'" title="'+(state.channelsCollapsed?'Mostrar canales':'Ocultar canales')+'">'+(state.channelsCollapsed?'‹':'›')+'</button></header><div class="xcat-channel-tools">'+playlists+'</div>'+
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+'</div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
       (state.iptvLoading?"Cargando lista IPTV…":"Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label))+
       ' · Podés cambiar de lista cuando quieras.</div></aside>';
@@ -1515,14 +1515,6 @@
   function syncChannelRailState() {
     if(!root)return;
     root.classList.toggle("xcat-channels-collapsed",Boolean(state.channelsCollapsed));
-    const toggle=root.querySelector("[data-channel-rail-toggle]");
-    if(toggle){
-      const expanded=!state.channelsCollapsed;
-      toggle.setAttribute("aria-expanded",String(expanded));
-      toggle.setAttribute("aria-label",expanded?"Ocultar canales":"Mostrar canales");
-      toggle.title=expanded?"Ocultar canales":"Mostrar canales";
-      toggle.textContent=expanded?"›":"‹";
-    }
   }
   function setChannelRailCollapsed(collapsed) {
     state.channelsCollapsed=Boolean(collapsed);
@@ -2203,9 +2195,86 @@ async function activateVideoFullscreen() {
     }
   }
   function bindRoot() {
+    let channelRailDrag=null;
+    let channelRailLastSwipeAt=0;
+    const restoreChannelRail=drag=>{
+      if(!drag||!drag.rail)return;
+      drag.rail.style.removeProperty("transition");
+      drag.rail.style.removeProperty("transform");
+      drag.rail.classList.remove("xcat-channel-dragging");
+    };
+    root.addEventListener("pointerdown",event=>{
+      const target=event.target;
+      const rail=target instanceof Element?target.closest(".xcat-channel-rail"):null;
+      if(!rail||!event.isPrimary||(event.pointerType==="mouse"&&event.button!==0)||channelRailDrag)return;
+      const width=rail.getBoundingClientRect().width;
+      if(width<80)return;
+      const max=Math.max(0,width-44);
+      channelRailDrag={
+        pointerId:event.pointerId,
+        startX:event.clientX,
+        startY:event.clientY,
+        base:state.channelsCollapsed?max:0,
+        max,
+        rail,
+        horizontal:false,
+        cancelled:false
+      };
+      try{rail.setPointerCapture(event.pointerId);}catch(_error){}
+    });
+    root.addEventListener("pointermove",event=>{
+      const drag=channelRailDrag;
+      if(!drag||drag.pointerId!==event.pointerId||drag.cancelled)return;
+      const dx=event.clientX-drag.startX;
+      const dy=event.clientY-drag.startY;
+      if(!drag.horizontal){
+        if(Math.abs(dx)<10&&Math.abs(dy)<10)return;
+        if(Math.abs(dx)>Math.abs(dy)*1.15){
+          drag.horizontal=true;
+          drag.rail.classList.add("xcat-channel-dragging");
+        }else if(Math.abs(dy)>Math.abs(dx)*1.1){
+          drag.cancelled=true;
+          return;
+        }else{
+          return;
+        }
+      }
+      if(event.cancelable)event.preventDefault();
+      const offset=Math.max(0,Math.min(drag.max,drag.base+dx));
+      drag.rail.style.setProperty("transition","none","important");
+      drag.rail.style.setProperty("transform","translateX("+offset+"px)","important");
+    });
+    const finishChannelRailDrag=(event,cancelled)=>{
+      const drag=channelRailDrag;
+      if(!drag||drag.pointerId!==event.pointerId)return;
+      channelRailDrag=null;
+      if(drag.horizontal&&!cancelled){
+        const dx=event.clientX-drag.startX;
+        const threshold=Math.max(48,drag.max*.18);
+        const shouldClose=drag.base===0&&dx>=threshold;
+        const shouldOpen=drag.base>0&&dx<=-threshold;
+        drag.rail.style.removeProperty("transition");
+        if(shouldClose||shouldOpen){
+          setChannelRailCollapsed(shouldClose);
+          channelRailLastSwipeAt=performance.now();
+        }
+        drag.rail.style.removeProperty("transform");
+        drag.rail.classList.remove("xcat-channel-dragging");
+        if(event.cancelable)event.preventDefault();
+      }else{
+        restoreChannelRail(drag);
+      }
+    };
+    root.addEventListener("pointerup",event=>finishChannelRailDrag(event,false));
+    root.addEventListener("pointercancel",event=>finishChannelRailDrag(event,true));
     root.addEventListener("click",event=>{
+      if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<500&&
+         event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
       const button=event.target.closest("button");if(!button)return;
-      if(button.hasAttribute("data-channel-rail-toggle")){setChannelRailCollapsed(!state.channelsCollapsed);return;}
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
         const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));

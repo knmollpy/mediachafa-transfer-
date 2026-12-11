@@ -4670,31 +4670,6 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   min-width: 0 !important;
 }
 
-#xupertv-root .xcat-channel-toggle {
-  display: grid !important;
-  flex: 0 0 34px !important;
-  place-items: center !important;
-  width: 34px !important;
-  height: 34px !important;
-  min-height: 34px !important;
-  margin-left: 2px !important;
-  padding: 0 !important;
-  border: 1px solid rgba(194, 164, 103, .35) !important;
-  border-radius: 7px !important;
-  background: rgba(23, 47, 75, .95) !important;
-  color: #f3d99f !important;
-  font: 800 23px/1 Manrope, sans-serif !important;
-  cursor: pointer !important;
-}
-
-#xupertv-root .xcat-channel-toggle:hover,
-#xupertv-root .xcat-channel-toggle:focus-visible {
-  border-color: rgba(222, 191, 124, .75) !important;
-  background: rgba(39, 76, 117, .98) !important;
-  outline: 2px solid rgba(198, 163, 91, .24) !important;
-  outline-offset: 1px !important;
-}
-
 #xupertv-root .xcat-channel-rail .xcat-channel-list {
   min-height: 0 !important;
   overflow-y: auto !important;
@@ -4848,3 +4823,32 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   }
 }
 
+
+
+/* El panel IPTV se mueve directamente con el gesto del dedo o del mouse. */
+#xupertv-root .xcat-channel-rail {
+  touch-action: pan-y !important;
+  overscroll-behavior-x: contain !important;
+  user-select: none !important;
+  -webkit-user-select: none !important;
+  cursor: grab;
+}
+#xupertv-root .xcat-channel-rail.xcat-channel-dragging {
+  cursor: grabbing;
+  transition: none !important;
+}
+#xupertv-root .xcat-channel-rail::before {
+  content: "";
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: 12px;
+  width: 4px;
+  height: 56px;
+  border-radius: 99px;
+  transform: translateY(-50%);
+  background: rgba(142, 204, 255, .76);
+  box-shadow: 0 0 14px rgba(82, 165, 239, .45);
+  opacity: .72;
+  pointer-events: none;
+}
