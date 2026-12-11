@@ -953,7 +953,7 @@
     return "";
   }
   function catalogItemYear(item) {
-    const match=String(item&&item.year||"").match(/(?:19|20)\\d{2}/);
+    const match=String(item&&item.year||"").match(/(?:19|20)\d{2}/);
     return match?Number(match[0]):0;
   }
   function catalogItemRating(item) {
@@ -977,8 +977,8 @@
     else if(screen==="documentary")items=allItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x)));
     else if(screen==="sports")items=allItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x)));
     else if(screen==="music")items=allItems.filter(x=>/(music|musica|concierto|concert|musical|festival)/i.test(catalogItemText(x)));
-    else if(screen==="3d")items=allItems.filter(x=>/(^|\\s)(3d|3 d|3 dimensiones)(\\s|$)/i.test(catalogItemText(x)));
-    else if(screen==="uhd")items=allItems.filter(x=>/(^|\\s)(uhd|4k|2160p|ultra hd)(\\s|$)/i.test(catalogItemText(x)));
+    else if(screen==="3d")items=allItems.filter(x=>/(^|\s)(3d|3 d|3 dimensiones)(\s|$)/i.test(catalogItemText(x)));
+    else if(screen==="uhd")items=allItems.filter(x=>/(^|\s)(uhd|4k|2160p|ultra hd)(\s|$)/i.test(catalogItemText(x)));
     else if(screen==="specials")items=allItems.filter(x=>/(special|especial|coleccion especial|edicion especial|bonus|detras de camaras)/i.test(catalogItemText(x)));
     else if(screen==="featured"||screen==="new"||screen==="ranking"||screen==="all")items=allItems.slice();
     else if(screen==="free")items=FREE_CATALOG.slice();
