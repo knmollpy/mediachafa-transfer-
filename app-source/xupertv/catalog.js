@@ -2008,21 +2008,20 @@
       videoButton.setAttribute("aria-label",videoActive?"Volver a la interfaz de Xuper TV":"Ampliar video a pantalla completa");
       videoButton.setAttribute("aria-pressed",String(videoActive));
     }
-    let exitButton=root.querySelector(".xcat-fullscreen-return");
-    if(!exitButton){
+    const immersiveActive=Boolean(state.videoFullscreen||root.classList.contains("is-video-fullscreen"));
+    let exitButton=root.querySelector(".xcat-immersive-exit");
+    if(immersiveActive&&!exitButton){
       exitButton=document.createElement("button");
-      exitButton.className="xcat-fullscreen-return";
+      exitButton.className="xcat-immersive-exit";
       exitButton.type="button";
-      exitButton.setAttribute("data-exit-fullscreen","");
-      exitButton.textContent="↩";
-      exitButton.title="Volver a la interfaz normal";
-      exitButton.setAttribute("aria-label","Volver a la interfaz normal");
+      exitButton.setAttribute("data-exit-video-fullscreen","");
+      exitButton.textContent="×";
+      exitButton.title="Volver a la interfaz de Xuper TV";
+      exitButton.setAttribute("aria-label","Salir de pantalla completa del video");
       root.appendChild(exitButton);
+    }else if(!immersiveActive&&exitButton){
+      exitButton.remove();
     }
-    const fullscreenNow=Boolean(state.videoFullscreen||root.classList.contains("is-video-fullscreen")||
-      root.classList.contains("is-fullscreen")||document.fullscreenElement===root);
-    exitButton.hidden=!fullscreenNow;
-    exitButton.setAttribute("aria-hidden",String(!fullscreenNow));
   }
   function enterPlaybackFullscreen() {
     if(!root)return false;
@@ -2123,27 +2122,6 @@ async function activateVideoFullscreen() {
   async function toggleVideoFullscreen() {
     if(state.videoFullscreen||root.classList.contains("is-video-fullscreen"))await exitVideoFullscreen();
     else await activateVideoFullscreen();
-  }
-  async function exitAllFullscreenToNormal() {
-    if(!root)return;
-    const video=$("xt-video");
-    state.videoFullscreen=false;
-    state.wasAppFullscreenBeforeVideo=false;
-    state.wasLandscapeFallbackBeforeVideo=false;
-    state.playbackImmersive=false;
-    state.videoFullscreenRedirect=false;
-    root.classList.remove("is-fullscreen","is-landscape-fallback","is-video-fullscreen","is-video-landscape-fallback");
-    document.documentElement.classList.remove("xcat-video-lock");
-    document.body.classList.remove("xcat-video-lock");
-    const activeElement=document.fullscreenElement;
-    if(activeElement&&(activeElement===root||root.contains(activeElement))){
-      try{await document.exitFullscreen();}catch(_error){}
-    }
-    if(video&&video.webkitDisplayingFullscreen&&video.webkitExitFullscreen){
-      try{video.webkitExitFullscreen();}catch(_error){}
-    }
-    try{if(window.screen&&window.screen.orientation&&window.screen.orientation.unlock)window.screen.orientation.unlock();}catch(_error){}
-    syncFullscreenButton();
   }
     async function redirectNativeVideoFullscreen(video) {
     if(!video||state.videoFullscreenRedirect)return;
@@ -2262,10 +2240,10 @@ async function activateVideoFullscreen() {
       if(button.dataset.cloudTab){state.cloudStreamTab=button.dataset.cloudTab;state.cloudStreamSource="pelisflix";void loadCloudStreamPage(true);return;}
       if(button.dataset.cloudPage){state.cloudStreamPage=button.dataset.cloudPage==="next"?state.cloudStreamPage+1:Math.max(1,state.cloudStreamPage-1);void loadCloudStreamPage(false);return;}
       if(button.hasAttribute("data-cloud-retry")){void loadCloudStreamPage(true);return;}
-      if(button.hasAttribute("data-exit-fullscreen")){
+      if(button.hasAttribute("data-exit-video-fullscreen")){
         event.preventDefault();
         event.stopPropagation();
-        void exitAllFullscreenToNormal();
+        void exitVideoFullscreen();
         return;
       }
       if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();return;}
