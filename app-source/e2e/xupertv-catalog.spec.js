@@ -22,21 +22,22 @@ async function openXuperTV(page) {
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
 
-test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regionales", async ({ page }) => {
+test("Xuper TV FCZ muestra las secciones del APK y mantiene la TV regional", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.setViewportSize({ width: 1536, height: 691 });
   await openXuperTV(page);
 
-  await expect(page.locator(".xcat-side-nav button")).toHaveCount(7);
-  for (const label of ["TV", "DESTACADOS", "PELÍCULA", "SERIES", "KIDS", "ANIME", "EXPLORAR"]) {
+  await expect(page.locator(".xcat-side-nav button")).toHaveCount(19);
+  for (const label of ["INICIO", "DESTACADOS", "NOVEDADES", "RANKING", "TV EN VIVO", "TODO", "PELÍCULAS", "SERIES", "ANIME", "INFANTIL", "DOCS", "DEPORTES", "MÚSICA", "3D", "UHD", "ESPECIALES", "GRATIS", "MI LISTA", "EXPLORAR"]) {
     await expect(page.locator(".xcat-side-nav")).toContainText(label);
   }
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
-  await expect(page.locator(".xcat-brand-tv small")).toHaveCount(0);
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("knmollpy");
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("XUPER");
+  await expect(page.locator(".xcat-brand-tv small")).toHaveText("MEDIA CHAFA");
   await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
+  await expect(page.locator(".xcat-channel-rail")).toBeHidden();
+  await page.locator('[data-go-screen="live"]').click();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await expect(page.locator(".xcat-system-status")).toBeVisible();
   await expect(page.locator("#xcat-system-clock")).toHaveText(/[0-2]\d:[0-5]\d/);
@@ -44,7 +45,7 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   await expect(page.locator("#xcat-wifi-bars")).toBeVisible();
   await expect(page.locator('[data-system-action="accessibility"]')).toBeVisible();
   await expect(page.locator(".xcat-system-exit")).toBeVisible();
-  expect(await page.locator(".xcat-topbar").evaluate(node => getComputedStyle(node).position)).toBe("absolute");
+  expect(await page.locator(".xcat-fcz-header").evaluate(node => getComputedStyle(node).display)).toBe("grid");
   expect(await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).display)).toBe("grid");
   await expect(page.locator(".xcat-channel-item")).toHaveCount(4);
   for (const id of ["canal26", "deportv", "unlp"]) {
@@ -79,14 +80,14 @@ test("XuperTV usa la distribución TV azul, la marca knmollpy y listas IPTV regi
   await expect(page.locator("#xcat-source-sheet")).toBeAttached();
 
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator(".xcat-rotate-hint")).toBeVisible();
+  await expect(page.locator(".xcat-fcz-nav")).toBeVisible();
   const width = await page.locator(".xcat-tv-layout").evaluate(node => node.scrollWidth);
   const viewport = await page.evaluate(() => document.documentElement.clientWidth);
   expect(width).toBeLessThanOrEqual(viewport + 2);
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.locator(".xcat-rotate-hint")).toBeHidden();
+  await expect(page.locator(".xcat-fcz-nav")).toBeVisible();
   const landscapeColumns = await page.locator(".xcat-tv-layout").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
-  expect(landscapeColumns).toBe(3);
+  expect(landscapeColumns).toBe(2);
   await page.locator(".xcat-system-exit").click();
   await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   expect(pageErrors).toEqual([]);
@@ -159,7 +160,7 @@ test("XuperTV mantiene TV en primer plano y el video ampliado vuelve a la interf
   await expect(page.locator(".xcat-player-frame > .xcat-player-fullscreen")).toBeVisible();
   await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => node.classList.contains("is-video-fullscreen"))).toBe(true);
-  await expect(page.locator(".xcat-sidebar")).toBeHidden();
+  await expect(page.locator(".xcat-fcz-header")).toBeHidden();
   await expect(page.locator(".xcat-channel-rail")).toBeHidden();
   await page.locator(".xcat-player-frame > .xcat-player-fullscreen").click();
   await expect.poll(() => page.locator("#xupertv-root").evaluate(node => !node.classList.contains("is-video-fullscreen"))).toBe(true);
