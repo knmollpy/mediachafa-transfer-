@@ -2008,17 +2008,18 @@
     const frame=root.querySelector(".xcat-player-frame");
     if(!frame)return setStatus("No se encontró el reproductor central de Xuper TV.");
     const iframe=document.createElement("iframe");
-    iframe.title=item.title+" · RepelisPlus";iframe.src=player;
-    // Aislar el reproductor externo: permite ejecutar el player y aceptar cookies,
-    // pero impide ventanas emergentes y navegación de la página contenedora.
-    iframe.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-modals allow-presentation allow-pointer-lock allow-storage-access-by-user-activation");
+    iframe.title=item.title+" · RepelisPlus";
+    // Aplicar el aislamiento antes de asignar src: permite cookies y el reproductor,
+    // pero bloquea popups, descargas y navegación de nivel superior.
+    iframe.setAttribute("sandbox","allow-scripts allow-same-origin allow-forms allow-presentation allow-pointer-lock allow-storage-access-by-user-activation");
     iframe.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";iframe.allowFullscreen=true;
     iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
+    iframe.src=player;
     const fullscreenButton=getFullscreenOverlayButton(frame);frame.replaceChildren(iframe,fullscreenButton);
     syncFullscreenButton();
     const trackPanel=$("xcat-track-controls");
     if(trackPanel){trackPanel.hidden=false;trackPanel.innerHTML='<span class="xcat-track-label">Elegí audio y subtítulos desde el reproductor de RepelisPlus.</span>';}
-    setStatus(item.playerUrl ? "Cargando el reproductor de RepelisPlus dentro de Xuper TV…" : "Cargando la ficha de RepelisPlus en el reproductor aislado de Xuper TV…");
+    setStatus(item.playerMode==="sandboxed-page" ? "Cargando la ficha de RepelisPlus en el reproductor aislado de Xuper TV…" : "Cargando el reproductor de RepelisPlus dentro de Xuper TV…");
     iframe.addEventListener("load",()=>setStatus("RepelisPlus está cargado dentro de Xuper TV. Las ventanas emergentes y la navegación fuera del reproductor están bloqueadas."),{once:true});
   }
 
