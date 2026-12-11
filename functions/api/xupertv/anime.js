@@ -90,7 +90,7 @@ export async function onRequestGet({ request }) {
 
   let lastStatus = 0;
   let lastError = null;
-  const timeoutMs = isStream ? 8000 : 12000;
+  const timeoutMs = isStream ? 12000 : 12000;
   const maxAttempts = isStream ? 1 : 2;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -105,7 +105,7 @@ export async function onRequestGet({ request }) {
       const upstream = await fetch(target.href, {
         method: "GET",
         headers: {
-          "Accept": "application/json",
+          "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
           "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36"
         },
         redirect: "follow",
@@ -161,7 +161,7 @@ export async function onRequestGet({ request }) {
   }
 
   const message = lastStatus
-    ? "El proveedor de anime sigue sin responder después de reintentar (HTTP " + lastStatus + ")."
+    ? "El proveedor de anime respondió HTTP " + lastStatus + " y no pudo entregar los reproductores de este capítulo."
     : /timeout|timed out/i.test(String(lastError || ""))
       ? "La fuente Anime tardó demasiado en responder. Probá nuevamente en un momento."
       : "No se pudo conectar con la fuente Anime. El proveedor externo puede estar temporalmente fuera de servicio.";
