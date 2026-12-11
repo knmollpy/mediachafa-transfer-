@@ -245,9 +245,9 @@ function metadataFromPage(html, pageUrl, item) {
     iframeCandidates.push({ src, score });
   }
   iframeCandidates.sort((a, b) => b.score - a.score);
-  result.playerUrl = iframeCandidates.length ? iframeCandidates[0].src : pageUrl;
+  result.playerUrl = iframeCandidates.length ? iframeCandidates[0].src : "";
   result.pageUrl = pageUrl;
-  result.playerMode = iframeCandidates.length ? "embed" : "page";
+  result.playerMode = iframeCandidates.length ? "embed" : "unavailable";
   return result;
 }
 
