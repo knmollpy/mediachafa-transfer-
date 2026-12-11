@@ -1802,7 +1802,7 @@
         '<div class="xcat-topbar-title"><span class="xcat-kicker">CATÁLOGO MULTIMEDIA</span><strong>'+sectionTitle+'</strong></div>'+
         '<div class="xcat-fcz-tools">'+
           '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
-          '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
+          '<a class="xcat-netflix-link" href="https://www.netflix.com/browse" target="_blank" rel="noopener noreferrer" aria-label="Abrir Netflix en una pestaña nueva"><svg class="xcat-netflix-logo" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M3 1h5.1l7.8 19.2V1H21v26h-5.1L8.1 7.8V27H3z" fill="url(#xcat-netflix-gradient)"/><defs><linearGradient id="xcat-netflix-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6121d"/><stop offset="1" stop-color="#b1060e"/></linearGradient></defs></svg><span>NETFLIX</span></a>'+'<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
