@@ -64,6 +64,7 @@ async function writeCached(cache, key, data, ttlSeconds = 300) {
 export async function onRequestGet({ request }) {
   const requestUrl = new URL(request.url);
   const path = requestUrl.searchParams.get("path") || "";
+  const configuredExternalStream = path.startsWith("/externalStreams=true/stream/");
   if (!allowedPath(path)) return json({ error: "Ruta de catálogo Anime no válida." }, 400);
 
   const routePath = path.startsWith("/externalStreams=true/stream/")
