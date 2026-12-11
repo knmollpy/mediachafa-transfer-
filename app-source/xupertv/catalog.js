@@ -140,6 +140,24 @@
       language:"Español latino",sourceName:"RPLAY (V Channels)",freeVideoId:"pZU278lgFng"
     },
     {
+      id:"free-filmix-gorgo",type:"movie",category:"movie",title:"Gorgo (1961)",
+      year:"1961",runtime:"1 h 16 min",genres:["Ciencia ficción","Terror","Aventura"],
+      synopsis:"Película completa clásica publicada por el canal oficial FILMIX en Español.",
+      language:"Español",sourceName:"FILMIX en Español",freeVideoId:"m2xmmRH1uIo"
+    },
+    {
+      id:"free-filmix-al-sur-san-luis",type:"movie",category:"movie",title:"Al Sur de San Luis (1949)",
+      year:"1949",runtime:"Película completa",genres:["Western","Drama"],
+      synopsis:"Western clásico completo publicado por el canal oficial FILMIX en Español.",
+      language:"Español",sourceName:"FILMIX en Español",freeVideoId:"LEoNFSCt3n4"
+    },
+    {
+      id:"free-vespanol-last-gringos",type:"movie",category:"movie",title:"The Last Gringos (2021)",
+      year:"2021",runtime:"1 h 15 min",genres:["Acción","Western"],
+      synopsis:"Película completa doblada al español latino, publicada por el canal oficial V Español.",
+      language:"Español latino",sourceName:"V Español",freeVideoId:"u0tLq5G3CTY"
+    },
+    {
       id:"free-tms-rayearth-ep3",type:"series",category:"anime",title:"Las Guerreras Mágicas · Episodio 3",
       year:"1994",runtime:"23 min",genres:["Anime","Aventura","Fantasía"],
       synopsis:"Las guerreras atraviesan el Bosque del Silencio y conocen a un misterioso espadachín. Episodio oficial de TMS Anime Latino.",
@@ -902,6 +920,7 @@
       const data=await fetchJson(new URL("/api/xupertv/licensed-films",location.origin).href);
       const existing=new Set(FREE_CATALOG.map(item=>String(item.freeVideoId||"")));
       const received=Array.isArray(data&&data.items)?data.items:[];
+      const feedErrors=Array.isArray(data&&data.errors)?data.errors:[];
       state.licensedMovieItems=received.filter(item=>item&&/^[\\w-]{11}$/.test(String(item.videoId||""))&&!existing.has(String(item.videoId)))
         .map(item=>{
           const videoId=String(item.videoId);
@@ -916,8 +935,16 @@
             freeVideoId:videoId,poster,backdrop:poster,source:"Canal oficial licenciado"
           };
         });
-      state.licensedMoviesReady=true;state.licensedMoviesError="";
-      if(state.screen==="movies")setStatus("Catálogo actualizado: "+state.licensedMovieItems.length+" películas adicionales de canales con licencia.");
+      state.licensedMoviesReady=true;
+      state.licensedMoviesError=state.licensedMovieItems.length?"":(feedErrors.length
+        ?"El catálogo automático no respondió: "+feedErrors.join(" · ")+". Las películas disponibles siguen visibles."
+        :"No llegaron películas nuevas en esta sincronización. Las películas ya agregadas siguen visibles.");
+      if(state.screen==="movies"){
+        const total=FREE_CATALOG.filter(item=>item.type==="movie").length+state.licensedMovieItems.length;
+        setStatus(state.licensedMovieItems.length
+          ?"Se sincronizaron "+state.licensedMovieItems.length+" películas nuevas. Total: "+total+"."
+          :"Sin novedades del feed. Se mantienen "+total+" películas disponibles.");
+      }
     } catch(error) {
       state.licensedMoviesError=error&&error.message?error.message:"No se pudo cargar el catálogo de películas licenciadas.";
       if(state.screen==="movies")setStatus(state.licensedMoviesError);
@@ -1047,6 +1074,25 @@
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
   function renderLive() { return ""; }
+  const CATEGORY_CATALOG_SOURCES = {
+    anime: [
+      {name:"Pluto TV",mark:"PT",tag:"Canales de anime gratis",description:"Revisá los canales y títulos de anime disponibles en Argentina.",url:"https://pluto.tv/latam"},
+      {name:"Mercado Play",mark:"MP",tag:"Anime y animación gratis",description:"Buscá títulos de animación; audio y subtítulos dependen de cada ficha.",url:"https://play.mercadolibre.com.ar/filtrar/gratis"},
+      {name:"Crunchyroll",mark:"CR",tag:"Anime subtitulado y doblado",description:"Catálogo de anime con opciones de idioma por título; requiere suscripción.",url:"https://www.crunchyroll.com/es/videos/anime"},
+      {name:"TMS Anime Latino · YouTube",mark:"TMS",tag:"Episodios oficiales en español",description:"Canal oficial del estudio con series y episodios publicados en español.",url:"https://www.youtube.com/@TMSAnimeLatino"},
+      {name:"Crunchyroll en Español · YouTube",mark:"CR",tag:"Canal oficial en español",description:"Trailers y publicaciones oficiales; los episodios completos dependen de cada publicación.",url:"https://www.youtube.com/@CrunchyrollenEspañol"}
+    ]
+  };
+
+  function renderCategorySources(screen) {
+    const providers=CATEGORY_CATALOG_SOURCES[screen]||[];
+    if(!providers.length)return "";
+    const heading="Anime con audio o subtítulos en español";
+    const description="Catálogos y canales para explorar anime en español. La disponibilidad, el audio y los subtítulos dependen del servicio y de cada título.";
+    return '<section class="xcat-free-sources xcat-category-sources"><header class="xcat-free-sources-head"><div><span class="xcat-kicker">FUENTES DE ANIME</span><h3>'+esc(heading)+'</h3><p>'+esc(description)+'</p></div></header>'+
+      '<div class="xcat-free-source-grid">'+providers.map(provider=>'<a class="xcat-free-source-card" href="'+esc(provider.url)+'" target="_blank" rel="noopener noreferrer"><span class="xcat-free-source-mark">'+esc(provider.mark)+'</span><span class="xcat-free-source-copy"><strong>'+esc(provider.name)+'</strong><small>'+esc(provider.tag)+'</small><span>'+esc(provider.description)+'</span></span><span class="xcat-free-source-arrow" aria-hidden="true">↗</span></a>').join("")+'</div></section>';
+  }
+
   function renderContent() {
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="free"){
@@ -1090,7 +1136,7 @@
         : (state.licensedMoviesError
           ? '<div class="xcat-anime-status" role="status">'+esc(state.licensedMoviesError)+' <button type="button" class="xcat-link-button" data-licensed-movies-retry>Reintentar catálogo</button></div>'
           : (state.licensedMoviesReady
-            ? '<div class="xcat-anime-status">'+state.licensedMovieItems.length+' películas adicionales de canales oficiales con licencia, disponibles en el reproductor de Xuper TV.</div>'
+            ? '<div class="xcat-anime-status">'+(FREE_CATALOG.filter(x=>x.type==="movie").length+state.licensedMovieItems.length)+' películas completas disponibles; '+state.licensedMovieItems.length+' añadidas por sincronización del catálogo oficial.</div>'
             : '<div class="xcat-anime-status">Cargando catálogo de películas licenciadas…</div>')))
       : "";
     const grid=items.length||!(state.screen==="anime"&&state.animeProviderBusy)
@@ -1102,7 +1148,7 @@
     return '<div class="xcat-page-head"><div><span class="xcat-kicker">EXPLORAR</span><h2>'+title+'</h2><p>'+items.length+' títulos disponibles</p></div>'+
       '<select class="xcat-select" id="xcat-genre"><option value="all">Todos los géneros</option>'+
       genreOptions.map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
-      '</select></div>'+licensedMovieStatus+animeState+animeCatalogNote+grid+more;
+      '</select></div>'+licensedMovieStatus+animeState+animeCatalogNote+grid+more+(state.screen==="anime"?renderCategorySources(state.screen):"");
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
