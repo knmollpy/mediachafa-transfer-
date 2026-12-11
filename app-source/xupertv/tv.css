@@ -3261,3 +3261,361 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 @media(max-width:760px){
   #xupertv-root .xcat-main-scroll .xcat-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:12px 8px!important}
 }
+
+
+/* Xuper FCZ reference layout — vertical rail, top system bar and large IPTV panel. */
+#xupertv-root{
+  background:#070707!important;border:0!important;border-radius:0!important;
+  color:#eee6d5!important;box-shadow:none!important;
+}
+#xupertv-root .xcat-tv-layout{
+  --xcat-sidebar-width:246px;
+  --xcat-line:rgba(191,163,103,.18);
+  position:relative!important;isolation:isolate!important;
+  display:grid!important;
+  grid-template-columns:var(--xcat-sidebar-width) minmax(0,1fr)!important;
+  grid-template-rows:108px minmax(0,1fr)!important;
+  width:100%!important;height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important;
+  overflow:hidden!important;
+  background:#080808!important;color:#eee8db!important;
+  font-family:Manrope,"Segoe UI",Arial,sans-serif!important;
+}
+#xupertv-root .xcat-tv-layout:before{display:none!important}
+#xupertv-root .xcat-tv-layout>*{box-sizing:border-box!important;min-width:0}
+#xupertv-root .xcat-sidebar{
+  grid-column:1!important;grid-row:1/3!important;
+  position:relative!important;z-index:12!important;
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  width:var(--xcat-sidebar-width)!important;height:100dvh!important;min-height:0!important;
+  padding:15px 22px 16px!important;overflow-x:hidden!important;overflow-y:auto!important;
+  border:0!important;border-right:1px solid rgba(190,164,108,.22)!important;
+  background:linear-gradient(180deg,#090909 0%,#080808 60%,#0c0b0a 100%)!important;
+  scrollbar-width:thin;scrollbar-color:rgba(190,164,108,.25) transparent;
+}
+#xupertv-root .xcat-sidebar .xcat-brand-tv{
+  display:flex!important;align-items:center!important;gap:14px!important;
+  min-height:82px!important;margin:0 0 22px!important;padding:0 12px!important;
+  border:0!important;border-bottom:1px solid rgba(194,166,106,.14)!important;
+  background:none!important;
+}
+#xupertv-root .xcat-sidebar .xcat-brand-mark{
+  display:grid!important;place-items:center!important;flex:0 0 34px!important;
+  width:34px!important;height:38px!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;
+  color:#f2eee5!important;font:italic 900 34px Georgia,serif!important;
+}
+#xupertv-root .xcat-sidebar .xcat-brand-tv strong{
+  display:block!important;color:#f3eee4!important;font:italic 900 17px Georgia,serif!important;
+  letter-spacing:-.6px!important;
+}
+#xupertv-root .xcat-sidebar .xcat-brand-tv small{
+  display:block!important;margin-top:4px!important;color:#c7c0b4!important;
+  font:800 10px Manrope,Arial,sans-serif!important;letter-spacing:1.3px!important;
+}
+#xupertv-root .xcat-side-nav{
+  display:flex!important;flex-direction:column!important;align-items:stretch!important;
+  gap:3px!important;width:100%!important;min-width:0!important;padding:0!important;
+  overflow:visible!important;
+}
+#xupertv-root .xcat-nav-group-label{
+  display:block!important;margin:18px 0 7px!important;padding:0 8px!important;
+  color:#a68e58!important;font:850 10px Manrope,Arial,sans-serif!important;
+  letter-spacing:2px!important;text-transform:uppercase!important;
+}
+#xupertv-root .xcat-nav-group-label:first-child{margin-top:3px!important}
+#xupertv-root .xcat-side-nav button{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;
+  gap:13px!important;width:100%!important;min-width:0!important;min-height:39px!important;
+  padding:7px 10px!important;border:1px solid transparent!important;border-radius:4px!important;
+  background:transparent!important;color:#b7ac95!important;text-align:left!important;
+  white-space:nowrap!important;box-shadow:none!important;transition:background .15s,color .15s,border-color .15s!important;
+}
+#xupertv-root .xcat-side-nav button>span{
+  display:grid!important;place-items:center!important;flex:0 0 18px!important;
+  width:18px!important;height:20px!important;color:#c0a66d!important;
+  font-size:17px!important;line-height:1!important;
+}
+#xupertv-root .xcat-side-nav button>strong{
+  display:block!important;overflow:hidden!important;color:inherit!important;
+  font:800 10px Manrope,Arial,sans-serif!important;letter-spacing:1.1px!important;
+  text-overflow:ellipsis!important;
+}
+#xupertv-root .xcat-side-nav button:hover{
+  border-color:rgba(195,166,106,.17)!important;background:rgba(177,148,84,.08)!important;color:#fff4dc!important;
+}
+#xupertv-root .xcat-side-nav button.active{
+  position:relative!important;border-color:rgba(197,41,57,.18)!important;
+  border-left:4px solid #d22d43!important;border-radius:0 4px 4px 0!important;
+  background:linear-gradient(90deg,rgba(183,30,48,.34),rgba(125,18,29,.08))!important;
+  color:#fff0df!important;box-shadow:none!important;
+}
+#xupertv-root .xcat-sidebar-bottom{
+  display:block!important;margin-top:auto!important;padding:18px 8px 0!important;
+  border-top:1px solid rgba(194,166,106,.12)!important;
+}
+#xupertv-root .xcat-sidebar-bottom small{
+  color:#786d58!important;font-size:8px!important;letter-spacing:1px!important;text-align:left!important;
+}
+#xupertv-root .xcat-fcz-header{
+  grid-column:2!important;grid-row:1!important;
+  position:relative!important;z-index:16!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+  grid-template-rows:1fr!important;align-items:center!important;gap:14px!important;
+  min-width:0!important;height:108px!important;margin:0!important;padding:18px 28px 16px 24px!important;
+  border:0!important;border-bottom:1px solid rgba(190,164,108,.13)!important;
+  background:linear-gradient(180deg,#090909 0%,rgba(8,8,8,.97) 100%)!important;
+  box-shadow:none!important;
+}
+#xupertv-root .xcat-topbar-title{
+  grid-column:1!important;grid-row:1!important;display:grid!important;align-content:center!important;
+  gap:7px!important;min-width:0!important;padding:0!important;border:0!important;
+}
+#xupertv-root .xcat-topbar-title .xcat-kicker{
+  color:#aa925d!important;font:850 10px Manrope,Arial,sans-serif!important;letter-spacing:2.6px!important;
+}
+#xupertv-root .xcat-topbar-title>strong{
+  color:#f2eee5!important;font:850 20px Manrope,Arial,sans-serif!important;
+  letter-spacing:2px!important;text-overflow:ellipsis!important;
+}
+#xupertv-root .xcat-fcz-tools{
+  grid-column:2!important;grid-row:1!important;
+  display:flex!important;align-items:center!important;justify-content:flex-end!important;
+  gap:13px!important;min-width:0!important;padding:0!important;
+}
+#xupertv-root .xcat-fcz-tools .xcat-search-wrap{
+  position:fixed!important;top:142px!important;left:7px!important;z-index:55!important;
+  display:flex!important;align-items:center!important;gap:12px!important;
+  width:min(588px,calc(100vw - 14px))!important;height:63px!important;
+  margin:0!important;padding:0 20px!important;
+  border:1px solid rgba(195,170,115,.2)!important;border-radius:8px!important;
+  background:rgba(17,17,17,.98)!important;box-shadow:0 10px 30px rgba(0,0,0,.42)!important;
+}
+#xupertv-root .xcat-search-wrap>span{color:#c5ab70!important;font-size:23px!important}
+#xupertv-root .xcat-search-wrap input{
+  display:block!important;width:100%!important;min-width:0!important;height:56px!important;
+  border:0!important;outline:0!important;background:transparent!important;
+  color:#eee9df!important;font:500 15px Manrope,Arial,sans-serif!important;
+}
+#xupertv-root .xcat-search-wrap input::placeholder{color:#827f79!important;opacity:1!important}
+#xupertv-root .xcat-owner-pill{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  min-width:98px!important;min-height:39px!important;padding:8px 13px!important;
+  border:1px solid rgba(190,162,103,.26)!important;border-radius:6px!important;
+  background:rgba(169,133,58,.1)!important;color:#e8deca!important;
+  font:800 11px Manrope,Arial,sans-serif!important;letter-spacing:.6px!important;
+}
+#xupertv-root .xcat-system-status{display:flex!important;align-items:center!important;gap:17px!important;color:#dfd0ae!important}
+#xupertv-root .xcat-system-icon{width:37px!important;height:37px!important;padding:6px!important;color:#d6c18f!important}
+#xupertv-root .xcat-system-icon svg{width:27px!important;height:27px!important}
+#xupertv-root .xcat-system-divider{height:38px!important;background:rgba(196,169,107,.25)!important}
+#xupertv-root .xcat-network-state{gap:9px!important}
+#xupertv-root .xcat-wifi-bars{width:35px!important;height:28px!important;color:#d4c08f!important}
+#xupertv-root .xcat-network-copy{display:none!important}
+#xupertv-root .xcat-system-clock{min-width:70px!important;color:#eee6d4!important;font:850 20px Manrope,Arial,sans-serif!important}
+#xupertv-root .xcat-main-column{
+  grid-column:2!important;grid-row:2!important;position:relative!important;
+  display:flex!important;flex-direction:column!important;min-width:0!important;
+  width:100%!important;height:calc(100dvh - 108px)!important;min-height:0!important;
+  padding:0!important;overflow:hidden!important;background:#090909!important;
+}
+#xupertv-root .xcat-main-scroll{
+  display:block!important;flex:1 1 auto!important;width:100%!important;height:100%!important;
+  min-width:0!important;min-height:0!important;max-height:100%!important;
+  padding:20px 28px 28px!important;overflow:auto!important;
+  background:#090909!important;overscroll-behavior:contain!important;
+}
+#xupertv-root .xcat-status{color:#b9a16e!important}
+#xupertv-root .xcat-footer{color:#6b624f!important}
+#xupertv-root .xcat-hero{
+  min-height:420px!important;margin:4px 0 25px!important;border:0!important;border-radius:0!important;
+  background:#14110c!important;box-shadow:none!important;
+}
+#xupertv-root .xcat-hero-scrim{background:linear-gradient(90deg,rgba(0,0,0,.86),rgba(0,0,0,.25) 58%,rgba(0,0,0,.45))!important}
+#xupertv-root .xcat-channel-rail{
+  position:absolute!important;z-index:45!important;left:145px!important;top:142px!important;
+  display:none!important;flex-direction:column!important;
+  width:min(1008px,calc(100vw - 174px))!important;
+  height:calc(100dvh - 142px)!important;min-height:0!important;max-height:calc(100dvh - 142px)!important;
+  margin:0!important;padding:0!important;overflow:hidden!important;
+  border:1px solid rgba(194,167,111,.25)!important;border-radius:9px 9px 0 0!important;
+  border-bottom:0!important;background:rgba(7,7,7,.985)!important;
+  box-shadow:0 22px 55px rgba(0,0,0,.62)!important;
+}
+#xupertv-root .xcat-tv-layout[data-screen="home"] .xcat-channel-rail,
+#xupertv-root .xcat-tv-layout[data-screen="live"] .xcat-channel-rail{display:flex!important}
+#xupertv-root .xcat-channel-head{
+  flex:0 0 92px!important;min-height:92px!important;padding:13px 18px 12px!important;
+  border:0!important;background:linear-gradient(180deg,rgba(18,17,16,.96),rgba(8,8,8,.95))!important;
+}
+#xupertv-root .xcat-channel-head .xcat-kicker{
+  color:#b59b62!important;font:850 10px Manrope,Arial,sans-serif!important;letter-spacing:2px!important;
+}
+#xupertv-root .xcat-channel-head h2{
+  margin:5px 0 3px!important;color:#f1eadd!important;
+  font:850 17px Manrope,Arial,sans-serif!important;letter-spacing:.5px!important;
+}
+#xupertv-root .xcat-channel-head small{color:#938b7c!important;font:500 11px Manrope,Arial,sans-serif!important}
+#xupertv-root .xcat-live-dot{margin:12px 8px 0 0!important;background:#c9283d!important;box-shadow:0 0 12px rgba(201,40,61,.55)!important}
+#xupertv-root .xcat-channel-tools{
+  display:flex!important;flex:0 0 47px!important;flex-wrap:nowrap!important;align-items:center!important;
+  gap:7px!important;width:100%!important;max-height:47px!important;min-height:47px!important;
+  padding:0 17px 7px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  border:0!important;background:#080808!important;scrollbar-width:none!important;
+}
+#xupertv-root .xcat-channel-tools::-webkit-scrollbar{display:none!important}
+#xupertv-root .xcat-channel-tools button{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  flex:0 0 auto!important;min-height:36px!important;padding:7px 13px!important;
+  border:1px solid rgba(181,159,116,.12)!important;border-radius:6px!important;
+  background:#151515!important;color:#bcb7ae!important;
+  font:750 11px Manrope,Arial,sans-serif!important;white-space:nowrap!important;
+}
+#xupertv-root .xcat-channel-tools button.active{
+  border-color:rgba(198,48,64,.52)!important;background:rgba(147,29,43,.27)!important;color:#f3e8dc!important;
+  box-shadow:inset 0 -2px #c72b40!important;
+}
+#xupertv-root .xcat-channel-list{
+  display:flex!important;flex:1 1 auto!important;flex-direction:column!important;
+  min-height:0!important;gap:0!important;padding:0 10px 8px!important;overflow:auto!important;
+  background:#080808!important;overscroll-behavior:contain!important;
+}
+#xupertv-root .xcat-channel-item{
+  display:grid!important;grid-template-columns:56px minmax(0,1fr) 20px!important;
+  align-items:center!important;gap:10px!important;width:100%!important;min-height:71px!important;
+  padding:7px 10px!important;border:0!important;border-bottom:1px solid rgba(190,164,108,.08)!important;
+  border-radius:0!important;background:transparent!important;color:#eee7da!important;text-align:left!important;
+}
+#xupertv-root .xcat-channel-item:hover,#xupertv-root .xcat-channel-item.active{
+  border-color:rgba(192,37,55,.18)!important;background:rgba(139,25,39,.15)!important;
+}
+#xupertv-root .xcat-channel-mark,#xupertv-root .xcat-channel-item>img{
+  display:grid!important;place-items:center!important;width:56px!important;height:56px!important;
+  border:1px solid rgba(196,174,128,.14)!important;border-radius:14px!important;
+  background:#151515!important;object-fit:contain!important;color:#d8c79e!important;font-size:12px!important;
+}
+#xupertv-root .xcat-channel-copy{display:flex!important;flex-direction:column!important;gap:5px!important;min-width:0!important}
+#xupertv-root .xcat-channel-copy strong{color:#f1ece2!important;font:800 11px Manrope,Arial,sans-serif!important}
+#xupertv-root .xcat-channel-copy small{color:#88847c!important;font:500 9px Manrope,Arial,sans-serif!important}
+#xupertv-root .xcat-channel-play{color:#777!important;font-size:13px!important}
+#xupertv-root .xcat-channel-foot{
+  flex:0 0 auto!important;min-height:42px!important;padding:12px 17px!important;
+  border-top:1px solid rgba(190,164,108,.12)!important;background:#090909!important;
+  color:#827b6d!important;font:500 9px Manrope,Arial,sans-serif!important;
+}
+#xupertv-root .xcat-system-toast{display:none!important}
+#xupertv-root .xcat-main-scroll .xcat-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+#xupertv-root .xcat-card-title{color:#eee7dc!important}
+#xupertv-root .xcat-page-head h2{color:#f2ece1!important}
+#xupertv-root .xcat-kicker{color:#b59a60!important}
+#xupertv-root .xcat-primary{background:#a72236!important;border-color:#c33045!important;color:#fff!important}
+#xupertv-root .xcat-secondary{background:#171512!important;border-color:rgba(190,164,108,.22)!important;color:#e0d4bb!important}
+#xupertv-root .xcat-select{background:#111!important;border-color:rgba(190,164,108,.24)!important;color:#eee!important}
+
+/* Video-only fullscreen leaves the player untouched, with the small close X. */
+#xupertv-root.is-video-fullscreen .xcat-sidebar,
+#xupertv-root.is-video-fullscreen .xcat-fcz-header,
+#xupertv-root.is-video-fullscreen .xcat-channel-rail,
+#xupertv-root.is-video-fullscreen .xcat-footer{display:none!important}
+#xupertv-root.is-video-fullscreen .xcat-tv-layout{display:block!important}
+#xupertv-root.is-video-fullscreen .xcat-main-column{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:0!important}
+#xupertv-root.is-video-fullscreen .xcat-main-scroll{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;padding:0!important;overflow:hidden!important}
+#xupertv-root.is-video-fullscreen .xcat-immersive-exit{
+  display:flex!important;position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;right:max(10px,env(safe-area-inset-right))!important;left:auto!important;
+  width:30px!important;height:30px!important;min-height:30px!important;padding:0!important;
+  border:1px solid rgba(255,255,255,.35)!important;border-radius:50%!important;
+  background:rgba(0,0,0,.75)!important;color:#fff!important;font-size:20px!important;
+}
+
+/* On narrow displays preserve the sidebar/content split and keep the channel browser usable. */
+@media(max-width:1100px){
+  #xupertv-root .xcat-tv-layout{--xcat-sidebar-width:190px!important}
+  #xupertv-root .xcat-sidebar{padding:12px 13px!important}
+  #xupertv-root .xcat-fcz-header{padding:14px 16px!important}
+  #xupertv-root .xcat-system-status{gap:8px!important}
+  #xupertv-root .xcat-system-icon{width:31px!important;height:31px!important}
+  #xupertv-root .xcat-system-clock{font-size:16px!important;min-width:58px!important}
+  #xupertv-root .xcat-channel-rail{left:95px!important;width:min(900px,calc(100vw - 115px))!important}
+}
+@media(max-width:760px){
+  #xupertv-root .xcat-tv-layout{
+    --xcat-sidebar-width:78px!important;
+    grid-template-columns:var(--xcat-sidebar-width) minmax(0,1fr)!important;
+    grid-template-rows:88px minmax(0,1fr)!important;
+  }
+  #xupertv-root .xcat-sidebar{
+    height:100dvh!important;padding:9px 5px!important;
+    align-items:stretch!important;
+  }
+  #xupertv-root .xcat-sidebar .xcat-brand-tv{
+    justify-content:center!important;gap:0!important;min-height:66px!important;
+    margin:0 0 12px!important;padding:0 0 9px!important;
+  }
+  #xupertv-root .xcat-sidebar .xcat-brand-mark{font-size:29px!important;flex-basis:30px!important}
+  #xupertv-root .xcat-sidebar .xcat-brand-tv>div:last-child{display:none!important}
+  #xupertv-root .xcat-nav-group-label{
+    margin:12px 0 4px!important;padding:0 2px!important;font-size:6px!important;letter-spacing:.7px!important;
+    text-align:center!important;white-space:normal!important;
+  }
+  #xupertv-root .xcat-side-nav{gap:2px!important}
+  #xupertv-root .xcat-side-nav button{
+    flex-direction:column!important;justify-content:center!important;gap:2px!important;
+    min-height:47px!important;padding:4px 2px!important;border-radius:3px!important;
+  }
+  #xupertv-root .xcat-side-nav button>span{flex:0 0 18px!important;width:18px!important;height:18px!important;font-size:15px!important}
+  #xupertv-root .xcat-side-nav button>strong{
+    max-width:100%!important;font-size:6px!important;letter-spacing:0!important;text-align:center!important;white-space:normal!important;
+  }
+  #xupertv-root .xcat-sidebar-bottom{display:none!important}
+  #xupertv-root .xcat-fcz-header{
+    grid-column:2!important;grid-row:1!important;display:flex!important;justify-content:space-between!important;
+    height:88px!important;min-height:88px!important;padding:8px 8px 8px 11px!important;gap:5px!important;
+  }
+  #xupertv-root .xcat-topbar-title{display:grid!important;gap:4px!important;max-width:110px!important}
+  #xupertv-root .xcat-topbar-title .xcat-kicker{font-size:6px!important;letter-spacing:.8px!important}
+  #xupertv-root .xcat-topbar-title>strong{font-size:12px!important;letter-spacing:.8px!important}
+  #xupertv-root .xcat-fcz-tools{gap:4px!important;min-width:0!important}
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap{
+    top:106px!important;left:7px!important;width:calc(100vw - 14px)!important;
+    height:48px!important;padding:0 12px!important;
+  }
+  #xupertv-root .xcat-search-wrap input{height:42px!important;font-size:12px!important}
+  #xupertv-root .xcat-search-wrap>span{font-size:19px!important}
+  #xupertv-root .xcat-owner-pill{display:none!important}
+  #xupertv-root .xcat-system-status{gap:3px!important}
+  #xupertv-root .xcat-system-icon{width:25px!important;height:25px!important;padding:3px!important}
+  #xupertv-root .xcat-system-icon svg{width:20px!important;height:20px!important}
+  #xupertv-root .xcat-system-icon[data-system-action="profile"],
+  #xupertv-root .xcat-system-icon[data-system-action="notifications"],
+  #xupertv-root .xcat-system-icon[data-system-action="accessibility"]{display:none!important}
+  #xupertv-root .xcat-system-divider{display:none!important}
+  #xupertv-root .xcat-system-clock{min-width:36px!important;font-size:10px!important}
+  #xupertv-root .xcat-main-column{grid-column:2!important;grid-row:2!important;height:calc(100dvh - 88px)!important}
+  #xupertv-root .xcat-main-scroll{padding:16px 9px 20px!important}
+  #xupertv-root .xcat-channel-rail{
+    left:0!important;top:128px!important;width:calc(100vw - 7px)!important;
+    height:calc(100dvh - 128px)!important;max-height:calc(100dvh - 128px)!important;
+    border-radius:7px 7px 0 0!important;
+  }
+  #xupertv-root .xcat-channel-head{flex-basis:77px!important;min-height:77px!important;padding:10px 12px!important}
+  #xupertv-root .xcat-channel-tools{flex-basis:42px!important;min-height:42px!important;max-height:42px!important;padding:0 8px 6px!important;gap:5px!important}
+  #xupertv-root .xcat-channel-tools button{min-height:31px!important;padding:6px 9px!important;font-size:9px!important}
+  #xupertv-root .xcat-channel-list{padding:0 5px 6px!important}
+  #xupertv-root .xcat-channel-item{grid-template-columns:43px minmax(0,1fr) 14px!important;min-height:58px!important;gap:7px!important;padding:5px 7px!important}
+  #xupertv-root .xcat-channel-mark,#xupertv-root .xcat-channel-item>img{width:43px!important;height:43px!important;border-radius:10px!important}
+  #xupertv-root .xcat-channel-copy strong{font-size:9px!important}
+  #xupertv-root .xcat-channel-copy small{font-size:7px!important}
+  #xupertv-root .xcat-main-scroll .xcat-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #xupertv-root .xcat-hero{min-height:250px!important}
+}
+@media(max-width:390px){
+  #xupertv-root .xcat-tv-layout{--xcat-sidebar-width:68px!important}
+  #xupertv-root .xcat-side-nav button{min-height:44px!important}
+  #xupertv-root .xcat-nav-group-label{font-size:5px!important}
+  #xupertv-root .xcat-topbar-title{max-width:83px!important}
+  #xupertv-root .xcat-topbar-title .xcat-kicker{font-size:5px!important}
+  #xupertv-root .xcat-system-icon[data-system-action="clock"]{display:none!important}
+}
+@media(min-width:761px) and (max-width:1100px){
+  #xupertv-root .xcat-channel-rail{left:100px!important;width:min(820px,calc(100vw - 120px))!important}
+  #xupertv-root .xcat-fcz-tools .xcat-search-wrap{width:min(520px,calc(100vw - 14px))!important}
+}
