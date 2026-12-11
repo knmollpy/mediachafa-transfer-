@@ -686,6 +686,7 @@
     detailError:"", detailRequestId:0, seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
 
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
+    licensedMovieItems:[],licensedMoviesBusy:false,licensedMoviesReady:false,licensedMoviesError:"",
     livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
@@ -882,6 +883,49 @@
       renderContentOnly();setStatus(state.catalogError+" Revisá tu conexión.");
     } finally {state.catalogBusy=false;}
   }
+  function licensedMovieGenres(title) {
+    const value=norm(title);
+    const genres=[];
+    if(/accion|action|jackie chan|jet li|artes marciales|venganza|western|oeste/.test(value))genres.push("Acción");
+    if(/terror|horror|slasher|pesadilla|fantasma|amityville|miedo|zombie/.test(value))genres.push("Terror");
+    if(/ciencia ficcion|sci fi|scifi|alien|monstruo|asteroid/.test(value))genres.push("Ciencia ficción");
+    if(/suspenso|thriller|misterio|crimen|policial/.test(value))genres.push("Suspenso");
+    if(/comedia|comedy|humor/.test(value))genres.push("Comedia");
+    if(/romance|romantica|romantico/.test(value))genres.push("Romance");
+    return genres.length?genres:["Drama"];
+  }
+  async function loadLicensedMovieCatalog(force) {
+    if(state.licensedMoviesBusy||(state.licensedMoviesReady&&!force))return;
+    state.licensedMoviesBusy=true;state.licensedMoviesError="";
+    if(state.screen==="movies")renderContentOnly();
+    try {
+      const data=await fetchJson(new URL("/api/xupertv/licensed-films",location.origin).href);
+      const existing=new Set(FREE_CATALOG.map(item=>String(item.freeVideoId||"")));
+      const received=Array.isArray(data&&data.items)?data.items:[];
+      state.licensedMovieItems=received.filter(item=>item&&/^[\\w-]{11}$/.test(String(item.videoId||""))&&!existing.has(String(item.videoId)))
+        .map(item=>{
+          const videoId=String(item.videoId);
+          const title=String(item.title||"Película completa").slice(0,180);
+          const poster=safeHttp(item.thumbnail)||"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg";
+          return {
+            id:"licensed-youtube:"+videoId,type:"movie",category:"movie",title,
+            year:"",runtime:"Película completa",genres:licensedMovieGenres(title),
+            synopsis:String(item.description||("Película completa publicada por "+String(item.sourceName||"el canal oficial")+"." )).slice(0,650),
+            language:"Español",sourceName:String(item.sourceName||"Canal oficial"),
+            sourceUrl:safeHttp(item.sourceUrl),publishedAt:String(item.publishedAt||""),
+            freeVideoId:videoId,poster,backdrop:poster,source:"Canal oficial licenciado"
+          };
+        });
+      state.licensedMoviesReady=true;state.licensedMoviesError="";
+      if(state.screen==="movies")setStatus("Catálogo actualizado: "+state.licensedMovieItems.length+" películas adicionales de canales con licencia.");
+    } catch(error) {
+      state.licensedMoviesError=error&&error.message?error.message:"No se pudo cargar el catálogo de películas licenciadas.";
+      if(state.screen==="movies")setStatus(state.licensedMoviesError);
+    } finally {
+      state.licensedMoviesBusy=false;
+      if(state.screen==="movies"||state.screen==="home"||state.screen==="featured"||state.screen==="new"||state.screen==="all")renderContentOnly();
+    }
+  }
   function setStatus(message) {
     const value=message||"";
     const node=$("xcat-status-top");if(node)node.textContent=value;
@@ -910,6 +954,7 @@
     const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
+    if(screen==="movies"&&!state.licensedMoviesReady&&!state.licensedMoviesBusy)void loadLicensedMovieCatalog();
     const scroll=root.querySelector(".xcat-main-scroll");if(scroll)scroll.scrollTop=0;
     root.querySelectorAll("[data-go-screen]").forEach(button=>{
       button.classList.toggle("active",button.dataset.goScreen===screen);
@@ -964,7 +1009,7 @@
       Array.isArray(item&&item.genres)?item.genres.join(" "):item&&item.genres].filter(Boolean).join(" "));
   }
   function getItems(screen) {
-    const movies=mergeItems("movie");
+    const movies=mergeItems("movie").concat(state.licensedMovieItems);
     const series=mergeItems("series");
     const sourceItems=movies.concat(series);
     const animeItems=sourceItems.filter(x=>(x.genres||[]).some(g=>/animation|animacion|anime/i.test(g))||/anime/i.test(x.title));
@@ -981,11 +1026,11 @@
     else if(screen==="uhd")items=allItems.filter(x=>/(^|\s)(uhd|4k|2160p|ultra hd)(\s|$)/i.test(catalogItemText(x)));
     else if(screen==="specials")items=allItems.filter(x=>/(special|especial|coleccion especial|edicion especial|bonus|detras de camaras)/i.test(catalogItemText(x)));
     else if(screen==="featured"||screen==="new"||screen==="ranking"||screen==="all")items=allItems.slice();
-    else if(screen==="free")items=FREE_CATALOG.slice();
+    else if(screen==="free")items=FREE_CATALOG.concat(state.licensedMovieItems);
     else if(screen==="mylist")items=allItems.filter(x=>state.favorites.has(itemKey(x)));
-    else if(screen==="search")items=mergeItems("movie",state.searchMovies).concat(mergeItems("series",state.searchSeries),FREE_CATALOG);
+    else if(screen==="search")items=mergeItems("movie",state.searchMovies).concat(mergeItems("series",state.searchSeries),state.licensedMovieItems,FREE_CATALOG);
     else items=[];
-    if(screen==="new")items.sort((a,b)=>catalogItemYear(b)-catalogItemYear(a)||catalogItemRating(b)-catalogItemRating(a));
+    if(screen==="new")items.sort((a,b)=>(Date.parse(b.publishedAt||"")||0)-(Date.parse(a.publishedAt||"")||0)||catalogItemYear(b)-catalogItemYear(a)||catalogItemRating(b)-catalogItemRating(a));
     else if(screen==="ranking")items.sort((a,b)=>catalogItemRating(b)-catalogItemRating(a)||catalogItemYear(b)-catalogItemYear(a));
     else if(screen==="featured")items.sort((a,b)=>(Number(Boolean(b.poster))-Number(Boolean(a.poster)))||catalogItemRating(b)-catalogItemRating(a)||catalogItemYear(b)-catalogItemYear(a));
     const query=norm(state.query);
@@ -1009,9 +1054,9 @@
       return '<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de Xuper TV</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
     }
     if(state.screen==="home"){
-      const movies=mergeItems("movie");
+      const movies=mergeItems("movie").concat(state.licensedMovieItems);
       const series=mergeItems("series");
-      const freeMovies=FREE_CATALOG.filter(x=>x.type==="movie"),freeAnime=FREE_CATALOG.filter(x=>x.category==="anime");
+      const freeMovies=state.licensedMovieItems.concat(FREE_CATALOG.filter(x=>x.type==="movie")),freeAnime=FREE_CATALOG.filter(x=>x.category==="anime");
       return renderHero()+
         cardRow("Destacados",getItems("featured"),"featured")+
         cardRow("Novedades",getItems("new"),"new")+
@@ -1039,6 +1084,15 @@
     const animeCatalogNote=state.screen==="anime"&&!state.animeProviderQuery&&state.genre==="all"
       ? '<div class="xcat-anime-status">La lista inicial muestra animes en emisión. Usá el buscador o los géneros para recorrer los catálogos completos por páginas.</div>'
       : "";
+    const licensedMovieStatus=state.screen==="movies"
+      ? (state.licensedMoviesBusy
+        ? '<div class="xcat-anime-status">Actualizando películas completas de FILMIX en Español y V Español…</div>'
+        : (state.licensedMoviesError
+          ? '<div class="xcat-anime-status" role="status">'+esc(state.licensedMoviesError)+' <button type="button" class="xcat-link-button" data-licensed-movies-retry>Reintentar catálogo</button></div>'
+          : (state.licensedMoviesReady
+            ? '<div class="xcat-anime-status">'+state.licensedMovieItems.length+' películas adicionales de canales oficiales con licencia, disponibles en el reproductor de Xuper TV.</div>'
+            : '<div class="xcat-anime-status">Cargando catálogo de películas licenciadas…</div>')))
+      : "";
     const grid=items.length||!(state.screen==="anime"&&state.animeProviderBusy)
       ? renderGrid(items)
       : "";
@@ -1048,7 +1102,7 @@
     return '<div class="xcat-page-head"><div><span class="xcat-kicker">EXPLORAR</span><h2>'+title+'</h2><p>'+items.length+' títulos disponibles</p></div>'+
       '<select class="xcat-select" id="xcat-genre"><option value="all">Todos los géneros</option>'+
       genreOptions.map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
-      '</select></div>'+animeState+animeCatalogNote+grid+more;
+      '</select></div>'+licensedMovieStatus+animeState+animeCatalogNote+grid+more;
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
@@ -1839,7 +1893,7 @@
     } catch(error) {setStatus("No se completó la búsqueda: "+(error.message||error));}
   }
   function findItem(key) {
-    return cloudCatalogItems().concat(mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
+    return cloudCatalogItems().concat(state.licensedMovieItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(item=>itemKey(item)===key);
   }
   async function openDetail(item) {
     state.detail=item;state.detailBusy=true;state.detailError="";state.seriesInfo=null;state.season="";state.seriesEpisodeId="";renderDetail();
@@ -2677,6 +2731,10 @@ async function activateVideoFullscreen() {
         void loadAnimeProviderCatalog(true);
         return;
       }
+      if(button.hasAttribute("data-licensed-movies-retry")){
+        void loadLicensedMovieCatalog(true);
+        return;
+      }
       if(button.hasAttribute("data-anime-retry-stream")){
         const item=state.detail;
         const episode=item&&(item.videos||[]).find(entry=>String(entry.id)===String(state.animeStreamEpisodeId));
@@ -2797,7 +2855,8 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
   function renderRelatedItems(item) {
     const source=item.type==="series"?mergeItems("series"):mergeItems("movie");
     const free=FREE_CATALOG.filter(entry=>entry.type===item.type);
-    const candidates=source.concat(free).filter(entry=>itemKey(entry)!==itemKey(item)&&hasPlayableSource(entry));
+    const licensed=state.licensedMovieItems.filter(entry=>entry.type===item.type);
+    const candidates=source.concat(licensed,free).filter(entry=>itemKey(entry)!==itemKey(item)&&hasPlayableSource(entry));
     const wanted=(item.genres||[]).map(norm).filter(Boolean);
     const scored=candidates.map(entry=>({item:entry,score:(entry.genres||[]).map(norm).filter(g=>wanted.includes(g)).length}))
       .sort((a,b)=>b.score-a.score);
@@ -3011,6 +3070,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     bindSourceForms();
     if(window.mediaChafaTV&&window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
     if(!state.catalogReady)void loadCatalogs();
+    if(!state.licensedMoviesReady&&!state.licensedMoviesBusy)void loadLicensedMovieCatalog();
     // La lista argentina se carga sola al abrir XuperTV; el selector permite cambiar de región/categoría.
     if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
   }
