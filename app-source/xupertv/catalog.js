@@ -1637,32 +1637,41 @@
   function renderShell() {
     const focusedInput=captureFocusedInput(root);
     const tabs=[
-      ["home","⌂","INICIO"],
-      ["featured","✦","DESTACADOS"],
-      ["new","◷","NOVEDADES"],
-      ["ranking","★","RANKING"],
-      ["live","◉","TV EN VIVO"],
-      ["all","▦","TODO"],
-      ["movies","▣","PELÍCULAS"],
-      ["series","▤","SERIES"],
-      ["anime","✧","ANIME"],
-      ["kids","♧","INFANTIL"],
-      ["documentary","▤","DOCS"],
-      ["sports","⚽","DEPORTES"],
-      ["music","♫","MÚSICA"],
-      ["3d","◇","3D"],
-      ["uhd","4K","UHD"],
-      ["specials","✪","ESPECIALES"],
-      ["free","☆","GRATIS"],
-      ["mylist","♥","MI LISTA"],
-      ["cloudstream","⌕","EXPLORAR"]
+      ["live","◉","EN VIVO","REPRODUCCIÓN"],
+      ["home","⌂","INICIO","REPRODUCCIÓN"],
+      ["featured","✦","DESTACADOS","REPRODUCCIÓN"],
+      ["new","◷","NOVEDADES","REPRODUCCIÓN"],
+      ["ranking","★","RANKING","REPRODUCCIÓN"],
+      ["all","▦","TODO","CATÁLOGOS"],
+      ["movies","▣","PELÍCULAS","CATÁLOGOS"],
+      ["series","▤","SERIES","CATÁLOGOS"],
+      ["anime","✧","ANIME","CATÁLOGOS"],
+      ["kids","♧","INFANTIL","CATÁLOGOS"],
+      ["documentary","▤","DOCUMENTALES","CATÁLOGOS"],
+      ["sports","⚽","DEPORTES","CATÁLOGOS"],
+      ["music","♫","MÚSICA","CATÁLOGOS"],
+      ["3d","◇","3D","CATÁLOGOS"],
+      ["uhd","4K","UHD","CATÁLOGOS"],
+      ["specials","✪","ESPECIALES","CATÁLOGOS"],
+      ["free","☆","GRATIS","BIBLIOTECA"],
+      ["mylist","♥","MI LISTA","BIBLIOTECA"],
+      ["cloudstream","⌕","EXPLORAR","BIBLIOTECA"]
     ];
     const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
+    let currentGroup="";
+    const nav=tabs.map(t=>{
+      const label=t[3]!==currentGroup?'<div class="xcat-nav-group-label">'+t[3]+'</div>':"";
+      currentGroup=t[3];
+      return label+'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>';
+    }).join("");
     root.innerHTML='<div class="xcat-tv-layout" data-screen="'+esc(state.screen)+'">'+
-      '<header class="xcat-fcz-header">'+
+      '<aside class="xcat-sidebar" aria-label="Navegación Xuper TV">'+
         '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>MEDIA CHAFA</small></div></div>'+
+        '<nav class="xcat-side-nav" aria-label="Secciones">'+nav+'</nav>'+
+        '<div class="xcat-sidebar-bottom"><small>knmollpy · MEDIA CHAFA</small></div>'+
+      '</aside>'+
+      '<header class="xcat-fcz-header">'+
         '<div class="xcat-topbar-title"><span class="xcat-kicker">CATÁLOGO MULTIMEDIA</span><strong>'+sectionTitle+'</strong></div>'+
-        '<nav class="xcat-side-nav xcat-fcz-nav" aria-label="Secciones">'+tabs.map(t=>'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>').join("")+'</nav>'+
         '<div class="xcat-fcz-tools">'+
           '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
           '<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
