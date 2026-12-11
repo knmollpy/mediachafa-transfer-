@@ -3113,3 +3113,16 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 @media(prefers-reduced-motion:reduce){
   #xupertv-root .xcat-tv-layout *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 }
+
+
+/* FCZ navigation fixes: header spans the full canvas and its menu scrolls horizontally. */
+#xupertv-root .xcat-fcz-header{grid-column:1/-1!important}
+#xupertv-root .xcat-fcz-nav{flex-direction:row!important}
+#xupertv-root .xcat-tv-layout[data-screen="live"] .xcat-fcz-header{grid-column:1/-1!important}
+@media(max-width:1200px){
+  #xupertv-root .xcat-fcz-nav{flex-direction:row!important}
+}
+@media(max-width:760px){
+  #xupertv-root .xcat-fcz-header{grid-column:1/-1!important}
+  #xupertv-root .xcat-fcz-nav{flex-direction:row!important}
+}
