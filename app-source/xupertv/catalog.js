@@ -2197,88 +2197,92 @@ async function activateVideoFullscreen() {
   function bindRoot() {
     let channelRailDrag=null;
     let channelRailLastSwipeAt=0;
-    const getRailPositions=rail=>{
-      const host=rail.offsetParent||rail.parentElement;
-      const hostWidth=host?host.getBoundingClientRect().width:root.getBoundingClientRect().width;
-      const railWidth=rail.getBoundingClientRect().width;
-      return {open:Math.max(0,hostWidth-railWidth),closed:Math.max(0,hostWidth-48)};
-    };
-    const restoreChannelRail=drag=>{
-      if(!drag||!drag.rail)return;
-      drag.rail.style.removeProperty("left");
-      drag.rail.style.removeProperty("right");
-      drag.rail.style.removeProperty("transition");
-      drag.rail.classList.remove("xcat-channel-dragging");
-    };
-    const beginChannelRailDrag=(event,rail)=>{
-      if(!rail||channelRailDrag)return;
-      const positions=getRailPositions(rail);
-      const target=event.target instanceof Element?event.target:rail;
-      channelRailDrag={
-        pointerId:event.pointerId,
-        startX:event.clientX,
-        startY:event.clientY,
-        base:state.channelsCollapsed?positions.closed:positions.open,
-        positions,
-        rail,
-        horizontal:false,
-        cancelled:false,
-        captureTarget:target
+
+    const railMetrics=rail=>{
+      const host=rail.parentElement||root;
+      const hostRect=host.getBoundingClientRect();
+      const railRect=rail.getBoundingClientRect();
+      const gripWidth=56;
+      return {
+        host,
+        openLeft:Math.max(0,hostRect.width-railRect.width),
+        closedLeft:Math.max(0,hostRect.width-gripWidth),
+        currentLeft:Math.max(0,railRect.left-hostRect.left),
+        gripWidth
       };
-      try{target.setPointerCapture(event.pointerId);}catch(_error){}
     };
-    const moveChannelRailDrag=(event)=>{
-      const drag=channelRailDrag;
-      if(!drag||drag.pointerId!==event.pointerId||drag.cancelled)return;
-      const dx=event.clientX-drag.startX;
-      const dy=event.clientY-drag.startY;
-      if(!drag.horizontal){
-        if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
-        if(Math.abs(dx)>Math.abs(dy)*1.05){
-          drag.horizontal=true;
-          drag.rail.classList.add("xcat-channel-dragging");
-        }else if(Math.abs(dy)>Math.abs(dx)*1.05){
-          drag.cancelled=true;
-          return;
-        }else return;
-      }
-      const left=Math.max(drag.positions.open,Math.min(drag.positions.closed,drag.base+dx));
-      drag.rail.style.setProperty("right","auto","important");
-      drag.rail.style.setProperty("left",left+"px","important");
-      if(event.cancelable)event.preventDefault();
+    const clearDragStyles=rail=>{
+      rail.style.removeProperty("left");
+      rail.style.removeProperty("right");
+      rail.style.removeProperty("transition");
+      rail.classList.remove("xcat-channel-dragging");
     };
     const finishChannelRailDrag=(event,cancelled)=>{
       const drag=channelRailDrag;
       if(!drag||drag.pointerId!==event.pointerId)return;
       channelRailDrag=null;
-      if(drag.horizontal&&!cancelled){
-        const dx=event.clientX-drag.startX;
-        const threshold=Math.max(22,Math.min(46,(drag.positions.closed-drag.positions.open)*.12));
-        const shouldClose=drag.base===drag.positions.open&&dx>=threshold;
-        const shouldOpen=drag.base===drag.positions.closed&&dx<=-threshold;
-        drag.rail.style.removeProperty("left");
-        drag.rail.style.removeProperty("right");
-        drag.rail.style.removeProperty("transition");
-        if(shouldClose||shouldOpen){
-          setChannelRailCollapsed(shouldClose);
-          channelRailLastSwipeAt=performance.now();
-        }
-        drag.rail.classList.remove("xcat-channel-dragging");
-      }else restoreChannelRail(drag);
+      if(cancelled||!drag.horizontal){
+        clearDragStyles(drag.rail);
+        return;
+      }
+      const dx=event.clientX-drag.startX;
+      const finalLeft=Math.max(drag.openLeft,Math.min(drag.closedLeft,drag.startLeft+dx));
+      const mid=(drag.openLeft+drag.closedLeft)/2;
+      const collapse=finalLeft>=mid;
+      clearDragStyles(drag.rail);
+      setChannelRailCollapsed(collapse);
+      channelRailLastSwipeAt=performance.now();
     };
 
-    // Pointer Events handle touchscreen, stylus and mouse through one path.
-    root.addEventListener("pointerdown",event=>{
+    // Captura global: el gesto se detecta aunque el dedo empiece sobre un botón, logo o texto.
+    document.addEventListener("pointerdown",event=>{
       if(!event.isPrimary||(event.pointerType==="mouse"&&event.button!==0))return;
-      const target=event.target;
-      const rail=target instanceof Element?target.closest(".xcat-channel-rail"):null;
+      const target=event.target instanceof Element?event.target:null;
+      const rail=target&&target.closest(".xcat-channel-rail");
       if(!rail)return;
-      beginChannelRailDrag(event,rail);
-    });
-    root.addEventListener("pointermove",moveChannelRailDrag);
-    root.addEventListener("pointerup",event=>finishChannelRailDrag(event,false));
-    root.addEventListener("pointercancel",event=>finishChannelRailDrag(event,true));
+      const metrics=railMetrics(rail);
+      if(metrics.closedLeft<=metrics.openLeft)return;
+      channelRailDrag={
+        pointerId:event.pointerId,
+        startX:event.clientX,
+        startY:event.clientY,
+        startLeft:metrics.currentLeft,
+        openLeft:metrics.openLeft,
+        closedLeft:metrics.closedLeft,
+        horizontal:false,
+        rail
+      };
+      try{rail.setPointerCapture(event.pointerId);}catch(_error){}
+    },true);
+
+    document.addEventListener("pointermove",event=>{
+      const drag=channelRailDrag;
+      if(!drag||drag.pointerId!==event.pointerId)return;
+      const dx=event.clientX-drag.startX;
+      const dy=event.clientY-drag.startY;
+      if(!drag.horizontal){
+        if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
+        if(Math.abs(dx)<=Math.abs(dy)*1.05)return;
+        drag.horizontal=true;
+        drag.rail.classList.add("xcat-channel-dragging");
+      }
+      const left=Math.max(drag.openLeft,Math.min(drag.closedLeft,drag.startLeft+dx));
+      drag.rail.style.setProperty("right","auto","important");
+      drag.rail.style.setProperty("left",left+"px","important");
+      if(event.cancelable)event.preventDefault();
+    },{capture:true,passive:false});
+
+    document.addEventListener("pointerup",event=>finishChannelRailDrag(event,false),true);
+    document.addEventListener("pointercancel",event=>finishChannelRailDrag(event,true),true);
+
     root.addEventListener("click",event=>{
+      if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<550&&
+         event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+
       if(channelRailLastSwipeAt&&performance.now()-channelRailLastSwipeAt<500&&
          event.target instanceof Element&&event.target.closest(".xcat-channel-rail")){
         event.preventDefault();

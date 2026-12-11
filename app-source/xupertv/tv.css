@@ -4902,15 +4902,21 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 }
 
 
-/* El estado plegado cambia la posición geométrica del panel, no una transformación visual. */
-#xupertv-root .xcat-channel-rail.xcat-channel-dragging {
-  transition: none !important;
-}
+
+/* Drawer móvil y PC: la posición se mide dentro del contenedor real. */
 #xupertv-root .xcat-channel-rail {
   touch-action: pan-y !important;
 }
-#xupertv-root .xcat-channel-rail .xcat-channel-head,
-#xupertv-root .xcat-channel-rail .xcat-channel-tools,
-#xupertv-root .xcat-channel-rail .xcat-channel-list {
-  touch-action: pan-y !important;
+#xupertv-root .xcat-channel-rail .xcat-channel-swipe-grip {
+  touch-action: none !important;
+  cursor: ew-resize !important;
+}
+#xupertv-root .xcat-channel-rail.xcat-channel-dragging {
+  transition: none !important;
+  will-change: left;
+}
+#xupertv-root.xcat-channels-collapsed .xcat-channel-rail {
+  left: calc(100% - 56px) !important;
+  right: auto !important;
+  transform: none !important;
 }
