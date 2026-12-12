@@ -947,6 +947,37 @@ export default {
         }
       }
 
+
+      // Shared Xuper TV account notes. Reads are limited to the owner and registered collaborators.
+      const accountNoteProviders = ["crunchyroll", "netflix", "hbomax", "primevideo"];
+      const isAccountNoteRoute = url.pathname.startsWith("/accounts/");
+      if (url.pathname === "/accounts" && request.method === "GET") {
+        const session = await getUser(request, env);
+        if (!session) return json({ error: "Iniciá sesión para ver las cuentas compartidas." }, 401);
+        const owner = await isOwner(session, env);
+        if (!owner && !await isRegisteredCollaborator(session, env)) return json({ error: "No tenés permiso para ver estas notas." }, 403);
+        if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
+        const pairs = await Promise.all(accountNoteProviders.map(async provider => {
+          const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider, "json");
+          return [provider, stored && typeof stored.text === "string" ? stored : { text: "", updatedAt: null }];
+        }));
+        return json({ accounts: Object.fromEntries(pairs), canEdit: owner });
+      }
+      if (isAccountNoteRoute && request.method === "PUT") {
+        const session = await getUser(request, env);
+        if (!session) return json({ error: "Iniciá sesión para editar estas notas." }, 401);
+        if (!await isOwner(session, env)) return json({ error: "Solo la cuenta dueña nxmollpy puede editar los archivos de Cuentas." }, 403);
+        if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
+        const provider = url.pathname.slice("/accounts/".length);
+        if (!accountNoteProviders.includes(provider)) return json({ error: "Servicio no válido." }, 404);
+        const input = await request.json().catch(() => null);
+        if (!input || typeof input.text !== "string") return json({ error: "El contenido del archivo no es válido." }, 400);
+        if (input.text.length > 15000) return json({ error: "El archivo no puede superar los 15.000 caracteres." }, 413);
+        const note = { text: input.text, updatedAt: new Date().toISOString() };
+        await env.GOOGLE_OAUTH_STORE.put("xuper-account-note:" + provider, JSON.stringify(note));
+        return json({ ok: true, provider, note });
+      }
+
       if (url.pathname === "/health" && request.method === "GET") {
         return json({ ok: true, storage: Boolean(env.MEDIA_BUCKET), configured: Boolean(env.SUPABASE_URL && env.SUPABASE_PUBLISHABLE_KEY && env.OWNER_USER_ID && env.SHARE_SIGNING_SECRET), googleConfigured: Boolean(env.GOOGLE_CLIENT_SECRET && env.GOOGLE_TOKEN_ENCRYPTION_KEY && env.GOOGLE_OAUTH_STORE) });
       }

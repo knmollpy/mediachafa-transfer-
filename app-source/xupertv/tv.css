@@ -5000,3 +5000,55 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcr-account-copy h3{font-size:14px}
   #xupertv-root .xcr-account-button{width:100%}
 }
+
+ 
+/* Xuper TV · shared service account notes (owner edit / collaborator read-only) */
+#xupertv-root .xcat-accounts-page{max-width:1120px;margin:0 auto;padding:24px 2px 30px;color:#edf6ff}
+#xupertv-root .xcat-accounts-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px}
+#xupertv-root .xcat-accounts-heading h2{margin:5px 0;color:#fff;font:850 28px Manrope,sans-serif;letter-spacing:-.8px}
+#xupertv-root .xcat-accounts-heading p{margin:0;color:#92abc5;font-size:11px;line-height:1.5}
+#xupertv-root .xcat-account-refresh{flex:0 0 auto}
+#xupertv-root .xcat-account-access{margin:0 0 16px;padding:10px 12px;border:1px solid rgba(104,175,234,.18);border-radius:9px;background:rgba(9,31,57,.72);color:#9dc2e4;font-size:10px;line-height:1.5}
+#xupertv-root .xcat-account-error{margin:10px 0;padding:11px 13px;border:1px solid rgba(255,117,117,.25);border-radius:9px;background:rgba(120,28,42,.18);color:#ffc0c0;font-size:11px}
+#xupertv-root .xcat-account-loading{display:flex;align-items:center;gap:10px;padding:10px 2px;color:#8fcfff;font-size:10px}
+#xupertv-root .xcat-account-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:0 0 18px}
+#xupertv-root .xcat-account-card{display:flex;min-width:0;min-height:126px;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:14px 10px;border:1px solid rgba(114,177,231,.2);border-radius:12px;background:linear-gradient(145deg,rgba(17,47,80,.9),rgba(7,22,42,.96));color:#eaf5ff;cursor:pointer;transition:border-color .16s,background .16s,transform .16s}
+#xupertv-root .xcat-account-card:hover{transform:translateY(-2px);border-color:rgba(102,194,255,.52);background:linear-gradient(145deg,rgba(22,68,111,.96),rgba(7,22,42,.98))}
+#xupertv-root .xcat-account-card.active{border-color:rgba(78,181,255,.78);box-shadow:inset 0 0 0 1px rgba(78,181,255,.3),0 8px 24px rgba(0,0,0,.17);background:linear-gradient(145deg,rgba(18,76,128,.72),rgba(7,22,42,.98))}
+#xupertv-root .xcat-account-logo-wrap{display:flex;align-items:center;justify-content:center;gap:9px;min-height:42px;width:100%}
+#xupertv-root .xcat-account-logo{display:block;width:40px;height:40px;object-fit:contain}
+#xupertv-root .xcat-account-brand{color:#fff;font:900 13px Manrope,Arial,sans-serif;letter-spacing:.3px;text-shadow:0 2px 9px #0008}
+#xupertv-root .xcat-account-card[data-account-provider="netflix"] .xcat-account-brand{color:#e50914;font-size:16px;letter-spacing:1.1px}
+#xupertv-root .xcat-account-card[data-account-provider="hbomax"] .xcat-account-brand{font-size:14px;letter-spacing:-.5px}
+#xupertv-root .xcat-account-card[data-account-provider="primevideo"] .xcat-account-brand{color:#36bfff;font-size:15px;letter-spacing:-.4px}
+#xupertv-root .xcat-account-card>strong{font:800 11px Manrope,sans-serif}
+#xupertv-root .xcat-account-card>small{color:#91abc6;font-size:9px}
+#xupertv-root .xcat-account-editor{overflow:hidden;border:1px solid rgba(104,177,235,.22);border-radius:13px;background:rgba(5,17,34,.82);box-shadow:0 14px 30px rgba(0,0,0,.12)}
+#xupertv-root .xcat-account-editor-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 17px;border-bottom:1px solid rgba(104,177,235,.14);background:rgba(11,36,63,.62)}
+#xupertv-root .xcat-account-editor-head h3{margin:4px 0;color:#f5faff;font:800 16px Manrope,sans-serif}
+#xupertv-root .xcat-account-editor-head p{margin:0;color:#8fa9c3;font-size:9px}
+#xupertv-root .xcat-account-filetag{padding:6px 9px;border:1px solid rgba(102,191,255,.25);border-radius:7px;background:rgba(25,109,174,.14);color:#85d5ff;font:850 9px Manrope,sans-serif;letter-spacing:1px}
+#xupertv-root #xcat-account-text{display:block;width:100%;min-height:270px;resize:vertical;padding:17px;border:0;outline:0;background:#061225;color:#eaf4ff;font:12px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap}
+#xupertv-root #xcat-account-text::placeholder{color:#63819e}
+#xupertv-root #xcat-account-text:focus{box-shadow:inset 0 0 0 1px rgba(66,184,255,.42)}
+#xupertv-root #xcat-account-text[readonly]{color:#bfd5e8;background:#07182d;cursor:default}
+#xupertv-root .xcat-account-permission{margin:0;padding:9px 16px 12px;color:#7793ae;font-size:9px;line-height:1.5}
+#xupertv-root .xcat-account-editor-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid rgba(104,177,235,.13)}
+#xupertv-root .xcat-account-editor-actions>span{color:#87a7c3;font-size:9px;line-height:1.5}
+#xupertv-root .xcat-account-save{min-height:37px;padding:8px 14px;border:1px solid rgba(49,181,255,.7);border-radius:8px;background:linear-gradient(110deg,#087eea,#13aef1);color:#fff;font-size:10px;font-weight:850;cursor:pointer}
+#xupertv-root .xcat-account-save:disabled{opacity:.55;cursor:wait}
+#xupertv-root .xcat-account-readonly{padding:12px 16px;border-top:1px solid rgba(104,177,235,.13);color:#91abc6;font-size:10px}
+@media(max-width:760px){
+ #xupertv-root .xcat-accounts-page{padding:17px 0 24px}
+ #xupertv-root .xcat-accounts-heading{align-items:flex-start}
+ #xupertv-root .xcat-accounts-heading h2{font-size:24px}
+ #xupertv-root .xcat-accounts-heading p{max-width:310px;font-size:10px}
+ #xupertv-root .xcat-account-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #xupertv-root .xcat-account-card{min-height:108px;padding:11px 7px}
+ #xupertv-root .xcat-account-logo{width:34px;height:34px}
+ #xupertv-root .xcat-account-brand{font-size:11px}
+ #xupertv-root .xcat-account-editor-head{padding:13px}
+ #xupertv-root #xcat-account-text{min-height:240px;padding:13px;font-size:11px}
+ #xupertv-root .xcat-account-editor-actions{align-items:stretch;flex-direction:column}
+ #xupertv-root .xcat-account-save{width:100%}
+}

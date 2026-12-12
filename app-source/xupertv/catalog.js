@@ -7,6 +7,7 @@
   const $ = (id) => document.getElementById(id);
   const systemClockFormatter = new Intl.DateTimeFormat("es-AR", {hour:"2-digit",minute:"2-digit",hour12:false});
   const CINEMETA = "https://v3-cinemeta.strem.io";
+  const ACCOUNT_NOTES_API = "https://mediachafa-storage.nxmollpy.workers.dev/accounts";
   // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de Xuper TV.
   const ARGENTINA_CHANNELS = [
     {id:"tv-publica",title:"Televisión Pública",group:"Aire · YouTube oficial",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP"},
@@ -712,6 +713,7 @@
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
+    accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamSelectedIndex:-1,animeStreamAbortController:null,animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
@@ -980,7 +982,7 @@
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"};
+    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
     if(screen==="movies"&&!state.licensedMoviesReady&&!state.licensedMoviesBusy)void loadLicensedMovieCatalog();
@@ -992,6 +994,7 @@
       if(!state.cloudStreamReady)void loadCloudStreamPage(true);
       void loadCloudStreamProviders();
     }
+    if(screen==="accounts")void loadAccountNotes();
     if(screen==="anime"&&!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
   }
   function favButton(item) {
@@ -1097,6 +1100,7 @@
   }
 
   function renderContent() {
+    if(state.screen==="accounts")return renderAccountsPage();
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="free"){
       const freeItems=getItems("free");
@@ -1372,6 +1376,85 @@
       '<div class="xcs-provider-grid">'+providers+'</div>'+
       '<p class="xcs-legal-foot">El manifiesto oficial publica metadatos de extensiones, no los videos en sí. PeliculasFlix muestra fichas y prueba sólo los enlaces que el reproductor web admite. Los servidores que necesitan el motor nativo de Kino Resolver no se anuncian como compatibles con esta página.</p></section></section>';
   }
+
+  const XUPER_ACCOUNT_PROVIDERS = [
+    {id:"crunchyroll",name:"Crunchyroll",file:"crunchyroll.txt",logo:"https://cdn.simpleicons.org/crunchyroll/F47521",brand:"CRUNCHYROLL"},
+    {id:"netflix",name:"Netflix",file:"netflix.txt",logo:"https://cdn.simpleicons.org/netflix/E50914",brand:"NETFLIX"},
+    {id:"hbomax",name:"HBO Max",file:"hbomax.txt",logo:"https://cdn.simpleicons.org/hbomax/FFFFFF",brand:"HBO MAX"},
+    {id:"primevideo",name:"Prime Video",file:"primevideo.txt",logo:"https://cdn.simpleicons.org/primevideo/00A8E1",brand:"prime video"}
+  ];
+  async function accountAuthToken() {
+    if(typeof window.mediaChafaBetaAuth!=="function")throw new Error("No se pudo comprobar la sesión de MediaChafa.");
+    const session=await window.mediaChafaBetaAuth();
+    if(!session||!session.token||session.anonymous)throw new Error("Iniciá sesión con tu cuenta de MediaChafa para ver Cuentas.");
+    return session.token;
+  }
+  function renderAccountsPage() {
+    const selected=XUPER_ACCOUNT_PROVIDERS.find(item=>item.id===state.accountSelectedProvider)||XUPER_ACCOUNT_PROVIDERS[0];
+    const note=state.accountNotes[selected.id]||{text:"",updatedAt:null};
+    const cards=XUPER_ACCOUNT_PROVIDERS.map(item=>
+      '<button type="button" class="xcat-account-card'+(item.id===selected.id?' active':'')+'" data-account-provider="'+item.id+'" aria-pressed="'+String(item.id===selected.id)+'">'+
+      '<span class="xcat-account-logo-wrap"><img class="xcat-account-logo" src="'+item.logo+'" alt="Logo de '+esc(item.name)+'" loading="lazy" decoding="async"><span class="xcat-account-brand">'+esc(item.brand)+'</span></span>'+
+      '<strong>'+esc(item.name)+'</strong><small>'+esc(item.file)+'</small></button>'
+    ).join("");
+    const accessText=state.accountsCanEdit?"Podés editar este archivo porque estás usando la cuenta dueña nxmollpy.":"Modo de lectura: solamente la cuenta dueña nxmollpy puede editar.";
+    const updated=note.updatedAt?("Última actualización: "+new Date(note.updatedAt).toLocaleString("es-AR")):"Todavía no hay texto guardado.";
+    const save=state.accountsCanEdit
+      ? '<div class="xcat-account-editor-actions"><span>Los cambios se comparten con las demás cuentas.</span><button type="button" class="xcat-account-save" data-account-save>Guardar texto</button></div>'
+      : '<div class="xcat-account-readonly">Solo lectura · No podés modificar este archivo.</div>';
+    return '<section class="xcat-accounts-page">'+
+      '<header class="xcat-accounts-heading"><div><span class="xcat-kicker">BIBLIOTECA COMPARTIDA</span><h2>Cuentas</h2><p>Notas compartidas de los servicios. Elegí un logo para abrir su archivo TXT.</p></div>'+
+      '<button type="button" class="xcat-secondary xcat-account-refresh" data-account-refresh>↻ Actualizar</button></header>'+
+      '<div class="xcat-account-access">'+(state.accountsCanEdit?"✎ EDICIÓN DE DUEÑO":"▣ LECTURA COMPARTIDA")+' · '+esc(accessText)+'</div>'+
+      (state.accountsError?'<div class="xcat-account-error" role="alert">'+esc(state.accountsError)+'</div>':"")+
+      (state.accountsBusy?'<div class="xcat-account-loading"><span class="xcat-spinner"></span>Sincronizando los archivos…</div>':"")+
+      '<div class="xcat-account-grid">'+cards+'</div>'+
+      '<section class="xcat-account-editor"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">ARCHIVO DE TEXTO</span><h3>'+esc(selected.file)+'</h3><p>'+esc(selected.name)+' · '+esc(updated)+'</p></div><span class="xcat-account-filetag">.TXT</span></header>'+
+      '<textarea id="xcat-account-text" maxlength="15000" spellcheck="true" aria-label="Texto compartido de '+esc(selected.name)+'" placeholder="'+(state.accountsCanEdit?"Escribí acá la información que querés compartir…":"Todavía no hay texto guardado.")+'"'+(state.accountsCanEdit?"":" readonly")+'>'+esc(note.text||"")+'</textarea>'+
+      '<p class="xcat-account-permission">'+esc(state.accountsCanEdit?"El texto que guardes lo van a poder leer los otros usuarios de MediaChafa.":"El contenido se actualiza cuando tocás Actualizar o volvés a entrar a Cuentas.")+'</p>'+
+      save+'</section></section>';
+  }
+  async function loadAccountNotes() {
+    if(state.accountsBusy)return;
+    state.accountsBusy=true;state.accountsError="";state.accountsCanEdit=false;
+    if(state.screen==="accounts")renderContentOnly();
+    try {
+      const token=await accountAuthToken();
+      const response=await fetch(ACCOUNT_NOTES_API,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"No se pudieron cargar los archivos de Cuentas.");
+      state.accountNotes=data.accounts&&typeof data.accounts==="object"?data.accounts:{};
+      state.accountsCanEdit=data.canEdit===true;
+      state.accountsReady=true;
+    } catch(error) {
+      state.accountsError=error&&error.message?error.message:"No se pudieron sincronizar los archivos.";
+      state.accountsReady=false;
+    } finally {
+      state.accountsBusy=false;
+      if(state.screen==="accounts")renderContentOnly();
+    }
+  }
+  async function saveAccountNote() {
+    if(!state.accountsCanEdit){setStatus("Solo la cuenta dueña puede editar estos archivos.");return;}
+    const provider=XUPER_ACCOUNT_PROVIDERS.find(item=>item.id===state.accountSelectedProvider);
+    const editor=$("xcat-account-text");
+    if(!provider||!editor)return;
+    const button=root.querySelector("[data-account-save]");
+    if(button){button.disabled=true;button.textContent="Guardando…";}
+    try {
+      const token=await accountAuthToken();
+      const response=await fetch(ACCOUNT_NOTES_API+"/"+provider.id,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({text:editor.value})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"No se pudo guardar el archivo.");
+      state.accountNotes[provider.id]=data.note||{text:editor.value,updatedAt:new Date().toISOString()};
+      setStatus("Se guardó "+provider.file+" y ya está disponible para los demás usuarios.");
+      renderContentOnly();
+    } catch(error) {
+      setStatus(error&&error.message?error.message:"No se pudo guardar el archivo.");
+      if(button){button.disabled=false;button.textContent="Guardar texto";}
+    }
+  }
+
   async function loadCloudStreamPage(resetPage) {
     if(state.cloudStreamBusy)return;
     if(resetPage)state.cloudStreamPage=1;
@@ -1787,9 +1870,10 @@
       ["specials","✪","ESPECIALES","CATÁLOGOS"],
       ["free","☆","GRATIS","BIBLIOTECA"],
       ["mylist","♥","MI LISTA","BIBLIOTECA"],
-      ["cloudstream","⌕","EXPLORAR","BIBLIOTECA"]
+      ["cloudstream","⌕","EXPLORAR","BIBLIOTECA"],
+      ["accounts","▤","CUENTAS","BIBLIOTECA"]
     ];
-    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",search:"RESULTADOS"}[state.screen]||"XUPER TV";
+    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",search:"RESULTADOS"}[state.screen]||"XUPER TV";
     let currentGroup="";
     const nav=tabs.map(t=>{
       const label=t[3]!==currentGroup?'<div class="xcat-nav-group-label">'+t[3]+'</div>':"";
@@ -2767,6 +2851,9 @@ async function activateVideoFullscreen() {
         return;
       }
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.accountProvider){state.accountSelectedProvider=button.dataset.accountProvider;renderContentOnly();return;}
+      if(button.hasAttribute("data-account-refresh")){void loadAccountNotes();return;}
+      if(button.hasAttribute("data-account-save")){void saveAccountNote();return;}
       if(button.dataset.animeProviderSource!==undefined){
         state.animeProviderSource=button.dataset.animeProviderSource;
         renderContentOnly();
