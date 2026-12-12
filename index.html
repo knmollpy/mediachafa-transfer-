@@ -1139,7 +1139,7 @@ async function loadGoogleDriveStatus() {
       const status=$('#media-accounts-status');
       if(editor){
         editor.value=Object.prototype.hasOwnProperty.call(mediaSharedAccounts.drafts,selected.id)?mediaSharedAccounts.drafts[selected.id]:(note.text||'');
-        editor.readOnly=!mediaSharedAccounts.canEdit||mediaSharedAccounts.loading;
+        editor.readOnly=!mediaSharedAccounts.canEdit||mediaSharedAccounts.loading||mediaSharedAccounts.saving;
         editor.placeholder=mediaSharedAccounts.canEdit?'Escribí acá la información que querés compartir…':'Todavía no hay texto guardado.';
       }
       if(save){
