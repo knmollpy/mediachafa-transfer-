@@ -713,3 +713,102 @@ test("Xuper TV hides the global search and keeps search inside Anime", async ({ 
   await expect(page.locator("#xcat-anime-provider-search-form")).toBeVisible();
   await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
 });
+
+test("Anime conserva el catálogo guardado si los proveedores dejan de responder", async ({ page }) => {
+  let offline = false;
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.route("**/api/xupertv/anime**", async route => {
+    if (offline) {
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Proveedor de anime temporalmente fuera de servicio." })
+      });
+    }
+    const path = new URL(route.request().url()).searchParams.get("path") || "";
+    if (path.startsWith("/catalog/series/animeav1")) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ metas: [{
+          id: "cache-test",
+          type: "series",
+          name: "Anime guardado de prueba",
+          poster: "https://image.example.test/anime-cache.jpg"
+        }] })
+      });
+    }
+    if (path.startsWith("/catalog/")) {
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ metas: [] }) });
+    }
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Ruta no esperada." }) });
+  });
+  await page.route("https://pigamer37.alwaysdata.net/**", route =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Proveedor temporalmente no disponible." }) })
+  );
+
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  const card = page.locator('[data-open-item="series:anime-provider:animeav1:cache-test"]');
+  await expect(card).toBeVisible();
+  const cacheSaved = await page.evaluate(() => Boolean(localStorage.getItem("mediachafa-xupertv-anime-provider-v1")));
+  expect(cacheSaved).toBe(true);
+
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  offline = true;
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  await expect(card).toBeVisible();
+  await expect(page.locator("#xcat-content")).toContainText("No respondieron estos catálogos");
+  expect(pageErrors).toEqual([]);
+});
+
+test("Películas acepta identificadores YouTube válidos y conserva títulos ante una caída del feed", async ({ page }) => {
+  let feedOffline = false;
+  const videoId = "AbCdEfG1234";
+  const card = page.locator('[data-open-item="movie:licensed-youtube:' + videoId + '"]');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/xupertv/licensed-films", async route => {
+    if (feedOffline) {
+      return route.fulfill({
+        status: 502,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "No se pudieron consultar los feeds de películas." })
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [{
+          videoId,
+          title: "Película de prueba recuperada",
+          description: "Película completa en español.",
+          thumbnail: "https://image.example.test/movie-cache.jpg",
+          sourceName: "Canal de prueba",
+          publishedAt: "2026-12-11T12:00:00Z"
+        }],
+        count: 1,
+        errors: []
+      })
+    });
+  });
+
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  await expect(card).toBeVisible();
+  const cached = await page.evaluate(key => {
+    const saved = JSON.parse(localStorage.getItem(key) || "null");
+    return Boolean(saved && saved.items && saved.items.some(item => item.freeVideoId === "AbCdEfG1234"));
+  }, "mediachafa-xupertv-licensed-films-v1");
+  expect(cached).toBe(true);
+
+  feedOffline = true;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  await expect(card).toBeVisible();
+});
+
