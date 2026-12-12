@@ -687,11 +687,9 @@ test("Anime search filters Baki and Dragon Ball correctly and preserves the mobi
   await expect(page.locator("#xcat-anime-results")).not.toContainText("Digimon Adventure");
   expect(requests.drStone).toBe(5);
 
-  // The header search also queries the five anime catalogs without rebuilding the inline input.
-  await page.locator("#xcat-search").fill("Baki");
-  await expect(results).toHaveCount(1);
-  await expect(results.first()).toContainText("Baki Hanma");
-  await expect(page.locator("#xcat-anime-provider-query")).toHaveValue("Baki");
+  // The global header search is removed; the category-specific search stays mounted.
+  await expect(page.locator("#xcat-search")).toHaveCount(0);
+  await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
   expect(await page.evaluate(() =>
     document.querySelector("#xcat-anime-provider-query") === window.__xuperAnimeSearchInput
   )).toBe(true);
@@ -704,22 +702,14 @@ test("Anime search filters Baki and Dragon Ball correctly and preserves the mobi
   expect(pageErrors).toEqual([]);
 });
 
-test("global Xuper TV search shows matching titles while typing without a search-button click", async ({ page }) => {
-  await page.route("https://v3-cinemeta.strem.io/**", route =>
-    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ metas: [] }) })
-  );
+test("Xuper TV hides the global search and keeps search inside Anime", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openXuperTV(page);
 
-  const search = page.locator("#xcat-search");
-  const suggestions = page.locator("#xcat-search-suggestions");
-  await search.fill("dr ston");
+  await expect(page.locator("#xcat-search")).toHaveCount(0);
+  await expect(page.locator("#xcat-search-suggestions")).toHaveCount(0);
 
-  await expect(suggestions).toBeVisible();
-  await expect(suggestions.locator("[data-search-suggestion]")).toContainText("Dr. STONE");
-  await expect(suggestions.locator("[data-search-suggestion]").first()).toContainText("ANIME");
-  await suggestions.locator("[data-search-suggestion]").first().click();
-
-  await expect(page.locator("#xcat-detail")).toBeVisible();
-  await expect(page.locator("#xcat-detail")).toContainText("Dr. STONE");
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  await expect(page.locator("#xcat-anime-provider-search-form")).toBeVisible();
+  await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
 });
