@@ -14,17 +14,52 @@ const SOURCES = [
 ];
 
 const CACHE_SECONDS = 1800;
+const STALE_CACHE_SECONDS = 7 * 24 * 60 * 60;
 const MAX_PER_SOURCE = 15;
+const MAX_TOTAL_ITEMS = 100;
 
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=" + CACHE_SECONDS,
-      "X-Content-Type-Options": "nosniff"
-    }
+function json(data, status = 200, extraHeaders = {}) {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "public, max-age=0, s-maxage=" + CACHE_SECONDS,
+    "X-Content-Type-Options": "nosniff"
   });
+  for (const [name, value] of Object.entries(extraHeaders)) headers.set(name, value);
+  return new Response(JSON.stringify(data), { status, headers });
+}
+
+function makeCacheKey(request) {
+  const origin = new URL(request.url).origin;
+  return new Request(new URL("/_xuper-cache/licensed-films", origin).href, { method: "GET" });
+}
+
+async function readCatalogCache(cache, key) {
+  if (!cache || !key) return null;
+  try {
+    const response = await cache.match(key);
+    if (!response) return null;
+    const savedAt = Number(response.headers.get("X-Xuper-Cached-At") || 0);
+    if (!savedAt) return null;
+    const ageSeconds = Math.max(0, (Date.now() - savedAt) / 1000);
+    if (ageSeconds > STALE_CACHE_SECONDS) return null;
+    return { data: await response.json(), stale: ageSeconds > CACHE_SECONDS };
+  } catch {
+    return null;
+  }
+}
+
+async function writeCatalogCache(cache, key, data) {
+  if (!cache || !key || !data || !Array.isArray(data.items) || !data.items.length) return;
+  try {
+    const headers = new Headers({
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=" + STALE_CACHE_SECONDS,
+      "X-Xuper-Cached-At": String(Date.now())
+    });
+    await cache.put(key, new Response(JSON.stringify(data), { status: 200, headers }));
+  } catch {
+    // El caché es opcional: un fallo de caché no debe interrumpir el catálogo.
+  }
 }
 
 function decodeXml(value) {
@@ -107,21 +142,66 @@ async function loadSource(source) {
   return parseFeed(xml, source);
 }
 
-export async function onRequestGet() {
+export async function onRequestGet({ request }) {
+  let cache = null;
+  let cacheKey = null;
+  let cached = null;
+  try {
+    cache = caches.default;
+    cacheKey = makeCacheKey(request);
+    cached = await readCatalogCache(cache, cacheKey);
+  } catch {
+    cache = null;
+    cacheKey = null;
+  }
+
+  if (cached && !cached.stale) {
+    return json(cached.data, 200, { "X-Xuper-Catalog-Cache": "hit" });
+  }
+
   const results = await Promise.allSettled(SOURCES.map(loadSource));
-  const items = [];
+  const freshItems = [];
   const errors = [];
   for (let index = 0; index < results.length; index += 1) {
     const result = results[index];
-    if (result.status === "fulfilled") items.push(...result.value);
+    if (result.status === "fulfilled") freshItems.push(...result.value);
     else errors.push(String(result.reason && result.reason.message || result.reason || SOURCES[index].name));
   }
-  const unique = Array.from(new Map(items.map(item => [item.videoId, item])).values())
-    .sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0));
-  return json({
+
+  // Mezclar la última respuesta válida con los feeds actuales: una fuente caída
+  // no debe borrar películas que ya estaban disponibles.
+  const byVideoId = new Map();
+  const cachedItems = cached && cached.data && Array.isArray(cached.data.items) ? cached.data.items : [];
+  for (const item of cachedItems) {
+    if (item && /^[-_a-zA-Z0-9]{11}$/.test(String(item.videoId || ""))) {
+      byVideoId.set(String(item.videoId), item);
+    }
+  }
+  for (const item of freshItems) {
+    if (item && /^[-_a-zA-Z0-9]{11}$/.test(String(item.videoId || ""))) {
+      byVideoId.set(String(item.videoId), item);
+    }
+  }
+  const unique = Array.from(byVideoId.values())
+    .sort((a, b) => Date.parse(b.publishedAt || 0) - Date.parse(a.publishedAt || 0))
+    .slice(0, MAX_TOTAL_ITEMS);
+
+  const payload = {
     items: unique,
     count: unique.length,
     sources: SOURCES.map(source => ({ name: source.name, url: source.url })),
-    errors
-  }, unique.length || !errors.length ? 200 : 502);
+    errors,
+    stale: Boolean(errors.length && !freshItems.length && cachedItems.length)
+  };
+
+  // No renovar la antigüedad de una respuesta vieja cuando ambos feeds fallan.
+  if (cache && cacheKey && unique.length && (!errors.length || freshItems.length)) {
+    await writeCatalogCache(cache, cacheKey, payload);
+  }
+
+  // La API responde con JSON incluso cuando los feeds están caídos para que el
+  // cliente conserve el catálogo anterior y pueda mostrar el botón de reintento.
+  return json(payload, 200, {
+    "X-Xuper-Catalog-Cache": payload.stale ? "stale" : (freshItems.length ? "refreshed" : "fallback")
+  });
 }

@@ -601,3 +601,214 @@ test("RepelisPlus mantiene dentro del reproductor las fichas sin iframe directo"
   expect(page.url()).not.toContain("ads.example.test");
   expect(popupCount).toBe(0);
 });
+
+
+test("Anime search filters Baki and Dragon Ball correctly and preserves the mobile search control", async ({ page }) => {
+  const pageErrors = [];
+  const requests = { baki: 0, dragonBall: 0, drStone: 0 };
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.route("**/api/xupertv/anime**", async route => {
+    const rawPath = new URL(route.request().url()).searchParams.get("path") || "";
+    const path = decodeURIComponent(rawPath);
+    const provider = path.split("/")[3] || "";
+    let metas = [];
+
+    if (path.includes("search=Baki")) {
+      requests.baki++;
+      if (provider === "animeav1") {
+        metas = [
+          { id: "baki-test", type: "series", name: "Baki Hanma", poster: "" },
+          { id: "wrong-baki-test", type: "series", name: "One Piece", poster: "" }
+        ];
+      }
+    } else if (path.includes("search=Dragon Ball")) {
+      requests.dragonBall++;
+      if (provider === "henaojara") {
+        metas = [
+          { id: "dragon-ball-test", type: "series", name: "Dragon Ball Z Kai", poster: "" },
+          { id: "wrong-dragon-test", type: "series", name: "Naruto Shippuden", poster: "" }
+        ];
+      }
+    } else if (path.includes("search=Dr. STONE")) {
+      requests.drStone++;
+    }
+
+    if (path.startsWith("/catalog/")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ metas })
+      });
+    }
+    return route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Ruta de prueba no esperada." })
+    });
+  });
+
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
+  await expect(page.locator("#xcat-anime-provider-status")).toHaveText("");
+
+  await page.evaluate(() => {
+    window.__xuperAnimeSearchInput = document.querySelector("#xcat-anime-provider-query");
+  });
+  const queryInput = page.locator("#xcat-anime-provider-query");
+  const results = page.locator("#xcat-anime-results [data-open-item]");
+
+  await queryInput.fill("Baki");
+  await page.locator("#xcat-anime-provider-search-form button[type=submit]").click();
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Baki Hanma");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("One Piece");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Dr. STONE");
+  expect(requests.baki).toBe(5);
+  expect(await page.evaluate(() =>
+    document.querySelector("#xcat-anime-provider-query") === window.__xuperAnimeSearchInput
+  )).toBe(true);
+
+  await page.locator("#xcat-anime-provider-query").fill("Dragon Ball");
+  await page.locator("#xcat-anime-provider-search-form button[type=submit]").click();
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Dragon Ball Z Kai");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Naruto Shippuden");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Baki Hanma");
+  expect(requests.dragonBall).toBe(5);
+
+  // The twelve built-in episodes remain available, but only when their title matches.
+  await page.locator("#xcat-anime-provider-query").fill("Dr. STONE");
+  await page.locator("#xcat-anime-provider-search-form button[type=submit]").click();
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Dr. STONE");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Digimon Adventure");
+  expect(requests.drStone).toBe(5);
+
+  // The global header search is removed; the category-specific search stays mounted.
+  await expect(page.locator("#xcat-search")).toHaveCount(0);
+  await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
+  expect(await page.evaluate(() =>
+    document.querySelector("#xcat-anime-provider-query") === window.__xuperAnimeSearchInput
+  )).toBe(true);
+
+  const shellHeight = await page.locator(".xcat-tv-layout").evaluate(node =>
+    Math.round(node.getBoundingClientRect().height)
+  );
+  const viewportHeight = await page.evaluate(() => window.innerHeight);
+  expect(Math.abs(shellHeight - viewportHeight)).toBeLessThanOrEqual(2);
+  expect(pageErrors).toEqual([]);
+});
+
+test("Xuper TV hides the global search and keeps search inside Anime", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openXuperTV(page);
+
+  await expect(page.locator("#xcat-search")).toHaveCount(0);
+  await expect(page.locator("#xcat-search-suggestions")).toHaveCount(0);
+
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  await expect(page.locator("#xcat-anime-provider-search-form")).toBeVisible();
+  await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
+});
+
+test("Anime conserva el catálogo guardado si los proveedores dejan de responder", async ({ page }) => {
+  let offline = false;
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.route("**/api/xupertv/anime**", async route => {
+    if (offline) {
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Proveedor de anime temporalmente fuera de servicio." })
+      });
+    }
+    const path = new URL(route.request().url()).searchParams.get("path") || "";
+    if (path.startsWith("/catalog/series/animeav1")) {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ metas: [{
+          id: "cache-test",
+          type: "series",
+          name: "Anime guardado de prueba",
+          poster: "https://image.example.test/anime-cache.jpg"
+        }] })
+      });
+    }
+    if (path.startsWith("/catalog/")) {
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ metas: [] }) });
+    }
+    return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "Ruta no esperada." }) });
+  });
+  await page.route("https://pigamer37.alwaysdata.net/**", route =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Proveedor temporalmente no disponible." }) })
+  );
+
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  const card = page.locator('[data-open-item="series:anime-provider:animeav1:cache-test"]');
+  await expect(card).toBeVisible();
+  const cacheSaved = await page.evaluate(() => Boolean(localStorage.getItem("mediachafa-xupertv-anime-provider-v1")));
+  expect(cacheSaved).toBe(true);
+
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  offline = true;
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  await expect(card).toBeVisible();
+  await expect(page.locator("#xcat-content")).toContainText("No respondieron estos catálogos");
+  expect(pageErrors).toEqual([]);
+});
+
+test("Películas acepta identificadores YouTube válidos y conserva títulos ante una caída del feed", async ({ page }) => {
+  let feedOffline = false;
+  const videoId = "AbCdEfG1234";
+  const card = page.locator('[data-open-item="movie:licensed-youtube:' + videoId + '"]');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/api/xupertv/licensed-films", async route => {
+    if (feedOffline) {
+      return route.fulfill({
+        status: 502,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "No se pudieron consultar los feeds de películas." })
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [{
+          videoId,
+          title: "Película de prueba recuperada",
+          description: "Película completa en español.",
+          thumbnail: "https://image.example.test/movie-cache.jpg",
+          sourceName: "Canal de prueba",
+          publishedAt: "2026-12-11T12:00:00Z"
+        }],
+        count: 1,
+        errors: []
+      })
+    });
+  });
+
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  await expect(card).toBeVisible();
+  const cached = await page.evaluate(key => {
+    const saved = JSON.parse(localStorage.getItem(key) || "null");
+    return Boolean(saved && saved.items && saved.items.some(item => item.freeVideoId === "AbCdEfG1234"));
+  }, "mediachafa-xupertv-licensed-films-v1");
+  expect(cached).toBe(true);
+
+  feedOffline = true;
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  await expect(card).toBeVisible();
+});
+
