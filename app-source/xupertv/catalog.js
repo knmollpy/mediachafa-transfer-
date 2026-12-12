@@ -1241,9 +1241,9 @@
       status.textContent=state.animeProviderBusy
         ?"Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…"
         :(state.animeProviderError||"");
-      state.searchSuggestionsLoading=state.animeProviderBusy;
+    }
+    state.searchSuggestionsLoading=state.animeProviderBusy;
     renderSearchSuggestions(state.animeProviderQuery);
-  }
   }
 
   function renderLive() { return ""; }
