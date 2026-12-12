@@ -5086,3 +5086,33 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-search-autocomplete{max-width:none!important;min-width:0!important;flex:1 1 auto!important}
   #xupertv-root .xcat-search-suggestions{max-height:min(58vh,380px)}
 }
+
+
+/* Keep the autocomplete wrapper aligned with the legacy fixed mobile search field. */
+@media(max-width:760px){
+  #xupertv-root .xcat-fcz-tools .xcat-search-autocomplete{
+    position:fixed!important;
+    top:142px!important;
+    left:7px!important;
+    right:auto!important;
+    display:block!important;
+    width:min(588px,calc(100vw - 14px))!important;
+    max-width:none!important;
+    min-width:0!important;
+    z-index:56!important;
+  }
+  #xupertv-root .xcat-fcz-tools .xcat-search-autocomplete .xcat-search-wrap{
+    position:relative!important;
+    inset:auto!important;
+    width:100%!important;
+    height:63px!important;
+    margin:0!important;
+  }
+}
+@media(max-width:620px){
+  #xupertv-root .xcat-fcz-tools .xcat-search-autocomplete{top:106px!important}
+  #xupertv-root .xcat-fcz-tools .xcat-search-autocomplete .xcat-search-wrap{
+    height:48px!important;
+    padding:0 12px!important;
+  }
+}
