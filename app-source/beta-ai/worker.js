@@ -1827,7 +1827,7 @@ function removeSharedAccountBlock(sourceText, candidateText) {
   const startsAtRecord = !before.trim() || /\n[ \t]*\n$/.test(before);
   const endsAtRecord = !after.trim() || /^\n[ \t]*\n/.test(after);
   if (!startsAtRecord || !endsAtRecord) return null;
-  if (!before.trim() && !after.trim() && (source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi) || []).length > 1) return null;
+  if (!before.trim() && !after.trim() && (source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || []).length > 1) return null;
   const left = before.replace(/\n[ \t]*\n$/, "").trimEnd();
   const right = after.replace(/^\n[ \t]*\n/, "").trimStart();
   const remaining = [left, right].filter(Boolean).join("\n\n");
@@ -2009,7 +2009,7 @@ async function sharedAccountsGeminiChat(request, env, origin) {
   if (decision.removeProvider || decision.removeEntry) {
     const provider = providers.find(item => item.id === decision.removeProvider);
     if (!removalRequested) {
-      answer += "\n\nNo modifiqué el archivo porque el mensaje no pidió retirar una cuenta que no funciona.";
+      answer += "\n\nNo eliminé nada porque no pude identificar con certeza una entrada para retirar.";
     } else if (accountData.canEdit !== true) {
       answer += "\n\nPuedo identificarla, pero solamente la cuenta dueña nxmollpy puede eliminar entradas del catálogo.";
     } else if (!provider || !decision.removeEntry) {
