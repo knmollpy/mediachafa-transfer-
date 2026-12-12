@@ -278,6 +278,24 @@
     :root[data-theme="dark"] .media-accounts-access{background:#202f25}
     :root[data-theme="dark"] #media-accounts-text{background:#152019;border-color:#3b5042;color:#e7eee9}
     @media(max-width:700px){.media-accounts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.media-accounts-card{min-height:116px}.media-accounts-editor{padding:13px}#media-accounts-text{min-height:230px}.media-accounts-actions{align-items:stretch;flex-direction:column}.media-accounts-actions .add-btn{width:100%}}
+    .media-accounts-ai{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--paper)}
+    .media-accounts-ai-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+    .media-accounts-ai-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(135deg,#4285f4,#9b72cb 55%,#f4b400);color:#fff;font-size:18px;font-weight:900}
+    .media-accounts-ai-head h3{margin:0;color:var(--ink);font:750 16px Manrope,sans-serif}
+    .media-accounts-ai-head small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+    .media-accounts-ai-messages{display:flex;flex-direction:column;gap:9px;max-height:340px;min-height:110px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:11px;background:var(--wash)}
+    .media-accounts-ai-message{max-width:94%;padding:10px 12px;border-radius:11px;color:var(--ink);font-size:12px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+    .media-accounts-ai-message.assistant{align-self:flex-start;background:var(--paper);border:1px solid var(--line)}
+    .media-accounts-ai-message.user{align-self:flex-end;background:var(--mint);border:1px solid #27895732}
+    .media-accounts-ai-message strong{display:block;margin-bottom:3px;font-size:10px;letter-spacing:.2px;color:var(--muted)}
+    .media-accounts-ai-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px;margin-top:10px}
+    #media-accounts-ai-input{width:100%;min-height:48px;max-height:130px;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:10px;outline:0;background:var(--wash);color:var(--ink);font:13px/1.45 inherit}
+    #media-accounts-ai-input:focus{border-color:#6299db;box-shadow:0 0 0 3px #4285f421}
+    #media-accounts-ai-send{min-height:46px;padding:0 18px}
+    .media-accounts-ai-privacy{margin:9px 0 0;color:var(--muted);font-size:10px;line-height:1.5}
+    :root[data-theme="dark"] .media-accounts-ai{background:#17231b;border-color:#3b5042}
+    :root[data-theme="dark"] .media-accounts-ai-message.user{background:#263a2c}
+    @media(max-width:700px){.media-accounts-ai{padding:12px}.media-accounts-ai-form{grid-template-columns:1fr}.media-accounts-ai-form button{width:100%}.media-accounts-ai-messages{max-height:300px}}
 
   </style>
   <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=64-cuentas-editor">
@@ -384,6 +402,20 @@
           <textarea id="media-accounts-text" maxlength="15000" spellcheck="true" aria-label="Texto compartido de la plataforma" placeholder="Cargando texto…"></textarea>
           <p class="media-accounts-permission" id="media-accounts-permission">Los textos se comparten con el apartado Cuentas de Xuper TV.</p>
           <div class="media-accounts-actions"><span id="media-accounts-save-hint">Los cambios se guardan en el mismo archivo compartido.</span><button class="add-btn" id="media-accounts-save" type="button">Guardar texto</button></div>
+        </section>
+        <section class="media-accounts-ai" aria-labelledby="media-accounts-ai-title">
+          <header class="media-accounts-ai-head">
+            <span class="media-accounts-ai-mark" aria-hidden="true">✦</span>
+            <div><h3 id="media-accounts-ai-title">Gemini · Asistente de cuentas</h3><small>Consulta Crunchyroll, Netflix, HBO Max y Prime Video</small></div>
+          </header>
+          <div class="media-accounts-ai-messages" id="media-accounts-ai-messages" role="log" aria-live="polite">
+            <div class="media-accounts-ai-message assistant"><strong>Gemini</strong>Hola. Puedo buscar en los cuatro TXT y pasarte el usuario/Gmail y la contraseña que estén guardados. También puedo retirar una cuenta que no funcione cuando nxmollpy lo pida.</div>
+          </div>
+          <form class="media-accounts-ai-form" id="media-accounts-ai-form">
+            <textarea id="media-accounts-ai-input" rows="2" maxlength="1600" placeholder="Ej.: Pasame una cuenta de Netflix…" aria-label="Mensaje para Gemini" required></textarea>
+            <button class="add-btn" id="media-accounts-ai-send" type="submit">Enviar</button>
+          </form>
+          <p class="media-accounts-ai-privacy">Para responder, los cuatro TXT completos se envían a Google Gemini. Solo usuarios habilitados en Cuentas pueden consultar; únicamente nxmollpy puede editar o borrar. Para que Gemini retire una cuenta con seguridad, separá cada cuenta en un bloque y dejá una línea en blanco entre una y otra.</p>
         </section>
       </section>
       <section class="content hidden" id="notes-panel" aria-labelledby="notes-title"><div class="content-head"><div><div class="content-title" id="notes-title">Notas rápidas</div><p class="notes-subtitle">Guardá textos y copialos cuando los necesites.</p></div><div class="notes-head-actions"><button class="secondary" id="notes-copy-all" type="button">Copiar todas</button><button class="primary notes-new" id="notes-new" type="button">+ Nueva nota</button></div></div><div class="notes-compose"><input class="field" id="notes-title-input" type="text" maxlength="80" placeholder="Título (opcional)"><textarea class="field" id="notes-body-input" rows="4" maxlength="20000" placeholder="Escribí o pegá tu texto acá…"></textarea><div class="notes-compose-foot"><span id="notes-editor-status">Las notas se guardan automáticamente al tocar Guardar.</span><div><button class="secondary hidden" id="notes-cancel" type="button">Cancelar</button><button class="primary" id="notes-save" type="button">Guardar nota</button></div></div></div><div class="notes-tools"><input class="field" id="notes-search" type="search" placeholder="Buscar en tus notas…"><span id="notes-count">0 notas</span></div><div id="notes-list" class="notes-list"><div class="notice">Todavía no guardaste notas.</div></div></section>
@@ -1220,6 +1252,69 @@ async function loadGoogleDriveStatus() {
       mediaSharedAccounts.selected=card.dataset.mediaAccountProvider;
       renderMediaSharedAccounts();
     });
+    // Chat de Gemini para consultar los cuatro TXT compartidos de Cuentas.
+    const MEDIA_SHARED_ACCOUNTS_AI_API = 'https://mediachafa-beta-ai.nxmollpy.workers.dev/accounts-chat';
+    const mediaSharedAccountsChat = {history:[],busy:false};
+    const mediaAccountsAiMessages = $('#media-accounts-ai-messages');
+    function appendMediaAccountsAiMessage(role,text) {
+      const item=document.createElement('div');
+      item.className='media-accounts-ai-message '+(role==='user'?'user':'assistant');
+      const label=document.createElement('strong');
+      label.textContent=role==='user'?'Vos':'Gemini';
+      const body=document.createElement('span');
+      body.textContent=String(text||'');
+      item.append(label,body);
+      mediaAccountsAiMessages.append(item);
+      mediaAccountsAiMessages.scrollTop=mediaAccountsAiMessages.scrollHeight;
+    }
+    async function sendMediaAccountsAiMessage(event) {
+      event?.preventDefault();
+      const input=$('#media-accounts-ai-input');
+      const button=$('#media-accounts-ai-send');
+      const message=input?.value.trim()||'';
+      if(!message||mediaSharedAccountsChat.busy)return;
+      mediaSharedAccountsChat.busy=true;
+      appendMediaAccountsAiMessage('user',message);
+      input.value='';
+      input.disabled=true;
+      button.disabled=true;
+      button.textContent='Consultando…';
+      try{
+        const token=await mediaSharedAccountsToken();
+        const response=await fetch(MEDIA_SHARED_ACCOUNTS_AI_API,{
+          method:'POST',
+          headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},
+          body:JSON.stringify({question:message,history:mediaSharedAccountsChat.history.slice(-8)}),
+          cache:'no-store'
+        });
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'Gemini no pudo responder a la consulta.');
+        const answer=String(data.answer||'Gemini no devolvió una respuesta.');
+        mediaSharedAccountsChat.history.push({role:'user',content:message},{role:'assistant',content:answer});
+        mediaSharedAccountsChat.history=mediaSharedAccountsChat.history.slice(-8);
+        appendMediaAccountsAiMessage('assistant',answer);
+        if(data.removedProvider){
+          const provider=MEDIA_SHARED_ACCOUNT_PROVIDERS.find(item=>item.id===data.removedProvider);
+          await loadMediaSharedAccounts();
+          mediaSharedAccounts.status='Gemini retiró una cuenta de '+(provider?.name||'la lista')+'. El TXT compartido se actualizó también en Xuper TV.';
+          mediaSharedAccounts.error=false;
+          renderMediaSharedAccounts();
+        }
+      }catch(error){
+        appendMediaAccountsAiMessage('assistant',error?.message||'No se pudo conectar con Gemini. Probá otra vez.');
+      }finally{
+        mediaSharedAccountsChat.busy=false;
+        input.disabled=false;
+        button.disabled=false;
+        button.textContent='Enviar';
+        input.focus();
+      }
+    }
+    $('#media-accounts-ai-form').addEventListener('submit',sendMediaAccountsAiMessage);
+    $('#media-accounts-ai-input').addEventListener('keydown',event=>{
+      if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();$('#media-accounts-ai-form').requestSubmit();}
+    });
+
     $('#media-accounts-text').addEventListener('input',event=>{
       if(!mediaSharedAccounts.canEdit)return;
       mediaSharedAccounts.drafts[mediaSharedAccounts.selected]=event.target.value;
