@@ -1077,7 +1077,7 @@
     const query=norm(state.query);
     return items.filter(item=>{
       const favOk=screen!=="mylist"||state.favorites.has(itemKey(item));
-      const searchOk=!query||titleMatchesQuery(item.title,query);
+      const searchOk=!query||(screen==="anime"?titleMatchesQuery(item.title,query):norm(item.title).includes(query)||norm(item.synopsis).includes(query));
       const genreOk=state.genre==="all"||(screen==="anime"&&item.animeProvider&&state.animeProviderGenreApplied)||(item.genres||[]).some(g=>norm(g)===norm(state.genre));
       return hasPlayableSource(item)&&favOk&&searchOk&&genreOk;
     });
