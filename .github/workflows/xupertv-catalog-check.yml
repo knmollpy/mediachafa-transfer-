@@ -5,6 +5,8 @@ on:
     paths:
       - "index.html"
       - "app-source/xupertv/**"
+      - "functions/api/xupertv/anime.js"
+      - "functions/api/xupertv/licensed-films.js"
       - "app-source/e2e/xupertv-catalog.spec.js"
       - ".github/workflows/xupertv-catalog-check.yml"
   push:
@@ -12,6 +14,8 @@ on:
     paths:
       - "index.html"
       - "app-source/xupertv/**"
+      - "functions/api/xupertv/anime.js"
+      - "functions/api/xupertv/licensed-films.js"
       - "app-source/e2e/xupertv-catalog.spec.js"
       - ".github/workflows/xupertv-catalog-check.yml"
 
@@ -27,6 +31,8 @@ jobs:
         run: |
           node --check app-source/xupertv/tv.js
           node --check app-source/xupertv/catalog.js
+          node --check functions/api/xupertv/anime.js
+          node --check functions/api/xupertv/licensed-films.js
 
   mobile-smoke:
     runs-on: ubuntu-latest
