@@ -973,7 +973,46 @@ export default {
           const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider, "json");
           return [provider, stored && typeof stored.text === "string" ? stored : { text: "", updatedAt: null }];
         }));
-        return json({ accounts: Object.fromEntries(pairs), canEdit: owner });
+        return json({ accounts: Object.fromEntries(pairs), canEdit: owner, canRemove: true });
+      }
+      if (isAccountNoteRoute && request.method === "POST") {
+        const session = await getUser(request, env);
+        if (!session) return json({ error: "Iniciá sesión para pedir que Gemini retire una cuenta." }, 401);
+        const owner = await isOwner(session, env);
+        if (!owner && !await isRegisteredCollaborator(session, env)) {
+          return json({ error: "Solo las cuentas registradas de MediaChafa pueden pedir retiros a Gemini." }, 403);
+        }
+        if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
+        const segments = url.pathname.split("/").filter(Boolean);
+        const provider = segments.length === 3 && segments[2] === "remove" ? segments[1] : "";
+        if (!accountNoteProviders.includes(provider)) return json({ error: "Servicio no válido." }, 404);
+        const input = await request.json().catch(() => null);
+        if (!input || typeof input.entry !== "string") return json({ error: "No se recibió una cuenta válida para retirar." }, 400);
+        const candidate = input.entry.replace(/\r\n/g, "\n").trim();
+        if (!candidate || candidate.length > 5000) return json({ error: "La entrada a retirar está vacía o es demasiado larga." }, 400);
+        const emailCount = (candidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || []).length;
+        if (emailCount > 1) return json({ error: "La solicitud contiene más de una cuenta. Gemini solo puede retirar una entrada por vez." }, 400);
+
+        const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider, "json");
+        const source = String(stored && typeof stored.text === "string" ? stored.text : "").replace(/\r\n/g, "\n");
+        const start = source.indexOf(candidate);
+        if (start < 0 || source.indexOf(candidate, start + candidate.length) >= 0) {
+          return json({ error: "No encontré una coincidencia única y exacta en el TXT. No se borró nada." }, 409);
+        }
+        const before = source.slice(0, start);
+        const after = source.slice(start + candidate.length);
+        const startsAtRecord = !before.trim() || /\n[ \t]*\n$/.test(before);
+        const endsAtRecord = !after.trim() || /^\n[ \t]*\n/.test(after);
+        if (!startsAtRecord || !endsAtRecord) {
+          return json({ error: "La entrada no coincide con un bloque completo del TXT. No se borró nada." }, 409);
+        }
+        const left = before.replace(/\n[ \t]*\n$/, "").trimEnd();
+        const right = after.replace(/^\n[ \t]*\n/, "").trimStart();
+        const remaining = [left, right].filter(Boolean).join("\n\n");
+        const updatedText = remaining ? remaining + (/\n$/.test(source) ? "\n" : "") : "";
+        const note = { text: updatedText, updatedAt: new Date().toISOString() };
+        await env.GOOGLE_OAUTH_STORE.put("xuper-account-note:" + provider, JSON.stringify(note));
+        return json({ ok: true, provider, note, removed: true });
       }
       if (isAccountNoteRoute && request.method === "PUT") {
         const session = await getUser(request, env);
