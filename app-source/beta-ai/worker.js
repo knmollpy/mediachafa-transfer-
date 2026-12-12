@@ -1862,6 +1862,7 @@ function sharedAccountServiceInText(value) {
   if (/\bnetflix\b/.test(text)) return "netflix";
   if (/\bhbo(?:\s*max)?\b/.test(text)) return "hbomax";
   if (/\b(?:prime\s*video|amazon\s*prime|prime)\b/.test(text)) return "primevideo";
+  if (/\bparamount(?:\s*\+|\s*plus)?\b/.test(text)) return "paramountplus";
   return "";
 }
 
@@ -1898,7 +1899,7 @@ function requestedSharedAccountCount(question) {
   const askPrefix = "\\b(?:pasame|pasa(?:me)?|pasas|dame|da(?:me)?|manda(?:me)?|enviame|quiero|necesito|buscame|busca|conseguime|consegui)\\s+(?:solo\\s+|solamente\\s+)?";
   let match = text.match(new RegExp(askPrefix + quantity + "\\b"));
   if (!match) match = text.match(new RegExp("\\b(?:solo|solamente)\\s+" + quantity + "\\b"));
-  if (!match) match = text.match(new RegExp("\\b" + quantity + "\\s+(?:cuentas?|de\\s+(?:crunchyroll|crunchy|netflix|hbo|prime))\\b"));
+  if (!match) match = text.match(new RegExp("\\b" + quantity + "\\s+(?:cuentas?|de\\s+(?:crunchyroll|crunchy|netflix|hbo|prime|paramount))\\b"));
   if (!match) return 1;
   const raw = match[1];
   const amount = words[raw] || Number(raw);
@@ -2042,7 +2043,8 @@ async function sharedAccountsGeminiChat(request, env, origin) {
     { id: "crunchyroll", name: "Crunchyroll", file: "crunchyroll.txt" },
     { id: "netflix", name: "Netflix", file: "netflix.txt" },
     { id: "hbomax", name: "HBO Max", file: "hbomax.txt" },
-    { id: "primevideo", name: "Prime Video", file: "primevideo.txt" }
+    { id: "primevideo", name: "Prime Video", file: "primevideo.txt" },
+    { id: "paramountplus", name: "Paramount+", file: "paramountplus.txt" }
   ];
   const historyItems = Array.isArray(payload.history)
     ? payload.history.slice(-8).filter(item =>
@@ -2058,7 +2060,7 @@ async function sharedAccountsGeminiChat(request, env, origin) {
   const countRequested = isSharedAccountCountQuestion(question);
 
   if (!requestedProvider && removalRequested) {
-    return json({ answer: "¿De qué servicio querés retirar la cuenta: Crunchyroll, Netflix, HBO Max o Prime Video? Decime también cuál es para no quitar una entrada equivocada.", removedProvider: "", ownerCanEdit: accountData.canEdit === true }, 200, origin);
+    return json({ answer: "¿De qué servicio querés retirar la cuenta: Crunchyroll, Netflix, HBO Max, Prime Video o Paramount+? Decime también cuál es para no quitar una entrada equivocada.", removedProvider: "", ownerCanEdit: accountData.canEdit === true }, 200, origin);
   }
 
   if (!requestedProvider && countRequested && !retrievalRequested) {
@@ -2069,7 +2071,7 @@ async function sharedAccountsGeminiChat(request, env, origin) {
     const total = counts.reduce((sum, item) => sum + item.count, 0);
     const summary = counts.map(item => item.name + ": " + item.count).join(" · ");
     return json({
-      answer: "Hay " + total + " cuenta(s) en total en los cuatro catálogos. " + summary + ".",
+      answer: "Hay " + total + " cuenta(s) en total en los cinco catálogos. " + summary + ".",
       removedProvider: "",
       model: "Gemini · recuento del catálogo",
       ownerCanEdit: accountData.canEdit === true
@@ -2085,7 +2087,7 @@ async function sharedAccountsGeminiChat(request, env, origin) {
     const selected = available.slice(0, requestedCount);
     if (!selected.length) {
       return json({
-        answer: "No encontré cuentas disponibles en ninguno de los cuatro TXT.",
+        answer: "No encontré cuentas disponibles en ninguno de los cinco TXT.",
         removedProvider: "",
         model: "Gemini · selección del catálogo",
         ownerCanEdit: accountData.canEdit === true
