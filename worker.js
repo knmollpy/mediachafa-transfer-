@@ -964,14 +964,15 @@ export default {
       // Every registered MediaChafa account can read the shared TXT catalogs.
       // Full TXT replacement stays owner-only; account removal requires a valid
       // registered account and an exact, unique full-block match.
-      const accountNoteProviders = ["crunchyroll", "netflix", "hbomax", "primevideo"];
+      const accountNoteProviders = ["crunchyroll", "netflix", "hbomax", "primevideo", "paramountplus"];
       const isAccountNoteRoute = url.pathname.startsWith("/accounts/");
       if (url.pathname === "/accounts" && request.method === "GET") {
         const session = await getUser(request, env);
         if (!session) return json({ error: "Iniciá sesión para ver las cuentas compartidas." }, 401);
         if (!session.user?.id || session.user.is_anonymous) return json({ error: "Usá una cuenta registrada de MediaChafa para consultar Cuentas." }, 403);
+        // A verified, non-anonymous Supabase session is sufficient for shared read access.
+        // Do not require a media_users collaborator row: ordinary registered users are readers too.
         const owner = await isOwner(session, env);
-        if (!owner && !await isRegisteredMediaChafaUser(session, env)) return json({ error: "Tu cuenta no está registrada en MediaChafa y no puede consultar Cuentas." }, 403);
         if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
         const pairs = await Promise.all(accountNoteProviders.map(async provider => {
           const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider, "json");
@@ -985,10 +986,7 @@ export default {
         if (!session.user?.id || session.user.is_anonymous) {
           return json({ error: "Usá una cuenta registrada de MediaChafa para pedir retiros a Gemini." }, 403);
         }
-        const owner = await isOwner(session, env);
-        if (!owner && !await isRegisteredMediaChafaUser(session, env)) {
-          return json({ error: "Tu cuenta no está registrada en MediaChafa y no puede pedir retiros." }, 403);
-        }
+        // Any verified, non-anonymous MediaChafa session may request one exact account removal.
         if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
         const segments = url.pathname.split("/").filter(Boolean);
         const provider = segments.length === 3 && segments[2] === "remove" ? segments[1] : "";
