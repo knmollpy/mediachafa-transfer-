@@ -703,3 +703,23 @@ test("Anime search filters Baki and Dragon Ball correctly and preserves the mobi
   expect(Math.abs(shellHeight - viewportHeight)).toBeLessThanOrEqual(2);
   expect(pageErrors).toEqual([]);
 });
+
+test("global Xuper TV search shows matching titles while typing without a search-button click", async ({ page }) => {
+  await page.route("https://v3-cinemeta.strem.io/**", route =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ metas: [] }) })
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openXuperTV(page);
+
+  const search = page.locator("#xcat-search");
+  const suggestions = page.locator("#xcat-search-suggestions");
+  await search.fill("dr ston");
+
+  await expect(suggestions).toBeVisible();
+  await expect(suggestions.locator("[data-search-suggestion]")).toContainText("Dr. STONE");
+  await expect(suggestions.locator("[data-search-suggestion]").first()).toContainText("SERIE");
+  await suggestions.locator("[data-search-suggestion]").first().click();
+
+  await expect(page.locator("#xcat-detail")).toBeVisible();
+  await expect(page.locator("#xcat-detail")).toContainText("Dr. STONE");
+});
