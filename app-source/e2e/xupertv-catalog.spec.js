@@ -601,3 +601,105 @@ test("RepelisPlus mantiene dentro del reproductor las fichas sin iframe directo"
   expect(page.url()).not.toContain("ads.example.test");
   expect(popupCount).toBe(0);
 });
+
+
+test("Anime search filters Baki and Dragon Ball correctly and preserves the mobile search control", async ({ page }) => {
+  const pageErrors = [];
+  const requests = { baki: 0, dragonBall: 0, drStone: 0 };
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  await page.route("**/api/xupertv/anime**", async route => {
+    const rawPath = new URL(route.request().url()).searchParams.get("path") || "";
+    const path = decodeURIComponent(rawPath);
+    const provider = path.match(/^\\/catalog\\/series\\/([^/]+)\\//)?.[1] || "";
+    let metas = [];
+
+    if (path.includes("search=Baki")) {
+      requests.baki++;
+      if (provider === "animeav1") {
+        metas = [
+          { id: "baki-test", type: "series", name: "Baki Hanma", poster: "" },
+          { id: "wrong-baki-test", type: "series", name: "One Piece", poster: "" }
+        ];
+      }
+    } else if (path.includes("search=Dragon Ball")) {
+      requests.dragonBall++;
+      if (provider === "henaojara") {
+        metas = [
+          { id: "dragon-ball-test", type: "series", name: "Dragon Ball Z Kai", poster: "" },
+          { id: "wrong-dragon-test", type: "series", name: "Naruto Shippuden", poster: "" }
+        ];
+      }
+    } else if (path.includes("search=Dr. STONE")) {
+      requests.drStone++;
+    }
+
+    if (path.startsWith("/catalog/")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ metas })
+      });
+    }
+    return route.fulfill({
+      status: 404,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Ruta de prueba no esperada." })
+    });
+  });
+
+  await openXuperTV(page);
+  await page.locator('.xcat-side-nav [data-go-screen="anime"]').click();
+  await expect(page.locator("#xcat-anime-provider-query")).toBeVisible();
+  await expect(page.locator("#xcat-anime-provider-status")).toHaveText("");
+
+  await page.evaluate(() => {
+    window.__xuperAnimeSearchInput = document.querySelector("#xcat-anime-provider-query");
+  });
+  const queryInput = page.locator("#xcat-anime-provider-query");
+  const results = page.locator("#xcat-anime-results [data-open-item]");
+
+  await queryInput.fill("Baki");
+  await page.locator("#xcat-anime-provider-search-form button[type=submit]").click();
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Baki Hanma");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("One Piece");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Dr. STONE");
+  expect(requests.baki).toBe(5);
+  expect(await page.evaluate(() =>
+    document.querySelector("#xcat-anime-provider-query") === window.__xuperAnimeSearchInput
+  )).toBe(true);
+
+  await page.locator("#xcat-anime-provider-query").fill("Dragon Ball");
+  await page.locator("#xcat-anime-provider-search-form button[type=submit]").click();
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Dragon Ball Z Kai");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Naruto Shippuden");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Baki Hanma");
+  expect(requests.dragonBall).toBe(5);
+
+  // The twelve built-in episodes remain available, but only when their title matches.
+  await page.locator("#xcat-anime-provider-query").fill("Dr. STONE");
+  await page.locator("#xcat-anime-provider-search-form button[type=submit]").click();
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Dr. STONE");
+  await expect(page.locator("#xcat-anime-results")).not.toContainText("Digimon Adventure");
+  expect(requests.drStone).toBe(5);
+
+  // The header search also queries the five anime catalogs without rebuilding the inline input.
+  await page.locator("#xcat-search").fill("Baki");
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toContainText("Baki Hanma");
+  await expect(page.locator("#xcat-anime-provider-query")).toHaveValue("Baki");
+  expect(await page.evaluate(() =>
+    document.querySelector("#xcat-anime-provider-query") === window.__xuperAnimeSearchInput
+  )).toBe(true);
+
+  const shellHeight = await page.locator(".xcat-tv-layout").evaluate(node =>
+    Math.round(node.getBoundingClientRect().height)
+  );
+  const viewportHeight = await page.evaluate(() => window.innerHeight);
+  expect(Math.abs(shellHeight - viewportHeight)).toBeLessThanOrEqual(2);
+  expect(pageErrors).toEqual([]);
+});
