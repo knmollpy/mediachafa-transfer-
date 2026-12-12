@@ -76,17 +76,18 @@ async function isRegisteredCollaborator(session, env) {
 
 const OWNER_EMAIL = "nxmollpy@gmail.com";
 
-function hasVerifiedOwnerEmail(session) {
+// Keep the backend owner check consistent with the login screen, which identifies
+// the owner by the exact, non-anonymous nxmollpy account email.
+function hasOwnerEmail(session) {
   const user = session?.user;
   const email = String(user?.email || "").trim().toLowerCase();
-  const verified = Boolean(user?.email_confirmed_at || user?.confirmed_at);
-  return Boolean(user && !user.is_anonymous && verified && email === OWNER_EMAIL);
+  return Boolean(user && !user.is_anonymous && email === OWNER_EMAIL);
 }
 
 async function isOwner(session, env) {
   return Boolean(session && (
     (env.OWNER_USER_ID && session.user.id === env.OWNER_USER_ID) ||
-    hasVerifiedOwnerEmail(session)
+    hasOwnerEmail(session)
   ));
 }
 
@@ -960,14 +961,16 @@ export default {
       }
 
 
-      // Shared Xuper TV account notes. Reads are limited to the owner and registered collaborators.
+      // All authenticated MediaChafa accounts may read the shared TXT catalogs.
+      // Only the owner can replace a complete TXT; removal requests are handled
+      // separately below with exact, unique full-block matching.
       const accountNoteProviders = ["crunchyroll", "netflix", "hbomax", "primevideo"];
       const isAccountNoteRoute = url.pathname.startsWith("/accounts/");
       if (url.pathname === "/accounts" && request.method === "GET") {
         const session = await getUser(request, env);
         if (!session) return json({ error: "Iniciá sesión para ver las cuentas compartidas." }, 401);
+        if (!session.user?.id || session.user.is_anonymous) return json({ error: "Usá una cuenta registrada de MediaChafa para consultar Cuentas." }, 403);
         const owner = await isOwner(session, env);
-        if (!owner && !await isRegisteredCollaborator(session, env)) return json({ error: "No tenés permiso para ver estas notas." }, 403);
         if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
         const pairs = await Promise.all(accountNoteProviders.map(async provider => {
           const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider, "json");
@@ -978,9 +981,8 @@ export default {
       if (isAccountNoteRoute && request.method === "POST") {
         const session = await getUser(request, env);
         if (!session) return json({ error: "Iniciá sesión para pedir que Gemini retire una cuenta." }, 401);
-        const owner = await isOwner(session, env);
-        if (!owner && !await isRegisteredCollaborator(session, env)) {
-          return json({ error: "Solo las cuentas registradas de MediaChafa pueden pedir retiros a Gemini." }, 403);
+        if (!session.user?.id || session.user.is_anonymous) {
+          return json({ error: "Usá una cuenta registrada de MediaChafa para pedir retiros a Gemini." }, 403);
         }
         if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
         const segments = url.pathname.split("/").filter(Boolean);
