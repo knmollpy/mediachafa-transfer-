@@ -216,9 +216,10 @@
   async function loadAnimeProviderCatalog(resetPage) {
     if(resetPage){
       state.animeProviderPage=1;
-      state.animeProviderItems=[];
+      const keepCachedCatalog=!String(state.animeProviderQuery||"").trim()&&String(state.genre||"all")==="all";
+      if(!keepCachedCatalog)state.animeProviderItems=[];
       state.animeProviderHasMore=false;
-      state.animeProviderReady=false;
+      state.animeProviderReady=state.animeProviderItems.length>0;
     }
     const requestId=++state.animeProviderRequestId;
     const query=String(state.animeProviderQuery||"").trim();
@@ -252,6 +253,7 @@
             const seen=new Set(accumulated.map(item=>item.id));
             for(const item of result.items){if(!seen.has(item.id)){accumulated.push(item);seen.add(item.id);}}
             state.animeProviderItems=accumulated;
+            if(!query&&!genreActive)saveAnimeProviderCache(accumulated);
             state.animeProviderReady=true;
             if(state.screen==="anime")renderAnimeResultsOnly();
           }
@@ -703,20 +705,47 @@
     try { localStorage.setItem("mediachafa-xupertv-user-media", JSON.stringify(state.userMedia)); }
     catch { setStatus("No se pudo guardar la biblioteca local. Revisá el almacenamiento del navegador."); }
   }
+  const XUPER_CATALOG_CACHE_MAX_AGE = 7 * 24 * 60 * 60 * 1000;
+  function readXuperCatalogCache(key, validator, limit) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || "null");
+      const savedAt = Number(saved && saved.savedAt || 0);
+      if (!saved || !Array.isArray(saved.items) || !savedAt || savedAt > Date.now() + 300000 || Date.now() - savedAt > XUPER_CATALOG_CACHE_MAX_AGE) return [];
+      return saved.items.filter(validator).slice(0, limit || 160);
+    } catch { return []; }
+  }
+  function writeXuperCatalogCache(key, items, limit) {
+    try {
+      if (!Array.isArray(items) || !items.length) return;
+      localStorage.setItem(key, JSON.stringify({ savedAt: Date.now(), items: items.slice(0, limit || 160) }));
+    } catch {}
+  }
+  function readCinemetaCache(type) {
+    return readXuperCatalogCache("mediachafa-xupertv-cinemeta-" + type + "-v1", item => item && item.source === "Cinemeta" && item.type === type && item.id && item.title, 120);
+  }
+  function saveCinemetaCache(type, items) { writeXuperCatalogCache("mediachafa-xupertv-cinemeta-" + type + "-v1", items, 120); }
+  function readAnimeProviderCache() {
+    return readXuperCatalogCache("mediachafa-xupertv-anime-provider-v1", item => item && item.animeProvider === true && item.id && item.title && item.animeProviderId && (item.type === "series" || item.type === "movie"), 180);
+  }
+  function saveAnimeProviderCache(items) { writeXuperCatalogCache("mediachafa-xupertv-anime-provider-v1", items, 180); }
+  function readLicensedMovieCache() {
+    return readXuperCatalogCache("mediachafa-xupertv-licensed-films-v1", item => item && item.id && item.title && /^[-_a-zA-Z0-9]{11}$/.test(String(item.freeVideoId || "")), 100);
+  }
+  function saveLicensedMovieCache(items) { writeXuperCatalogCache("mediachafa-xupertv-licensed-films-v1", items, 100); }
   const state = {
-    screen:"home", movies:[], series:[], searchMovies:[], searchSeries:[],
+    screen:"home", movies:readCinemetaCache("movie"), series:readCinemetaCache("series"), searchMovies:[], searchSeries:[],
     providerMovies:[], providerSeries:[], providerLive:[], m3uMovies:[], m3uSeries:[], m3uLive:[],
     favorites:new Set(readFavorites()), query:"", genre:"all", detail:null, detailBusy:false,
     detailError:"", detailRequestId:0, seriesInfo:null, season:"", seriesEpisodeId:"", detailTab:"episodes", detailFullscreenOwned:false, xtream:null, sourceLabel:"",
 
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
-    licensedMovieItems:[],licensedMoviesBusy:false,licensedMoviesReady:false,licensedMoviesError:"",
+    licensedMovieItems:readLicensedMovieCache(),licensedMoviesBusy:false,licensedMoviesReady:false,licensedMoviesError:"",
     livePlaying:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
-    userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
+    userMedia:readUserMedia(),    animeProviderItems:readAnimeProviderCache(),animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamSelectedIndex:-1,animeStreamAbortController:null,animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
 
@@ -893,18 +922,32 @@
     let url=CINEMETA+"/catalog/"+type+"/top";
     if(search)url+="/search="+encodeURIComponent(search);
     const data=await fetchJson(url+".json");
-    return (Array.isArray(data.metas)?data.metas:[]).map(meta=>fromMeta(meta,type)).filter(Boolean);
+    const items=(Array.isArray(data.metas)?data.metas:[]).map(meta=>fromMeta(meta,type)).filter(Boolean);
+    if(!search&&items.length)saveCinemetaCache(type,items);
+    return items;
   }
   async function loadCatalogs(force) {
     if(state.catalogBusy||(state.catalogReady&&!force))return;
     state.catalogBusy=true;state.catalogError="";setStatus("Actualizando catálogo…");
     try {
-      const data=await Promise.all([loadCinemeta("movie"),loadCinemeta("series")]);
-      state.movies=data[0];state.series=data[1];state.catalogReady=true;state.catalogError="";
-      renderContentOnly();setStatus("Catálogo actualizado.");
+      const results=await Promise.allSettled([loadCinemeta("movie"),loadCinemeta("series")]);
+      const labels=["películas","series"];
+      const failures=[];
+      results.forEach((result,index)=>{
+        if(result.status==="fulfilled"){
+          if(Array.isArray(result.value)&&result.value.length){
+            if(index===0)state.movies=result.value;
+            else state.series=result.value;
+          }
+        }else failures.push(labels[index]+": "+String(result.reason&&result.reason.message||"sin respuesta"));
+      });
+      state.catalogReady=results.some(result=>result.status==="fulfilled")||Boolean(state.movies.length||state.series.length);
+      state.catalogError=failures.length?"No respondió el catálogo de "+failures.join("; ")+". Se conservan los títulos guardados.":"";
+      renderContentOnly();
+      setStatus(failures.length?"Catálogo parcialmente actualizado. "+state.catalogError:"Catálogo actualizado.");
     } catch(error) {
       state.catalogError=error&&error.message?error.message:"No se pudo cargar el catálogo.";
-      renderContentOnly();setStatus(state.catalogError+" Revisá tu conexión.");
+      renderContentOnly();setStatus(state.catalogError+" Se conservan los títulos guardados.");
     } finally {state.catalogBusy=false;}
   }
   function licensedMovieGenres(title) {
@@ -927,7 +970,7 @@
       const existing=new Set(FREE_CATALOG.map(item=>String(item.freeVideoId||"")));
       const received=Array.isArray(data&&data.items)?data.items:[];
       const feedErrors=Array.isArray(data&&data.errors)?data.errors:[];
-      state.licensedMovieItems=received.filter(item=>item&&/^[\\w-]{11}$/.test(String(item.videoId||""))&&!existing.has(String(item.videoId)))
+      const incoming=received.filter(item=>item&&/^[-_a-zA-Z0-9]{11}$/.test(String(item.videoId||""))&&!existing.has(String(item.videoId)))
         .map(item=>{
           const videoId=String(item.videoId);
           const title=String(item.title||"Película completa").slice(0,180);
@@ -941,18 +984,21 @@
             freeVideoId:videoId,poster,backdrop:poster,source:"Canal oficial licenciado"
           };
         });
+      const merged=new Map((state.licensedMovieItems||[]).map(item=>[String(item.freeVideoId||""),item]).filter(entry=>entry[0]));
+      for(const item of incoming)merged.set(String(item.freeVideoId),item);
+      state.licensedMovieItems=Array.from(merged.values()).sort((a,b)=>(Date.parse(b.publishedAt||"")||0)-(Date.parse(a.publishedAt||"")||0)).slice(0,100);
+      if(state.licensedMovieItems.length)saveLicensedMovieCache(state.licensedMovieItems);
       state.licensedMoviesReady=true;
-      state.licensedMoviesError=state.licensedMovieItems.length?"":(feedErrors.length
-        ?"El catálogo automático no respondió: "+feedErrors.join(" · ")+". Las películas disponibles siguen visibles."
-        :"No llegaron películas nuevas en esta sincronización. Las películas ya agregadas siguen visibles.");
+      state.licensedMoviesError=feedErrors.length
+        ?(state.licensedMovieItems.length?"El catálogo automático no respondió: "+feedErrors.join(" · ")+". Se conservan "+state.licensedMovieItems.length+" películas guardadas.":"El catálogo automático no respondió: "+feedErrors.join(" · ")+".")
+        :(state.licensedMovieItems.length?"":"No llegaron películas nuevas en esta sincronización. Las películas disponibles siguen visibles.");
       if(state.screen==="movies"){
         const total=FREE_CATALOG.filter(item=>item.type==="movie").length+state.licensedMovieItems.length;
-        setStatus(state.licensedMovieItems.length
-          ?"Se sincronizaron "+state.licensedMovieItems.length+" películas nuevas. Total: "+total+"."
-          :"Sin novedades del feed. Se mantienen "+total+" películas disponibles.");
+        setStatus(incoming.length?"Se sincronizaron "+incoming.length+" películas nuevas. Total: "+total+".":"No hubo películas nuevas. Se mantienen "+total+" películas disponibles.");
       }
     } catch(error) {
-      state.licensedMoviesError=error&&error.message?error.message:"No se pudo cargar el catálogo de películas licenciadas.";
+      const message=error&&error.message?error.message:"No se pudo cargar el catálogo de películas licenciadas.";
+      state.licensedMoviesError=state.licensedMovieItems.length?message+" Se conservan "+state.licensedMovieItems.length+" películas guardadas.":message;
       if(state.screen==="movies")setStatus(state.licensedMoviesError);
     } finally {
       state.licensedMoviesBusy=false;
@@ -977,8 +1023,8 @@
     const resetAnime=screen==="anime"&&(state.screen!=="anime"||state.genre!=="all"||Boolean(state.animeProviderQuery));
     state.screen=screen;const tvLayout=root.querySelector(".xcat-tv-layout");if(tvLayout)tvLayout.dataset.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
     if(resetAnime){
-      state.query="";state.animeProviderQuery="";state.animeProviderItems=[];
-      state.animeProviderSource="all";state.animeProviderReady=false;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
+      state.query="";state.animeProviderQuery="";state.animeProviderItems=readAnimeProviderCache();
+      state.animeProviderSource="all";state.animeProviderReady=state.animeProviderItems.length>0;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
     }
     // La reproducción oculta el catálogo para priorizar el video. Al elegir
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
@@ -996,7 +1042,7 @@
       if(!state.cloudStreamReady)void loadCloudStreamPage(true);
       void loadCloudStreamProviders();
     }
-    if(screen==="anime"&&!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
+    if(screen==="anime"&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
   }
   function favButton(item) {
     const active=state.favorites.has(itemKey(item));
@@ -2458,8 +2504,10 @@ async function activateVideoFullscreen() {
     if(select)select.addEventListener("change",()=>{
       state.genre=select.value;
       if(state.screen==="anime"){
-        state.animeProviderPage=1;state.animeProviderItems=[];
-        state.animeProviderHasMore=false;state.animeProviderReady=false;
+        state.animeProviderPage=1;
+        if(state.genre!=="all"||String(state.animeProviderQuery||"").trim())state.animeProviderItems=[];
+        else state.animeProviderItems=readAnimeProviderCache();
+        state.animeProviderHasMore=false;state.animeProviderReady=state.animeProviderItems.length>0;
         void loadAnimeProviderCatalog(true);
       }else{
         renderContentOnly();
