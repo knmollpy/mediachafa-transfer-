@@ -964,15 +964,21 @@ export default {
       // Every registered MediaChafa account can read the shared TXT catalogs.
       // Full TXT replacement stays owner-only; account removal requires a valid
       // registered account and an exact, unique full-block match.
+      function hasAccountsAiServiceAccess(request, env) {
+        const expected = String(env.ACCOUNTS_AI_SECRET || "");
+        const supplied = String(request.headers.get("X-MediaChafa-Accounts-Service") || "");
+        return Boolean(expected && supplied && safeEqual(expected, supplied));
+      }
       const accountNoteProviders = ["crunchyroll", "netflix", "hbomax", "primevideo", "paramountplus"];
       const isAccountNoteRoute = url.pathname.startsWith("/accounts/");
       if (url.pathname === "/accounts" && request.method === "GET") {
-        const session = await getUser(request, env);
-        if (!session) return json({ error: "Iniciá sesión para ver las cuentas compartidas." }, 401);
-        if (!session.user?.id || session.user.is_anonymous) return json({ error: "Usá una cuenta registrada de MediaChafa para consultar Cuentas." }, 403);
-        // A verified, non-anonymous Supabase session is sufficient for shared read access.
-        // Do not require a media_users collaborator row: ordinary registered users are readers too.
-        const owner = await isOwner(session, env);
+        const serviceAccess = hasAccountsAiServiceAccess(request, env);
+        const session = serviceAccess ? null : await getUser(request, env);
+        if (!serviceAccess && !session) return json({ error: "Iniciá sesión para ver las cuentas compartidas." }, 401);
+        if (!serviceAccess && (!session.user?.id || session.user.is_anonymous)) return json({ error: "Usá una cuenta registrada de MediaChafa para consultar Cuentas." }, 403);
+        // The AI service reads only after independently validating the registered chat user.
+        // Direct browser sessions remain available to every registered MediaChafa account.
+        const owner = serviceAccess ? false : await isOwner(session, env);
         if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
         const pairs = await Promise.all(accountNoteProviders.map(async provider => {
           const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider, "json");
@@ -981,12 +987,13 @@ export default {
         return json({ accounts: Object.fromEntries(pairs), canEdit: owner, canRemove: true });
       }
       if (isAccountNoteRoute && request.method === "POST") {
-        const session = await getUser(request, env);
-        if (!session) return json({ error: "Iniciá sesión para pedir que Gemini retire una cuenta." }, 401);
-        if (!session.user?.id || session.user.is_anonymous) {
+        const serviceAccess = hasAccountsAiServiceAccess(request, env);
+        const session = serviceAccess ? null : await getUser(request, env);
+        if (!serviceAccess && !session) return json({ error: "Iniciá sesión para pedir que Gemini retire una cuenta." }, 401);
+        if (!serviceAccess && (!session.user?.id || session.user.is_anonymous)) {
           return json({ error: "Usá una cuenta registrada de MediaChafa para pedir retiros a Gemini." }, 403);
         }
-        // Any verified, non-anonymous MediaChafa session may request one exact account removal.
+        // The AI service may request one exact entry removal only after authenticating its chat user.
         if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento de Cuentas no está configurado." }, 503);
         const segments = url.pathname.split("/").filter(Boolean);
         const provider = segments.length === 3 && segments[2] === "remove" ? segments[1] : "";
