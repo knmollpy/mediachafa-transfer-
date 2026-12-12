@@ -2027,8 +2027,52 @@ async function sharedAccountsGeminiChat(request, env, origin) {
   const removalRequested = isSharedAccountRemovalRequest(question);
   const countRequested = isSharedAccountCountQuestion(question);
 
-  if ((retrievalRequested || removalRequested || countRequested) && !requestedProvider) {
-    return json({ answer: "¿De qué servicio necesitás la cuenta: Crunchyroll, Netflix, HBO Max o Prime Video?", removedProvider: "", ownerCanEdit: accountData.canEdit === true }, 200, origin);
+  if (!requestedProvider && removalRequested) {
+    return json({ answer: "¿De qué servicio querés retirar la cuenta: Crunchyroll, Netflix, HBO Max o Prime Video? Decime también cuál es para no quitar una entrada equivocada.", removedProvider: "", ownerCanEdit: accountData.canEdit === true }, 200, origin);
+  }
+
+  if (!requestedProvider && countRequested && !retrievalRequested) {
+    const counts = providers.map(provider => ({
+      name: provider.name,
+      count: splitSharedAccountBlocks(String(accountData.accounts[provider.id]?.text || "")).length
+    }));
+    const total = counts.reduce((sum, item) => sum + item.count, 0);
+    const summary = counts.map(item => item.name + ": " + item.count).join(" · ");
+    return json({
+      answer: "Hay " + total + " cuenta(s) en total en los cuatro catálogos. " + summary + ".",
+      removedProvider: "",
+      model: "Gemini · recuento del catálogo",
+      ownerCanEdit: accountData.canEdit === true
+    }, 200, origin);
+  }
+
+  if (!requestedProvider && retrievalRequested) {
+    const available = providers.flatMap(provider =>
+      splitSharedAccountBlocks(String(accountData.accounts[provider.id]?.text || ""))
+        .map(block => ({ provider, block }))
+    );
+    const requestedCount = requestedSharedAccountCount(question);
+    const selected = available.slice(0, requestedCount);
+    if (!selected.length) {
+      return json({
+        answer: "No encontré cuentas disponibles en ninguno de los cuatro TXT.",
+        removedProvider: "",
+        model: "Gemini · selección del catálogo",
+        ownerCanEdit: accountData.canEdit === true
+      }, 200, origin);
+    }
+    const accountList = selected.map((entry, index) =>
+      "Cuenta " + (index + 1) + " · " + entry.provider.name + ":\\n" + entry.block
+    ).join("\\n\\n");
+    const prefix = selected.length < requestedCount
+      ? "Pediste " + requestedCount + ", pero solo encontré " + selected.length + " cuenta(s) disponibles en el catálogo completo.\\n\\n"
+      : "Te paso " + selected.length + " cuenta(s) disponibles del catálogo: \\n\\n";
+    return json({
+      answer: prefix + accountList,
+      removedProvider: "",
+      model: "Gemini · selección del catálogo",
+      ownerCanEdit: accountData.canEdit === true
+    }, 200, origin);
   }
 
   if (requestedProvider && !removalRequested && (retrievalRequested || countRequested)) {
