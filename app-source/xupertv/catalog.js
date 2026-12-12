@@ -1113,7 +1113,7 @@
     if(value===needle)return 1400;
     if(value.startsWith(needle))return 1250-Math.min(100,value.length-needle.length);
     if(value.includes(needle))return 1120-Math.min(100,value.length-needle.length);
-    const compactValue=value.replace(/\\s/g,""),compactNeedle=needle.replace(/\\s/g,"");
+    const compactValue=value.replace(/\s/g,""),compactNeedle=needle.replace(/\s/g,"");
     if(compactValue.includes(compactNeedle))return 1080-Math.min(100,compactValue.length-compactNeedle.length);
     const titleWords=value.split(" "),queryWords=needle.split(" ");
     const matched=queryWords.map(word=>{
@@ -2729,7 +2729,7 @@ async function activateVideoFullscreen() {
   async function runSearch(query) {
     try{
       const r=await Promise.all([loadCinemeta("movie",query),loadCinemeta("series",query)]);
-      if(norm(query)!==norm(state.query))return;
+      if(norm(query)!==norm(state.query)||state.screen!=="search")return;
       state.searchMovies=r[0];state.searchSeries=r[1];state.searchSuggestionsLoading=false;renderContentOnly();renderSearchSuggestions(query);
     }catch(error){state.searchSuggestionsLoading=false;renderSearchSuggestions(query);setStatus("No se completó la búsqueda: "+(error.message||error));}
   }
