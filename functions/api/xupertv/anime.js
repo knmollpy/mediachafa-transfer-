@@ -4,6 +4,7 @@ const HEADERS = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff"
 };
+const STALE_CACHE_SECONDS = 24 * 60 * 60;
 
 function json(data, status = 200, extraHeaders = {}) {
   const headers = new Headers(HEADERS);
@@ -34,15 +35,18 @@ function makeCacheKey(path, origin) {
   return new Request(url.href, { method: "GET" });
 }
 
-async function readCached(cache, key) {
+async function readCached(cache, key, allowStale = false) {
   if (!cache || !key) return null;
   try {
     const response = await cache.match(key);
     if (!response) return null;
     const cachedAt = Number(response.headers.get("X-Xuper-Cached-At") || 0);
     const ttl = Number(response.headers.get("X-Xuper-TTL") || 0);
-    if (!cachedAt || !ttl || Date.now() - cachedAt > ttl * 1000) return null;
-    return await response.json();
+    if (!cachedAt || !ttl) return null;
+    const ageSeconds = Math.max(0, (Date.now() - cachedAt) / 1000);
+    const fresh = ageSeconds <= ttl;
+    if (!fresh && (!allowStale || ageSeconds > STALE_CACHE_SECONDS)) return null;
+    return { data: await response.json(), stale: !fresh };
   } catch {
     return null;
   }
@@ -52,7 +56,7 @@ async function writeCached(cache, key, data, ttlSeconds = 300) {
   if (!cache || !key) return;
   try {
     const headers = new Headers(HEADERS);
-    headers.set("Cache-Control", "public, max-age=" + ttlSeconds);
+    headers.set("Cache-Control", "public, max-age=" + (ttlSeconds < 300 ? ttlSeconds : STALE_CACHE_SECONDS));
     headers.set("X-Xuper-Cached-At", String(Date.now()));
     headers.set("X-Xuper-TTL", String(ttlSeconds));
     await cache.put(key, new Response(JSON.stringify(data), { status: 200, headers }));
@@ -75,18 +79,21 @@ export async function onRequestGet({ request }) {
   let cache = null;
   let cacheKey = null;
   let staleData = null;
+  let freshData = null;
   if (cacheable) {
     try {
       cache = caches.default;
       cacheKey = makeCacheKey(path, requestUrl.origin);
-      staleData = await readCached(cache, cacheKey);
+      const cached = await readCached(cache, cacheKey, !isStream);
+      if (cached && !cached.stale) freshData = cached.data;
+      else if (cached && !isStream) staleData = cached.data;
     } catch {
       cache = null;
       cacheKey = null;
     }
   }
-  if (cacheable && staleData) {
-    return json(staleData, 200, { "X-Xuper-Cache": "hit" });
+  if (cacheable && freshData) {
+    return json(freshData, 200, { "X-Xuper-Cache": "hit" });
   }
 
   let lastStatus = 0;
@@ -124,6 +131,7 @@ export async function onRequestGet({ request }) {
           lastError = detail;
           break;
         }
+        if (!isStream && staleData) return json(staleData, 200, { "X-Xuper-Cache": "stale" });
         return json({ error: detail, upstreamStatus: upstream.status, retryable: false }, upstream.status);
       }
 
@@ -133,6 +141,16 @@ export async function onRequestGet({ request }) {
         data = JSON.parse(body);
       } catch {
         lastError = "La fuente Anime devolvió una respuesta que no es JSON válido.";
+        lastStatus = 502;
+        if (attempt < maxAttempts - 1) {
+          await wait(250 + attempt * 200);
+          continue;
+        }
+        break;
+      }
+
+      if (data && data.error) {
+        lastError = String(data.error);
         lastStatus = 502;
         if (attempt < maxAttempts - 1) {
           await wait(250 + attempt * 200);
