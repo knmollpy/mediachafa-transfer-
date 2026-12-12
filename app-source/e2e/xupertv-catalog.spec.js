@@ -717,7 +717,7 @@ test("global Xuper TV search shows matching titles while typing without a search
 
   await expect(suggestions).toBeVisible();
   await expect(suggestions.locator("[data-search-suggestion]")).toContainText("Dr. STONE");
-  await expect(suggestions.locator("[data-search-suggestion]").first()).toContainText("SERIE");
+  await expect(suggestions.locator("[data-search-suggestion]").first()).toContainText("ANIME");
   await suggestions.locator("[data-search-suggestion]").first().click();
 
   await expect(page.locator("#xcat-detail")).toBeVisible();
