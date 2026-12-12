@@ -16,3 +16,7 @@ directory = "./static"
 run_worker_first = false
 html_handling = "none"
 not_found_handling = "none"
+
+[[kv_namespaces]]
+binding = "GOOGLE_OAUTH_STORE"
+id = "9dd7824bf9dd45a8845ffc692a7d5549"
