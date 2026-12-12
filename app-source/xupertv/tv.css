@@ -4949,3 +4949,33 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 @media(max-width:620px){
   #xupertv-root .xcat-netflix-link{min-height:34px;padding:6px 9px;font-size:9px}
 }
+
+
+/* Mobile keyboard stability: use the small viewport, not the dynamically shrinking visual viewport. */
+#xupertv-root .xcat-tv-layout {
+  height: 100vh !important;
+  min-height: 100vh !important;
+  max-height: 100vh !important;
+}
+#xupertv-root .xcat-sidebar {
+  height: 100vh !important;
+  max-height: 100vh !important;
+}
+@supports (height: 100svh) {
+  #xupertv-root .xcat-tv-layout {
+    height: 100svh !important;
+    min-height: 100svh !important;
+    max-height: 100svh !important;
+  }
+  #xupertv-root .xcat-sidebar {
+    height: 100svh !important;
+    max-height: 100svh !important;
+  }
+}
+#xupertv-root .xcat-main-column,
+#xupertv-root .xcat-main-scroll {
+  min-height: 0 !important;
+}
+#xupertv-root .xcat-anime-status:empty {
+  display: none !important;
+}
