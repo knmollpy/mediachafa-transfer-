@@ -58,7 +58,7 @@ async function getUser(request, env) {
 
 async function canUpload(session, env) {
   if (!session) return false;
-  if (session.user.id === env.OWNER_USER_ID) return true;
+  if (await isOwner(session, env)) return true;
   const url = `${env.SUPABASE_URL}/rest/v1/media_users?select=can_upload&id=eq.${encodeURIComponent(session.user.id)}&limit=1`;
   const response = await fetchWithTimeout(url, { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: session.authorization } }, 12000);
   if (!response.ok) return false;
@@ -67,15 +67,27 @@ async function canUpload(session, env) {
 }
 
 async function isRegisteredCollaborator(session, env) {
-  if (!session || session.user.id === env.OWNER_USER_ID) return false;
+  if (!session || await isOwner(session, env)) return false;
   const url = `${env.SUPABASE_URL}/rest/v1/media_users?select=id&id=eq.${encodeURIComponent(session.user.id)}&limit=1`;
   const response = await fetchWithTimeout(url, { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Authorization: session.authorization } }, 12000);
   if (!response.ok) return false;
   return (await response.json()).length > 0;
 }
 
+const OWNER_EMAIL = "nxmollpy@gmail.com";
+
+function hasVerifiedOwnerEmail(session) {
+  const user = session?.user;
+  const email = String(user?.email || "").trim().toLowerCase();
+  const verified = Boolean(user?.email_confirmed_at || user?.confirmed_at);
+  return Boolean(user && !user.is_anonymous && verified && email === OWNER_EMAIL);
+}
+
 async function isOwner(session, env) {
-  return Boolean(session && session.user.id === env.OWNER_USER_ID);
+  return Boolean(session && (
+    (env.OWNER_USER_ID && session.user.id === env.OWNER_USER_ID) ||
+    hasVerifiedOwnerEmail(session)
+  ));
 }
 
 async function canTransfer(session, env) {
