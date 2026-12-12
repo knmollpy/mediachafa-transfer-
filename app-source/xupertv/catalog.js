@@ -227,7 +227,7 @@
     state.animeProviderGenreApplied=genreActive;
     state.animeProviderBusy=true;
     state.animeProviderError="";
-    if(state.screen==="anime")renderContentOnly();
+    if(state.screen==="anime")renderAnimeResultsOnly();
     try{
       const tasks=ANIME_PROVIDER_SOURCES.map(async provider=>{
         try{
@@ -253,7 +253,7 @@
             for(const item of result.items){if(!seen.has(item.id)){accumulated.push(item);seen.add(item.id);}}
             state.animeProviderItems=accumulated;
             state.animeProviderReady=true;
-            if(state.screen==="anime")renderContentOnly();
+            if(state.screen==="anime")renderAnimeResultsOnly();
           }
           return result;
         }catch(error){
@@ -284,7 +284,7 @@
     }finally{
       if(requestId===state.animeProviderRequestId){
         state.animeProviderBusy=false;
-        if(state.screen==="anime")renderContentOnly();
+        if(state.screen==="anime")renderAnimeResultsOnly();
       }
     }
   }
@@ -300,8 +300,12 @@
     ];
     const filterHtml=filters.map(([id,label])=>'<button type="button" class="xcs-filter'+(state.animeProviderSource===id?" active":"")+'" data-anime-provider-source="'+id+'">'+label+'</button>').join("");
     const count=state.animeProviderItems.filter(item=>state.animeProviderSource==="all"||item.animeProviderKey===state.animeProviderSource).length;
-    return '<section class="xcat-row-section xcat-anime-source-panel"><div class="xcat-row-head"><div><h3>Catálogos de anime integrados</h3><small>AnimeAV1 · Henaojara · TioAnime · Latanime Latino · AnimeGratis</small></div><small>'+count+' títulos de proveedores</small></div>'+
-      '<form class="xcs-search" id="xcat-anime-provider-search-form"><input id="xcat-anime-provider-query" type="search" value="'+esc(state.animeProviderQuery)+'" placeholder="Buscar anime en los cinco catálogos…"><button class="xcat-primary" type="submit">Buscar</button></form>'+
+    const status=state.animeProviderBusy
+      ?"Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…"
+      :(state.animeProviderError||"");
+    return '<section class="xcat-row-section xcat-anime-source-panel"><div class="xcat-row-head"><div><h3>Catálogos de anime integrados</h3><small>AnimeAV1 · Henaojara · TioAnime · Latanime Latino · AnimeGratis</small></div><small id="xcat-anime-provider-count">'+count+' títulos de proveedores</small></div>'+
+      '<div class="xcat-anime-status" id="xcat-anime-provider-status" role="status" aria-live="polite">'+esc(status)+'</div>'+
+      '<form class="xcs-search" id="xcat-anime-provider-search-form"><input id="xcat-anime-provider-query" type="search" inputmode="search" enterkeyhint="search" value="'+esc(state.animeProviderQuery)+'" placeholder="Buscar anime en los cinco catálogos…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="xcat-primary" type="submit">Buscar</button></form>'+
       '<div class="xcs-filter-row">'+filterHtml+'</div></section>';
   }
 
@@ -1037,6 +1041,13 @@
     return norm([item&&item.title,item&&item.synopsis,item&&item.category,
       Array.isArray(item&&item.genres)?item.genres.join(" "):item&&item.genres].filter(Boolean).join(" "));
   }
+  function titleMatchesQuery(title,query) {
+    const normalizedTitle=norm(title);
+    if(normalizedTitle.includes(query))return true;
+    const compactQuery=query.replace(/\\s+/g,"");
+    return compactQuery.length>=4&&normalizedTitle.replace(/\\s+/g,"").includes(compactQuery);
+  }
+
   function getItems(screen) {
     const movies=mergeItems("movie").concat(state.licensedMovieItems);
     const series=mergeItems("series");
@@ -1047,7 +1058,7 @@
     let items;
     if(screen==="movies")items=movies.concat(FREE_CATALOG.filter(x=>x.type==="movie"));
     else if(screen==="series")items=series.concat(FREE_CATALOG.filter(x=>x.type==="series"));
-    else if(screen==="anime")items=animeItems.concat(animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
+    else if(screen==="anime")items=(state.animeProviderSource==="all"?animeItems.concat(FREE_CATALOG.filter(x=>x.category==="anime")):[]).concat(animeProviderItems);
     else if(screen==="kids")items=sourceItems.filter(x=>/(family|animation|familia|infantil|kids|dibujos|children)/i.test(catalogItemText(x))).concat(FREE_CATALOG.filter(x=>x.category==="kids"));
     else if(screen==="documentary")items=allItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x)));
     else if(screen==="sports")items=allItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x)));
@@ -1066,7 +1077,7 @@
     const query=norm(state.query);
     return items.filter(item=>{
       const favOk=screen!=="mylist"||state.favorites.has(itemKey(item));
-      const searchOk=!query||norm(item.title).includes(query)||norm(item.synopsis).includes(query);
+      const searchOk=!query||titleMatchesQuery(item.title,query);
       const genreOk=state.genre==="all"||(screen==="anime"&&item.animeProvider&&state.animeProviderGenreApplied)||(item.genres||[]).some(g=>norm(g)===norm(state.genre));
       return hasPlayableSource(item)&&favOk&&searchOk&&genreOk;
     });
@@ -1076,6 +1087,32 @@
       (state.screen==="mylist"?"Guardá películas o series con el botón + para verlas acá.":"Probá otra búsqueda o conectá una fuente con tu catálogo.")+'</p></div>';
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
+  function renderAnimeResultsOnly() {
+    if(state.screen!=="anime")return;
+    const items=getItems("anime");
+    const results=$("xcat-anime-results");
+    if(results){
+      const content=state.animeProviderBusy&&!items.length
+        ?'<div class="xcat-anime-status">Buscando en los catálogos conectados…</div>'
+        :renderGrid(items);
+      const more=state.animeProviderHasMore
+        ?'<div class="xcat-anime-more"><button type="button" class="xcat-secondary" data-anime-provider-page="next">Cargar más animes</button></div>'
+        :"";
+      results.innerHTML=content+more;
+    }
+    const count=$("xcat-anime-provider-count");
+    if(count){
+      const providerCount=state.animeProviderItems.filter(item=>state.animeProviderSource==="all"||item.animeProviderKey===state.animeProviderSource).length;
+      count.textContent=providerCount+" títulos de proveedores";
+    }
+    const status=$("xcat-anime-provider-status");
+    if(status){
+      status.textContent=state.animeProviderBusy
+        ?"Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…"
+        :(state.animeProviderError||"");
+    }
+  }
+
   function renderLive() { return ""; }
   const CATEGORY_CATALOG_SOURCES = {
     anime: [
@@ -1123,13 +1160,6 @@
     const genreOptions=state.screen==="anime"
       ? ["Acción","Aventura","Comedia","Drama","Ciencia ficción","Fantasía","Romance","Terror","Misterio","Deportes","Magia","Escolar","Mecha","Histórico","Militar","Sobrenatural","Suspenso"]
       : ["Acción","Aventura","Animación","Comedia","Crimen","Documental","Drama","Familia","Fantasía","Historia","Terror","Misterio","Romance","Ciencia ficción","Suspenso"];
-    const animeState=state.screen==="anime"
-      ? (state.animeProviderBusy
-        ? '<div class="xcat-anime-status">Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…</div>'
-        : (state.animeProviderError
-          ? '<div class="xcat-anime-status" role="status">'+esc(state.animeProviderError)+' <button type="button" class="xcat-link-button" data-anime-retry>Reintentar</button></div>'
-          : ''))
-      : "";
     const animeCatalogNote=state.screen==="anime"&&!state.animeProviderQuery&&state.genre==="all"
       ? '<div class="xcat-anime-status">La lista inicial muestra animes en emisión. Usá el buscador o los géneros para recorrer los catálogos completos por páginas.</div>'
       : "";
@@ -1148,10 +1178,16 @@
     const more=state.screen==="anime"&&state.animeProviderHasMore
       ? '<div class="xcat-anime-more"><button type="button" class="xcat-secondary" data-anime-provider-page="next">Cargar más animes</button></div>'
       : "";
+    const animeResults=state.screen==="anime"&&state.animeProviderBusy&&!items.length
+      ?'<div class="xcat-anime-status">Buscando en los catálogos conectados…</div>'
+      :grid;
+    const resultsContent=state.screen==="anime"
+      ?'<div id="xcat-anime-results">'+animeResults+more+'</div>'
+      :grid+more;
     return '<div class="xcat-page-head"><div><span class="xcat-kicker">EXPLORAR</span><h2>'+title+'</h2><p>'+items.length+' títulos disponibles</p></div>'+
       '<select class="xcat-select" id="xcat-genre"><option value="all">Todos los géneros</option>'+
       genreOptions.map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
-      '</select></div>'+licensedMovieStatus+animeState+animeCatalogNote+(state.screen==="anime"?renderAnimeProviderPanel():"")+grid+more+(state.screen==="anime"?renderCategorySources(state.screen):"");
+      '</select></div>'+licensedMovieStatus+animeCatalogNote+(state.screen==="anime"?renderAnimeProviderPanel():"")+resultsContent+(state.screen==="anime"?renderCategorySources(state.screen):"");
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
@@ -2431,6 +2467,8 @@ async function activateVideoFullscreen() {
         clearTimeout(state.searchTimer);
         if(activeScreen==="anime"){
           state.animeProviderQuery=value.trim();
+          const providerSearch=$("xcat-anime-provider-query");
+          if(providerSearch)providerSearch.value=state.animeProviderQuery;
           state.animeProviderPage=1;
           state.animeProviderItems=[];
           state.animeProviderHasMore=false;
@@ -2875,7 +2913,12 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       }
       if(event.target.id==="xcat-anime-provider-search-form"){
         event.preventDefault();
-        state.animeProviderQuery=$("xcat-anime-provider-query")?$("xcat-anime-provider-query").value.trim():"";
+        const input=$("xcat-anime-provider-query");
+        state.animeProviderQuery=input?input.value.trim():"";
+        state.query=state.animeProviderQuery;
+        const globalSearch=$("xcat-search");
+        if(globalSearch)globalSearch.value=state.query;
+        if(input)input.blur();
         void loadAnimeProviderCatalog(true);
       }
     });
