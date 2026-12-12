@@ -290,17 +290,19 @@
   }
 
   function renderAnimeProviderPanel() {
-    const filters=[["all","Todas las fuentes"],["animeav1","AnimeAV1"],["tioanime","TioAnime"],["latanime","Latanime Latino"]];
+    const filters=[
+      ["all","Todos"],
+      ["animeav1","AnimeAV1"],
+      ["henaojara","Henaojara"],
+      ["tioanime","TioAnime"],
+      ["latanime","Latanime Latino"],
+      ["animegratis","AnimeGratis"]
+    ];
     const filterHtml=filters.map(([id,label])=>'<button type="button" class="xcs-filter'+(state.animeProviderSource===id?" active":"")+'" data-anime-provider-source="'+id+'">'+label+'</button>').join("");
     const count=state.animeProviderItems.filter(item=>state.animeProviderSource==="all"||item.animeProviderKey===state.animeProviderSource).length;
-    const external=ANIME_PROVIDER_EXTERNAL_SITES.map(site=>'<a class="xcat-link-button" href="'+esc(site.url)+'" target="_blank" rel="noopener noreferrer">'+esc(site.label)+' ↗</a>').join("");
-    return '<section class="xcat-row-section"><div class="xcat-row-head"><div><h3>Catálogos de anime conectados</h3><small>AnimeAV1 · TioAnime · Latanime Latino</small></div><small>'+count+' títulos</small></div>'+
-      '<form class="xcs-search" id="xcat-anime-provider-search-form"><input id="xcat-anime-provider-query" type="search" value="'+esc(state.animeProviderQuery)+'" placeholder="Buscar anime en las tres fuentes…"><button class="xcat-primary" type="submit">Buscar</button></form>'+
-      '<div class="xcs-filter-row">'+filterHtml+'</div>'+
-      (state.animeProviderBusy?'<div class="xcat-loading"><span class="xcat-spinner"></span><strong>Consultando fuentes de anime…</strong></div>':"")+
-      (state.animeProviderError?'<div class="xcat-detail-muted">'+esc(state.animeProviderError)+'</div>':"")+
-      (state.animeProviderHasMore?'<div class="xcat-row-head"><span></span><button type="button" class="xcat-secondary" data-anime-provider-page="next">Cargar más</button></div>':"")+
-      '<div class="xcat-row-head"><div><small>Acceso directo a otras fuentes no integradas</small></div><div class="xcat-row-head">'+external+'</div></div></section>';
+    return '<section class="xcat-row-section xcat-anime-source-panel"><div class="xcat-row-head"><div><h3>Catálogos de anime integrados</h3><small>AnimeAV1 · Henaojara · TioAnime · Latanime Latino · AnimeGratis</small></div><small>'+count+' títulos de proveedores</small></div>'+
+      '<form class="xcs-search" id="xcat-anime-provider-search-form"><input id="xcat-anime-provider-query" type="search" value="'+esc(state.animeProviderQuery)+'" placeholder="Buscar anime en los cinco catálogos…"><button class="xcat-primary" type="submit">Buscar</button></form>'+
+      '<div class="xcs-filter-row">'+filterHtml+'</div></section>';
   }
 
   async function openAnimeProviderDetail(item, requestId) {
@@ -972,7 +974,7 @@
     state.screen=screen;const tvLayout=root.querySelector(".xcat-tv-layout");if(tvLayout)tvLayout.dataset.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
     if(resetAnime){
       state.query="";state.animeProviderQuery="";state.animeProviderItems=[];
-      state.animeProviderReady=false;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
+      state.animeProviderSource="all";state.animeProviderReady=false;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
     }
     // La reproducción oculta el catálogo para priorizar el video. Al elegir
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
@@ -1040,11 +1042,12 @@
     const series=mergeItems("series");
     const sourceItems=movies.concat(series);
     const animeItems=sourceItems.filter(x=>(x.genres||[]).some(g=>/animation|animacion|anime/i.test(g))||/anime/i.test(x.title));
+    const animeProviderItems=state.animeProviderItems.filter(item=>state.animeProviderSource==="all"||item.animeProviderKey===state.animeProviderSource);
     const allItems=sourceItems.concat(state.animeProviderItems,FREE_CATALOG);
     let items;
     if(screen==="movies")items=movies.concat(FREE_CATALOG.filter(x=>x.type==="movie"));
     else if(screen==="series")items=series.concat(FREE_CATALOG.filter(x=>x.type==="series"));
-    else if(screen==="anime")items=animeItems.concat(state.animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
+    else if(screen==="anime")items=animeItems.concat(animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"));
     else if(screen==="kids")items=sourceItems.filter(x=>/(family|animation|familia|infantil|kids|dibujos|children)/i.test(catalogItemText(x))).concat(FREE_CATALOG.filter(x=>x.category==="kids"));
     else if(screen==="documentary")items=allItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x)));
     else if(screen==="sports")items=allItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x)));
@@ -1148,7 +1151,7 @@
     return '<div class="xcat-page-head"><div><span class="xcat-kicker">EXPLORAR</span><h2>'+title+'</h2><p>'+items.length+' títulos disponibles</p></div>'+
       '<select class="xcat-select" id="xcat-genre"><option value="all">Todos los géneros</option>'+
       genreOptions.map(g=>'<option value="'+esc(g)+'"'+(norm(g)===norm(state.genre)?" selected":"")+'>'+esc(g)+'</option>').join("")+
-      '</select></div>'+licensedMovieStatus+animeState+animeCatalogNote+grid+more+(state.screen==="anime"?renderCategorySources(state.screen):"");
+      '</select></div>'+licensedMovieStatus+animeState+animeCatalogNote+(state.screen==="anime"?renderAnimeProviderPanel():"")+grid+more+(state.screen==="anime"?renderCategorySources(state.screen):"");
   }
   const CLOUDSTREAM_OFFICIAL_REPO="https://github.com/recloudstream/extensions";
   const CLOUDSTREAM_PLUGIN_INDEX="https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json";
@@ -2762,6 +2765,11 @@ async function activateVideoFullscreen() {
         return;
       }
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
+      if(button.dataset.animeProviderSource!==undefined){
+        state.animeProviderSource=button.dataset.animeProviderSource;
+        renderContentOnly();
+        return;
+      }
       if(button.dataset.tvChannel){
         const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
         if(channel)void playLive(channel);return;
