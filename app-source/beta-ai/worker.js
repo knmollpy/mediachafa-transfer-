@@ -1910,8 +1910,38 @@ function splitSharedAccountBlocks(value) {
     .split(/\n[ \t]*\n+/)
     .map(block => block.trim())
     .filter(Boolean);
-  // Never send a combined block containing multiple email addresses as if it were one account.
-  return blocks.filter(block => {
+  const accounts = [];
+  for (const block of blocks) {
+    const emails = block.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+    if (emails.length <= 1) {
+      accounts.push(block);
+      continue;
+    }
+
+    // Some TXT files use a compact list: one credential per line, separated by
+    // decorative rules instead of blank lines. Split only when every email is
+    // on its own line and all remaining lines are purely decorative.
+    const lines = block.split("\n").map(line => line.trim()).filter(Boolean);
+    const lineEmailCounts = lines.map(line =>
+      (line.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || []).length
+    );
+    const recordLines = lines.filter((line, index) => lineEmailCounts[index] === 1);
+    const nonEmailLines = lines.filter((line, index) => lineEmailCounts[index] === 0);
+    const hasCombinedLine = lineEmailCounts.some(count => count > 1);
+    const onlyDecorativeLines = nonEmailLines.every(line =>
+      /^[\s\u2500-\u257F\u2010-\u2015\-_=*•·]+$/u.test(line)
+    );
+
+    if (!hasCombinedLine && recordLines.length === emails.length &&
+        recordLines.length > 1 && onlyDecorativeLines) {
+      accounts.push(...recordLines);
+    } else {
+      accounts.push(block);
+    }
+  }
+
+  // Never send a combined block containing multiple email addresses as one account.
+  return accounts.filter(block => {
     const emails = block.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
     return emails.length <= 1;
   });
