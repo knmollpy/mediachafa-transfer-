@@ -1950,6 +1950,53 @@ function splitSharedAccountBlocks(value) {
   });
 }
 
+async function removeSharedAccountEntry(env, provider, entry) {
+  const allowedProviders = ["crunchyroll", "netflix", "hbomax", "primevideo", "paramountplus"];
+  if (!allowedProviders.includes(provider)) throw new Error("Servicio no válido.");
+  if (!env.GOOGLE_OAUTH_STORE) throw new Error("El almacenamiento compartido de Cuentas no está disponible.");
+
+  const candidate = String(entry || "").replace(/\r\n/g, "\n").trim();
+  if (!candidate || candidate.length > 5000) throw new Error("La entrada a retirar está vacía o es demasiado larga.");
+  const emailCount = candidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+  if (emailCount.length > 1) throw new Error("La solicitud contiene más de una cuenta. Solo se puede retirar una entrada por vez.");
+
+  const key = "xuper-account-note:" + provider;
+  const stored = await env.GOOGLE_OAUTH_STORE.get(key, "json");
+  const source = String(stored && typeof stored.text === "string" ? stored.text : "").replace(/\r\n/g, "\n");
+  const start = source.indexOf(candidate);
+  if (start < 0 || source.indexOf(candidate, start + candidate.length) >= 0) {
+    throw new Error("No encontré una coincidencia única y exacta en el TXT. No se borró nada.");
+  }
+
+  const before = source.slice(0, start);
+  const after = source.slice(start + candidate.length);
+  const startsAtRecord = !before.trim() || /\n[ \t]*\n$/.test(before);
+  const endsAtRecord = !after.trim() || /^\n[ \t]*\n/.test(after);
+  let updatedText = "";
+
+  if (startsAtRecord && endsAtRecord) {
+    const left = before.replace(/\n[ \t]*\n$/, "").trimEnd();
+    const right = after.replace(/^\n[ \t]*\n/, "").trimStart();
+    const remaining = [left, right].filter(Boolean).join("\n\n");
+    updatedText = remaining ? remaining + (/\n$/.test(source) ? "\n" : "") : "";
+  } else {
+    const lineStart = source.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+    const nextNewline = source.indexOf("\n", start + candidate.length);
+    const lineEnd = nextNewline < 0 ? source.length : nextNewline;
+    const wholeLine = source.slice(lineStart, lineEnd).trim();
+    if (wholeLine !== candidate || emailCount.length !== 1) {
+      throw new Error("La entrada no coincide con un bloque o una línea completa del TXT. No se borró nada.");
+    }
+    const prefix = source.slice(0, lineStart);
+    const suffix = nextNewline < 0 ? "" : source.slice(nextNewline + 1);
+    updatedText = prefix + suffix;
+  }
+
+  const note = { text: updatedText, updatedAt: new Date().toISOString() };
+  await env.GOOGLE_OAUTH_STORE.put(key, JSON.stringify(note));
+  return note;
+}
+
 function isSharedAccountCountQuestion(question) {
   const text = normalizeSharedAccountQuery(question);
   return /\b(?:cuantas?|cuantos?|cantidad|numero de)\b/.test(text) && /\bcuentas?\b/.test(text);
@@ -2022,29 +2069,19 @@ async function sharedAccountsGeminiChat(request, env, origin) {
   }
   const needsCatalog = Boolean(retrievalRequested || countRequested || (requestedProvider && removalRequested));
   if (needsCatalog) {
-    if (!env.ACCOUNTS_AI_SECRET) {
-      return json({ error: "El acceso interno al catálogo de Cuentas no está configurado. Avisá al administrador." }, 503, origin);
+    if (!env.GOOGLE_OAUTH_STORE) {
+      return json({ error: "El almacenamiento compartido de Cuentas no está configurado." }, 503, origin);
     }
-    let accountResponse;
     try {
-      accountResponse = await fetch("https://mediachafa-storage.nxmollpy.workers.dev/accounts", {
-        headers: { "X-MediaChafa-Accounts-Service": env.ACCOUNTS_AI_SECRET, Accept: "application/json", "Cache-Control": "no-store" },
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000)
-      });
+      const pairs = await Promise.all(providers.map(async provider => {
+        const stored = await env.GOOGLE_OAUTH_STORE.get("xuper-account-note:" + provider.id, "json");
+        return [provider.id, stored && typeof stored.text === "string" ? stored : { text: "", updatedAt: null }];
+      }));
+      accountData.accounts = Object.fromEntries(pairs);
+      accountData.canRemove = true;
     } catch {
-      return json({ error: "No se pudo conectar con el catálogo compartido de Cuentas." }, 503, origin);
+      return json({ error: "No se pudo leer el catálogo compartido de Cuentas desde el almacenamiento seguro." }, 503, origin);
     }
-    const loadedAccounts = await accountResponse.json().catch(() => ({}));
-    if (!accountResponse.ok) {
-      return json({ error: loadedAccounts.error || "No se pudo leer el catálogo compartido de Cuentas (HTTP " + accountResponse.status + ")." }, accountResponse.status, origin);
-    }
-    if (!loadedAccounts.accounts || typeof loadedAccounts.accounts !== "object") {
-      return json({ error: "El catálogo compartido de Cuentas devolvió un formato inválido." }, 502, origin);
-    }
-    accountData.accounts = loadedAccounts.accounts;
-    accountData.canEdit = loadedAccounts.canEdit === true || accountData.canEdit;
-    accountData.canRemove = loadedAccounts.canRemove === true;
   }
 
   const date = new Date().toISOString().slice(0, 10);
@@ -2229,14 +2266,7 @@ async function sharedAccountsGeminiChat(request, env, origin) {
       answer += "\n\nNo pude identificar una entrada completa para retirarla con seguridad. Decime qué cuenta querés quitar y de qué servicio.";
     } else {
       try {
-        const removeResponse = await fetch("https://mediachafa-storage.nxmollpy.workers.dev/accounts/" + provider.id + "/remove", {
-          method: "POST",
-          headers: { "X-MediaChafa-Accounts-Service": env.ACCOUNTS_AI_SECRET, "Content-Type": "application/json", Accept: "application/json" },
-          body: JSON.stringify({ entry: decision.removeEntry }),
-          signal: AbortSignal.timeout(15000)
-        });
-        const removed = await removeResponse.json().catch(() => ({}));
-        if (!removeResponse.ok) throw new Error(removed.error || "No se pudo retirar esa entrada.");
+        await removeSharedAccountEntry(env, provider.id, decision.removeEntry);
         removedProvider = provider.id;
         answer += "\n\nListo: retiré esa cuenta de " + provider.name + ". Se eliminó solo esa entrada y el TXT compartido quedó actualizado también en Xuper TV.";
       } catch (error) {
