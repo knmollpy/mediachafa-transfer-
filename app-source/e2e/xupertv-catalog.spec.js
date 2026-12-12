@@ -612,7 +612,7 @@ test("Anime search filters Baki and Dragon Ball correctly and preserves the mobi
   await page.route("**/api/xupertv/anime**", async route => {
     const rawPath = new URL(route.request().url()).searchParams.get("path") || "";
     const path = decodeURIComponent(rawPath);
-    const provider = path.match(/^\\/catalog\\/series\\/([^/]+)\\//)?.[1] || "";
+    const provider = path.split("/")[3] || "";
     let metas = [];
 
     if (path.includes("search=Baki")) {
