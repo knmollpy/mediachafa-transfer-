@@ -711,7 +711,7 @@
 
     catalogReady:false, catalogBusy:false, catalogError:"", playerVisible:false,
     licensedMovieItems:[],licensedMoviesBusy:false,licensedMoviesReady:false,licensedMoviesError:"",
-    livePlaying:null, searchTimer:null, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
+    livePlaying:null, searchTimer:null, searchSuggestionItems:[], searchSuggestionIndex:-1, searchSuggestionsLoading:false, iptvPlaylist:"argentina", iptvLoading:false, iptvInitialized:false, iptvRequestId:0, channelsCollapsed:false, playbackImmersive:false, immersiveHistoryGuard:false, videoFullscreenRedirect:false,
     videoFullscreen:false, wasAppFullscreenBeforeVideo:false, wasLandscapeFallbackBeforeVideo:false,
     cloudStreamItems:[],cloudStreamQuery:"",cloudStreamPage:1,cloudStreamTab:"latest",
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
@@ -974,6 +974,7 @@
     }
   }
   function setScreen(screen) {
+    closeSearchSuggestions();
     const resetAnime=screen==="anime"&&(state.screen!=="anime"||state.genre!=="all"||Boolean(state.animeProviderQuery));
     state.screen=screen;const tvLayout=root.querySelector(".xcat-tv-layout");if(tvLayout)tvLayout.dataset.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
     if(resetAnime){
@@ -1087,6 +1088,136 @@
       (state.screen==="mylist"?"Guardá películas o series con el botón + para verlas acá.":"Probá otra búsqueda o conectá una fuente con tu catálogo.")+'</p></div>';
     return '<div class="xcat-grid">'+items.slice(0,240).map(posterCard).join("")+'</div>';
   }
+
+  function searchEditDistance(a,b) {
+    if(a===b)return 0;
+    if(!a)return b.length;
+    if(!b)return a.length;
+    const rows=Array.from({length:a.length+1},()=>new Array(b.length+1).fill(0));
+    for(let i=0;i<=a.length;i++)rows[i][0]=i;
+    for(let j=0;j<=b.length;j++)rows[0][j]=j;
+    for(let i=1;i<=a.length;i++){
+      for(let j=1;j<=b.length;j++){
+        const cost=a[i-1]===b[j-1]?0:1;
+        rows[i][j]=Math.min(rows[i-1][j]+1,rows[i][j-1]+1,rows[i-1][j-1]+cost);
+        if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1]){
+          rows[i][j]=Math.min(rows[i][j],rows[i-2][j-2]+1);
+        }
+      }
+    }
+    return rows[a.length][b.length];
+  }
+  function searchTitleScore(title,query) {
+    const value=norm(title),needle=norm(query);
+    if(!value||!needle)return 0;
+    if(value===needle)return 1400;
+    if(value.startsWith(needle))return 1250-Math.min(100,value.length-needle.length);
+    if(value.includes(needle))return 1120-Math.min(100,value.length-needle.length);
+    const compactValue=value.replace(/\\s/g,""),compactNeedle=needle.replace(/\\s/g,"");
+    if(compactValue.includes(compactNeedle))return 1080-Math.min(100,compactValue.length-compactNeedle.length);
+    const titleWords=value.split(" "),queryWords=needle.split(" ");
+    const matched=queryWords.map(word=>{
+      if(titleWords.some(candidate=>candidate.startsWith(word)))return 3;
+      if(word.length<4)return 0;
+      const tolerance=word.length>=8?2:1;
+      const distance=Math.min(...titleWords.filter(candidate=>Math.abs(candidate.length-word.length)<=tolerance)
+        .map(candidate=>searchEditDistance(word,candidate)),99);
+      return distance<=tolerance?2-distance:0;
+    });
+    if(matched.every(Boolean))return 850+matched.reduce((sum,score)=>sum+score,0)*12;
+    if(queryWords.length===1&&needle.length>=4){
+      const tolerance=needle.length>=8?2:1;
+      const distance=Math.min(...titleWords.filter(candidate=>Math.abs(candidate.length-needle.length)<=tolerance)
+        .map(candidate=>searchEditDistance(needle,candidate)),99);
+      if(distance<=tolerance)return 720-distance*35;
+    }
+    return 0;
+  }
+  function closeSearchSuggestions() {
+    const box=$("xcat-search-suggestions"),input=$("xcat-search");
+    if(box)box.hidden=true;
+    if(input){input.setAttribute("aria-expanded","false");input.removeAttribute("aria-activedescendant");}
+    state.searchSuggestionIndex=-1;
+  }
+  function updateSearchSuggestionSelection() {
+    const box=$("xcat-search-suggestions"),input=$("xcat-search");
+    if(!box)return;
+    box.querySelectorAll("[data-search-suggestion]").forEach((button,index)=>{
+      const active=index===state.searchSuggestionIndex;
+      button.classList.toggle("is-active",active);
+      button.setAttribute("aria-selected",String(active));
+    });
+    if(input){
+      if(state.searchSuggestionIndex>=0)input.setAttribute("aria-activedescendant","xcat-search-suggestion-"+state.searchSuggestionIndex);
+      else input.removeAttribute("aria-activedescendant");
+    }
+  }
+  function selectSearchSuggestion(index) {
+    const item=state.searchSuggestionItems[Number(index)];
+    if(!item)return;
+    closeSearchSuggestions();
+    void openDetail(item);
+  }
+  function renderSearchSuggestions(query) {
+    const box=$("xcat-search-suggestions"),input=$("xcat-search");
+    if(!box||!input)return;
+    const value=String(query||"").trim();
+    if(value.length<2){state.searchSuggestionItems=[];closeSearchSuggestions();return;}
+    const animeOnly=state.screen==="anime";
+    const pool=[];
+    const add=list=>{if(Array.isArray(list))pool.push(...list);};
+    if(animeOnly){
+      add(state.animeProviderItems);
+      add(FREE_CATALOG.filter(item=>item.category==="anime"||(item.genres||[]).some(genre=>/anime|animacion/i.test(genre))));
+      add(mergeItems("series").filter(item=>/anime|animation|animacion/i.test(catalogItemText(item))));
+    }else{
+      add(cloudCatalogItems());
+      add(state.animeProviderItems);
+      add(state.licensedMovieItems);
+      add(mergeItems("movie",state.searchMovies));
+      add(mergeItems("series",state.searchSeries));
+      add(mergeItems("movie"));
+      add(mergeItems("series"));
+      add(FREE_CATALOG);
+    }
+    const unique=new Map();
+    for(const item of pool){
+      if(!item||!item.title||!(item.providerData||item.freeVideoId||item.animeProvider||item.pelisflixSlug))continue;
+      const isAnime=Boolean(item.animeProvider||item.category==="anime"||(item.genres||[]).some(genre=>/anime|animation|animacion/i.test(genre)));
+      if(animeOnly&&!isAnime)continue;
+      const score=searchTitleScore(item.title,value);
+      if(!score)continue;
+      const key=String(item.type||"movie")+":"+norm(item.title);
+      const current=unique.get(key);
+      if(!current||score>current.score||(score===current.score&&!current.item.poster&&item.poster)){
+        unique.set(key,{item,score});
+      }
+    }
+    const ranked=[...unique.values()].sort((a,b)=>b.score-a.score||
+      String(a.item.title).localeCompare(String(b.item.title),"es")).slice(0,8);
+    state.searchSuggestionItems=ranked.map(entry=>entry.item);
+    state.searchSuggestionIndex=-1;
+    if(!ranked.length){
+      box.innerHTML=state.searchSuggestionsLoading
+        ?'<div class="xcat-search-suggestions-empty">Buscando coincidencias…</div>'
+        :'<div class="xcat-search-suggestions-empty">No encontramos nombres parecidos.</div>';
+    }else{
+      box.innerHTML='<div class="xcat-search-suggestions-head">COINCIDENCIAS MÁS PARECIDAS</div>'+
+        ranked.map((entry,index)=>{
+          const item=entry.item;
+          const kind=item.animeProvider||item.category==="anime"?"ANIME":item.type==="series"?"SERIE":"PELÍCULA";
+          const poster=safeHttp(item.poster);
+          return '<button type="button" class="xcat-search-suggestion" id="xcat-search-suggestion-'+index+
+            '" role="option" aria-selected="false" data-search-suggestion="'+index+'">'+
+            '<span class="xcat-search-suggestion-poster">'+(poster?'<img src="'+esc(poster)+'" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">':'<span>▶</span>')+'</span>'+
+            '<span class="xcat-search-suggestion-copy"><strong>'+esc(item.title)+'</strong><small>'+kind+(item.year?' · '+esc(item.year):'')+'</small></span>'+
+            '<span class="xcat-search-suggestion-arrow" aria-hidden="true">›</span></button>';
+        }).join("");
+    }
+    box.hidden=false;
+    input.setAttribute("aria-expanded","true");
+    updateSearchSuggestionSelection();
+  }
   function renderAnimeResultsOnly() {
     if(state.screen!=="anime")return;
     const items=getItems("anime");
@@ -1110,7 +1241,9 @@
       status.textContent=state.animeProviderBusy
         ?"Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…"
         :(state.animeProviderError||"");
-    }
+      state.searchSuggestionsLoading=state.animeProviderBusy;
+    renderSearchSuggestions(state.animeProviderQuery);
+  }
   }
 
   function renderLive() { return ""; }
@@ -1840,7 +1973,7 @@
       '<header class="xcat-fcz-header">'+
         '<div class="xcat-topbar-title"><span class="xcat-kicker">CATÁLOGO MULTIMEDIA</span><strong>'+sectionTitle+'</strong></div>'+
         '<div class="xcat-fcz-tools">'+
-          '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
+          '<div class="xcat-search-autocomplete"><label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="xcat-search-suggestions" aria-expanded="false"></label><div id="xcat-search-suggestions" class="xcat-search-suggestions" role="listbox" aria-label="Coincidencias de títulos" hidden></div></div>'+
           '<a class="xcat-netflix-link" href="https://www.netflix.com/unsupported?nftoken=Bgi%2FxOvcAxLCAfhlcFna84dBvCKS4BhcwwPZneJT2N980allKjs%2F03X%2BS4wtc7qMucTstjYO2k1RXHalDrG%2F4I9bgsDBgNgCyayceR75gE3y3STKzJY13FrAZqbZOQv5TD%2B3q49N0ClDw2Pux%2B1nDMN4VUP2WB1em3a%2B%2F9i8d7jY%2B2fxNrIufwQSg9Iy5jL4WukKAytmtvdT%2Fu2w%2F4Qx0sTAJ6pkGqTWrHHbG3ObGWF4RdTy4l6nkIU3zjQI2NLO8NmufWU%2BOpptp9KmGAYiDgoMTzBT24ermWSW2zFn" target="_blank" rel="noopener noreferrer" aria-label="Abrir Netflix en una pestaña nueva"><svg class="xcat-netflix-logo" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M3 1h5.1l7.8 19.2V1H21v26h-5.1L8.1 7.8V27H3z" fill="url(#xcat-netflix-gradient)"/><defs><linearGradient id="xcat-netflix-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6121d"/><stop offset="1" stop-color="#b1060e"/></linearGradient></defs></svg><span>NETFLIX</span></a>'+'<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
@@ -2373,6 +2506,7 @@ async function activateVideoFullscreen() {
   function bindRoot() {
     root.addEventListener("click",event=>{
       const button=event.target.closest("button");if(!button)return;
+      if(button.dataset.searchSuggestion!==undefined){selectSearchSuggestion(button.dataset.searchSuggestion);return;}
       if(button.dataset.goScreen){setScreen(button.dataset.goScreen);return;}
       if(button.dataset.tvChannel){
         const channel=argentinaChannels().find(item=>String(item.id)===String(button.dataset.tvChannel));
@@ -2464,6 +2598,7 @@ async function activateVideoFullscreen() {
         const activeScreen=state.screen;
         const value=search.value;
         state.query=value;
+        state.searchSuggestionIndex=-1;
         clearTimeout(state.searchTimer);
         if(activeScreen==="anime"){
           state.animeProviderQuery=value.trim();
@@ -2473,15 +2608,44 @@ async function activateVideoFullscreen() {
           state.animeProviderItems=[];
           state.animeProviderHasMore=false;
           state.animeProviderReady=false;
+          state.searchSuggestionsLoading=value.trim().length>=2;
+          renderSearchSuggestions(value.trim());
           state.searchTimer=setTimeout(()=>void loadAnimeProviderCatalog(true),350);
           return;
         }
         if(value.trim().length>=2){
           state.screen="search";state.searchMovies=[];state.searchSeries=[];
+          state.searchSuggestionsLoading=true;
+          renderSearchSuggestions(value.trim());
           state.searchTimer=setTimeout(()=>{renderContentOnly();void runSearch(value.trim());},350);
         }else{
           state.searchMovies=[];state.searchSeries=[];state.screen="home";
+          state.searchSuggestionsLoading=false;state.searchSuggestionItems=[];
+          closeSearchSuggestions();
           state.searchTimer=setTimeout(()=>renderContentOnly(),150);
+        }
+      });
+      search.addEventListener("focus",()=>{
+        if(search.value.trim().length>=2)renderSearchSuggestions(search.value.trim());
+      });
+      search.addEventListener("blur",()=>{
+        setTimeout(()=>{if(!root.contains(document.activeElement))closeSearchSuggestions();},140);
+      });
+      search.addEventListener("keydown",event=>{
+        const count=state.searchSuggestionItems.length;
+        if(event.key==="Escape"){closeSearchSuggestions();return;}
+        if(!count)return;
+        if(event.key==="ArrowDown"){
+          event.preventDefault();
+          state.searchSuggestionIndex=(state.searchSuggestionIndex+1)%count;
+          updateSearchSuggestionSelection();
+        }else if(event.key==="ArrowUp"){
+          event.preventDefault();
+          state.searchSuggestionIndex=state.searchSuggestionIndex<=0?count-1:state.searchSuggestionIndex-1;
+          updateSearchSuggestionSelection();
+        }else if(event.key==="Enter"&&!$("xcat-search-suggestions")?.hidden){
+          event.preventDefault();
+          selectSearchSuggestion(state.searchSuggestionIndex>=0?state.searchSuggestionIndex:0);
         }
       });
     }
@@ -2566,8 +2730,8 @@ async function activateVideoFullscreen() {
     try{
       const r=await Promise.all([loadCinemeta("movie",query),loadCinemeta("series",query)]);
       if(norm(query)!==norm(state.query))return;
-      state.searchMovies=r[0];state.searchSeries=r[1];renderContentOnly();
-    }catch(error){setStatus("No se completó la búsqueda: "+(error.message||error));}
+      state.searchMovies=r[0];state.searchSeries=r[1];state.searchSuggestionsLoading=false;renderContentOnly();renderSearchSuggestions(query);
+    }catch(error){state.searchSuggestionsLoading=false;renderSearchSuggestions(query);setStatus("No se completó la búsqueda: "+(error.message||error));}
   }
   function findItem(key) {
     return FREE_CATALOG.concat(state.animeProviderItems,mergeItems("movie"),mergeItems("series"),mergeItems("movie",state.searchMovies),mergeItems("series",state.searchSeries)).find(x=>itemKey(x)===key);
