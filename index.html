@@ -250,7 +250,36 @@
     .android-report-actions button{min-height:32px;padding:6px 10px;font-size:10px}
     @media(max-width:700px){#android-reports-toggle{width:100%;justify-content:center}.android-inbox{padding:11px}.android-inbox-head{align-items:flex-start;flex-wrap:wrap}}
     
-</style>
+
+    .media-accounts-intro{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.55}
+    .media-accounts-access{padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--wash);font-size:12px;color:var(--muted);margin-bottom:16px}
+    .media-accounts-status{min-height:18px;margin:8px 0 12px;font-size:12px;color:var(--muted)}
+    .media-accounts-status.error{color:#bd493d}
+    .media-accounts-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:14px 0 20px}
+    .media-accounts-card{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:15px 10px;border:1px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer;text-align:center;transition:border-color .15s,background .15s,transform .15s}
+    .media-accounts-card:hover{border-color:#9acdaa;transform:translateY(-1px)}
+    .media-accounts-card.active{border-color:var(--green);background:var(--mint);box-shadow:0 0 0 2px #27895716}
+    .media-accounts-logo{width:42px;height:42px;object-fit:contain;display:block}
+    .media-accounts-card strong{font-size:13px;line-height:1.3}
+    .media-accounts-card small{font-size:10px;color:var(--muted)}
+    .media-accounts-editor{border:1px solid var(--line);border-radius:13px;padding:18px;background:var(--paper)}
+    .media-accounts-editor-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .media-accounts-editor-head h3{margin:4px 0;font:700 17px Manrope,sans-serif;color:var(--ink)}
+    .media-accounts-editor-head p{margin:0;color:var(--muted);font-size:11px}
+    .media-accounts-filetag{flex:0 0 auto;padding:7px 10px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.5px}
+    #media-accounts-text{display:block;width:100%;min-height:260px;resize:vertical;padding:14px;border:1px solid var(--line);border-radius:10px;outline:0;background:var(--wash);color:var(--ink);font:13px/1.6 ui-monospace,SFMono-Regular,Consolas,monospace}
+    #media-accounts-text:focus{border-color:#62ad7c;box-shadow:0 0 0 3px #48aa701c}
+    #media-accounts-text[readonly]{opacity:.9;cursor:default}
+    .media-accounts-permission{margin:10px 0 0;color:var(--muted);font-size:11px;line-height:1.5}
+    .media-accounts-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+    .media-accounts-actions span{color:var(--muted);font-size:11px}
+    .media-accounts-actions .add-btn{min-height:40px}
+    :root[data-theme="dark"] .media-accounts-card.active{background:#263a2c}
+    :root[data-theme="dark"] .media-accounts-access{background:#202f25}
+    :root[data-theme="dark"] #media-accounts-text{background:#152019;border-color:#3b5042;color:#e7eee9}
+    @media(max-width:700px){.media-accounts-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.media-accounts-card{min-height:116px}.media-accounts-editor{padding:13px}#media-accounts-text{min-height:230px}.media-accounts-actions{align-items:stretch;flex-direction:column}.media-accounts-actions .add-btn{width:100%}}
+
+  </style>
   <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=64-cuentas-editor">
 </head>
 <body>
@@ -275,7 +304,7 @@
     </div>
   </section>
   <main id="app" class="app hidden">
-    <header class="topbar"><div class="brand"><img class="brand-mark" src="/icons/app.svg" alt=""> MediaChafa</div><nav class="topnav"><button class="navitem active" id="files-tab" type="button">Archivos</button><button class="navitem" id="links-tab" type="button">Enlaces</button><button class="navitem" id="ps4-tab" type="button">Juegos PS4</button><button class="navitem" id="android-tab" type="button">APK / TV Box / Android</button><button class="navitem" id="downloader-tab" type="button">Downloader</button><button class="navitem" id="tv-tab" type="button">XuperTV</button><button class="navitem" id="notes-tab" type="button">Notas</button><button class="navitem hidden" id="beta-tab" type="button">Beta</button><button class="navitem hidden" id="dm-tab" type="button">DM</button></nav><div class="topright"><span class="role-chip" id="role-chip">Dueño</span><span class="avatar" id="avatar">N</span><button class="theme-toggle" id="customize-button" type="button" title="Personalizar el fondo">Fondo</button><button class="theme-toggle hidden" id="drive-button" type="button" title="Conectar o reconectar Google Drive">Vincular Drive</button><button class="theme-toggle hidden" id="migrate-button" type="button" title="Migrar MediaChafa a otro Gmail">Migrar</button><button class="navitem hidden" id="dm-top-button" type="button">DM</button><button class="navitem hidden" id="users-button">Usuarios</button><button class="logout" id="logout">Cerrar sesión</button></div></header>
+    <header class="topbar"><div class="brand"><img class="brand-mark" src="/icons/app.svg" alt=""> MediaChafa</div><nav class="topnav"><button class="navitem active" id="files-tab" type="button">Archivos</button><button class="navitem" id="links-tab" type="button">Enlaces</button><button class="navitem" id="ps4-tab" type="button">Juegos PS4</button><button class="navitem" id="android-tab" type="button">APK / TV Box / Android</button><button class="navitem" id="downloader-tab" type="button">Downloader</button><button class="navitem" id="tv-tab" type="button">XuperTV</button><button class="navitem" id="accounts-tab" type="button">Cuentas</button><button class="navitem" id="notes-tab" type="button">Notas</button><button class="navitem hidden" id="beta-tab" type="button">Beta</button><button class="navitem hidden" id="dm-tab" type="button">DM</button></nav><div class="topright"><span class="role-chip" id="role-chip">Dueño</span><span class="avatar" id="avatar">N</span><button class="theme-toggle" id="customize-button" type="button" title="Personalizar el fondo">Fondo</button><button class="theme-toggle hidden" id="drive-button" type="button" title="Conectar o reconectar Google Drive">Vincular Drive</button><button class="theme-toggle hidden" id="migrate-button" type="button" title="Migrar MediaChafa a otro Gmail">Migrar</button><button class="navitem hidden" id="dm-top-button" type="button">DM</button><button class="navitem hidden" id="users-button">Usuarios</button><button class="logout" id="logout">Cerrar sesión</button></div></header>
     <div class="wrap">
       <div class="welcome"><div><div class="eyebrow">ESPACIO PERSONAL</div><h1>Hola, <span id="welcome-name">nxmollpy</span></h1><p>Todo lo que compartís, organizado en un solo lugar.</p></div><div class="welcome-actions"><a class="install-mobile-option compact" href="/downloads/MediaChafa.apk?v=2.5.5-20261205" download="MediaChafa.apk"><span aria-hidden="true">↓</span> Descargar app móvil (APK)</a><a class="install-mobile-option compact" href="https://github.com/knmollpy/mediachafa-transfer-/releases/latest" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> Último release en GitHub</a><a class="paypal-donation" href="https://www.paypal.com/donate/?hosted_button_id=SQ8YGTRGUYLGL" target="_blank" rel="noopener noreferrer" aria-label="Una mini donación por PayPal"><span>¿Una mini donación?</span><svg class="paypal-logo" viewBox="0 0 24 24" role="img" aria-label="PayPal"><path fill="#009cde" d="M8.7 3h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8h-2.1l-.9 5.5H6.7L9 4.1c.1-.7.5-1.1 1.2-1.1z"/><path fill="#003087" d="M6.1 5.1h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8H9.5l-.9 5.5H4.1L6.4 6.2c.1-.7.5-1.1 1.2-1.1z"/></svg></a><div class="date" id="today"></div></div></div>
       <section class="storage"><div class="storage-head"><div class="storage-title"><span style="color:#4285f4">◉</span> Google Drive compartido</div><div class="storage-amount"><strong id="drive-used-label">—</strong> de <strong id="drive-capacity-label">200 GB</strong></div></div><div class="bar"><div class="bar-fill" id="drive-bar-fill"></div></div><div class="storage-foot"><span id="drive-remaining-label">Cupo compartido con Gmail y Google Fotos</span></div></section><section class="storage"><div class="storage-head"><div class="storage-title"><span style="color:#3fc6ff">◉</span> Cloudflare R2</div><div class="storage-amount"><strong id="used-label">0 B</strong> de <strong id="r2-capacity-label">10 GB</strong></div></div><div class="bar"><div class="bar-fill" id="bar-fill"></div></div><div class="storage-foot"><span id="remaining-label">10 GB disponibles</span></div></section>
@@ -338,6 +367,25 @@
       </section>
       <section class="content hidden" id="ps4-panel"><div class="content-head"><button id="report-game" class="secondary" type="button">⚠ Reportar enlace de juego caído</button><div class="content-title">Juegos PS4</div><div class="ps4-search-area"><input class="search" id="ps4-search" placeholder="⌕ Buscar juegos…"><a class="paypal-donation ps4" href="https://www.paypal.com/donate/?hosted_button_id=SQ8YGTRGUYLGL" target="_blank" rel="noopener noreferrer" aria-label="Una mini donación por PayPal"><span>¿Una mini donación?</span><svg class="paypal-logo" viewBox="0 0 24 24" role="img" aria-label="PayPal"><path fill="#009cde" d="M8.7 3h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8h-2.1l-.9 5.5H6.7L9 4.1c.1-.7.5-1.1 1.2-1.1z"/><path fill="#003087" d="M6.1 5.1h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8H9.5l-.9 5.5H4.1L6.4 6.2c.1-.7.5-1.1 1.2-1.1z"/></svg></a><aside class="homebrew-credits hidden" id="homebrew-credits"><strong>Créditos a quienes correspondan</strong><span>Gracias a los creadores y colaboradores de Homebrew por sus aportes.</span></aside></div><button id="add-ps4-game" class="add-btn hidden" type="button">＋ Agregar juego</button></div><div class="ps4-layout"><aside class="ps4-sidebar"><div class="side-heading">Carpetas <button id="new-ps4-folder" type="button" title="Crear carpeta de juegos">+</button></div><div class="ps4-folder-list" id="ps4-folder-list"></div></aside><div><div class="ps4-game-grid" id="ps4-games-list"></div><nav class="ps4-pagination" id="ps4-pagination" aria-label="Páginas de juegos" hidden></nav></div></div></section><section class="content hidden" id="android-panel"><div class="content-head"><div class="content-title">APK / TV Box / Android</div><input class="search" id="android-search" placeholder="⌕ Buscar aplicaciones…"><button id="android-reports-toggle" class="secondary hidden" type="button" aria-expanded="false">✉ Buzón <span id="android-reports-count" class="android-report-count">0</span></button><button id="manage-android-categories" class="secondary hidden" type="button">Apartados</button><button id="add-android-app" class="add-btn hidden" type="button">＋ Agregar APK</button></div><section class="android-inbox hidden" id="android-inbox"><div class="android-inbox-head"><div><h3>Mensajes de usuarios</h3><p>Problemas, avisos de actualizaciones y aplicaciones que no funcionan</p></div><button id="android-reports-refresh" class="secondary" type="button">Actualizar</button></div><div id="android-reports-list" class="android-inbox-list"><div class="notice">Cargando mensajes…</div></div></section><div class="android-category-toolbar"><div class="android-category-list" id="android-category-list"></div></div><div class="android-catalog-grid" id="android-apps-list"></div><nav class="ps4-pagination" id="android-pagination" aria-label="Páginas de aplicaciones" hidden></nav></section><section class="content hidden" id="dm-panel"><div class="content-head"><div class="content-title">DM · Reportes de enlaces caídos</div><button class="secondary" id="refresh-reports" type="button">Actualizar</button></div><div id="dm-list" class="file-list"></div></section>
       <section class="content hidden" id="tv-panel" aria-label="XuperTV web player"><div id="xupertv-root"></div></section>
+      <section class="content hidden" id="accounts-panel" aria-labelledby="media-accounts-title">
+        <div class="content-head">
+          <div class="content-title" id="media-accounts-title">Cuentas compartidas</div>
+          <button class="secondary" id="media-accounts-refresh" type="button">↻ Actualizar</button>
+        </div>
+        <p class="media-accounts-intro">Administrá estos textos desde MediaChafa sin abrir Xuper TV. Se usan los mismos archivos TXT en los dos apartados: lo que guardes acá también aparecerá dentro de Xuper TV.</p>
+        <div class="media-accounts-access" id="media-accounts-access">Comprobando permisos…</div>
+        <div class="media-accounts-status" id="media-accounts-status" role="status" aria-live="polite">Cargando archivos compartidos…</div>
+        <div class="media-accounts-grid" id="media-accounts-providers" aria-label="Servicios"></div>
+        <section class="media-accounts-editor" aria-label="Editor de archivo TXT">
+          <header class="media-accounts-editor-head">
+            <div><span class="eyebrow">ARCHIVO DE TEXTO</span><h3 id="media-accounts-file">crunchyroll.txt</h3><p id="media-accounts-updated">Todavía no hay texto guardado.</p></div>
+            <span class="media-accounts-filetag">.TXT</span>
+          </header>
+          <textarea id="media-accounts-text" maxlength="15000" spellcheck="true" aria-label="Texto compartido de la plataforma" placeholder="Cargando texto…"></textarea>
+          <p class="media-accounts-permission" id="media-accounts-permission">Los textos se comparten con el apartado Cuentas de Xuper TV.</p>
+          <div class="media-accounts-actions"><span id="media-accounts-save-hint">Los cambios se guardan en el mismo archivo compartido.</span><button class="add-btn" id="media-accounts-save" type="button">Guardar texto</button></div>
+        </section>
+      </section>
       <section class="content hidden" id="notes-panel" aria-labelledby="notes-title"><div class="content-head"><div><div class="content-title" id="notes-title">Notas rápidas</div><p class="notes-subtitle">Guardá textos y copialos cuando los necesites.</p></div><div class="notes-head-actions"><button class="secondary" id="notes-copy-all" type="button">Copiar todas</button><button class="primary notes-new" id="notes-new" type="button">+ Nueva nota</button></div></div><div class="notes-compose"><input class="field" id="notes-title-input" type="text" maxlength="80" placeholder="Título (opcional)"><textarea class="field" id="notes-body-input" rows="4" maxlength="20000" placeholder="Escribí o pegá tu texto acá…"></textarea><div class="notes-compose-foot"><span id="notes-editor-status">Las notas se guardan automáticamente al tocar Guardar.</span><div><button class="secondary hidden" id="notes-cancel" type="button">Cancelar</button><button class="primary" id="notes-save" type="button">Guardar nota</button></div></div></div><div class="notes-tools"><input class="field" id="notes-search" type="search" placeholder="Buscar en tus notas…"><span id="notes-count">0 notas</span></div><div id="notes-list" class="notes-list"><div class="notice">Todavía no guardaste notas.</div></div></section>
     </div>
   </main>
@@ -795,6 +843,7 @@ async function loadGoogleDriveStatus() {
       $('#add-ps4-game').classList.toggle('hidden', !ownerMode && !uploaderMode);
       $('#android-tab').classList.toggle('hidden',guestOnly);
       $('#tv-tab').classList.toggle('hidden',guestOnly);
+      $('#accounts-tab').classList.toggle('hidden',guestOnly);
       $('#add-android-app').classList.toggle('hidden',!ownerMode);
       $('#manage-android-categories').classList.toggle('hidden',!ownerMode);
       $('#android-reports-toggle').classList.toggle('hidden',!ownerMode);
@@ -1041,6 +1090,144 @@ async function loadGoogleDriveStatus() {
     }
 
     $('#users-button').onclick = showUsers;
+
+    // Cuentas de MediaChafa: reutiliza el mismo endpoint y los mismos permisos que Xuper TV.
+    const MEDIA_SHARED_ACCOUNTS_API = 'https://mediachafa-storage.nxmollpy.workers.dev/accounts';
+    const MEDIA_SHARED_ACCOUNT_PROVIDERS = [
+      {id:'crunchyroll',name:'Crunchyroll',file:'crunchyroll.txt',logo:'https://cdn.simpleicons.org/crunchyroll/F47521'},
+      {id:'netflix',name:'Netflix',file:'netflix.txt',logo:'https://cdn.simpleicons.org/netflix/E50914'},
+      {id:'hbomax',name:'HBO Max',file:'hbomax.txt',logo:'https://cdn.simpleicons.org/hbomax/FFFFFF'},
+      {id:'primevideo',name:'Prime Video',file:'primevideo.txt',logo:'https://cdn.simpleicons.org/primevideo/00A8E1'}
+    ];
+    const mediaSharedAccounts = {notes:{},drafts:{},dirty:{},selected:'crunchyroll',canEdit:false,loading:false,saving:false,requestId:0,status:'Cargando archivos compartidos…',error:false};
+    async function mediaSharedAccountsToken() {
+      if(typeof window.mediaChafaBetaAuth!=='function')throw new Error('No se pudo comprobar la sesión de MediaChafa.');
+      const session=await window.mediaChafaBetaAuth();
+      if(!session||!session.token||session.anonymous)throw new Error('Iniciá sesión con tu cuenta de MediaChafa para ver Cuentas.');
+      return session.token;
+    }
+    function renderMediaSharedAccounts() {
+      const grid=$('#media-accounts-providers');
+      if(!grid)return;
+      grid.replaceChildren();
+      MEDIA_SHARED_ACCOUNT_PROVIDERS.forEach(provider=>{
+        const card=document.createElement('button');
+        card.type='button';
+        card.className='media-accounts-card'+(provider.id===mediaSharedAccounts.selected?' active':'');
+        card.dataset.mediaAccountProvider=provider.id;
+        card.setAttribute('aria-pressed',String(provider.id===mediaSharedAccounts.selected));
+        const logo=document.createElement('img');
+        logo.className='media-accounts-logo';
+        logo.src=provider.logo;
+        logo.alt='Logo de '+provider.name;
+        logo.loading='lazy';
+        logo.decoding='async';
+        const name=document.createElement('strong');
+        name.textContent=provider.name;
+        const filename=document.createElement('small');
+        filename.textContent=provider.file;
+        card.append(logo,name,filename);
+        grid.append(card);
+      });
+      const selected=MEDIA_SHARED_ACCOUNT_PROVIDERS.find(item=>item.id===mediaSharedAccounts.selected)||MEDIA_SHARED_ACCOUNT_PROVIDERS[0];
+      const note=mediaSharedAccounts.notes[selected.id]||{text:'',updatedAt:null};
+      const editor=$('#media-accounts-text');
+      const save=$('#media-accounts-save');
+      const updated=$('#media-accounts-updated');
+      const access=$('#media-accounts-access');
+      const permission=$('#media-accounts-permission');
+      const status=$('#media-accounts-status');
+      if(editor){
+        editor.value=Object.prototype.hasOwnProperty.call(mediaSharedAccounts.drafts,selected.id)?mediaSharedAccounts.drafts[selected.id]:(note.text||'');
+        editor.readOnly=!mediaSharedAccounts.canEdit||mediaSharedAccounts.loading;
+        editor.placeholder=mediaSharedAccounts.canEdit?'Escribí acá la información que querés compartir…':'Todavía no hay texto guardado.';
+      }
+      if(save){
+        save.classList.toggle('hidden',!mediaSharedAccounts.canEdit);
+        save.disabled=mediaSharedAccounts.saving||mediaSharedAccounts.loading;
+        save.textContent=mediaSharedAccounts.saving?'Guardando…':'Guardar texto';
+      }
+      if(updated)updated.textContent=note.updatedAt?'Última actualización: '+new Date(note.updatedAt).toLocaleString('es-AR'):'Todavía no hay texto guardado.';
+      if(access)access.textContent=mediaSharedAccounts.canEdit?'✎ EDICIÓN DE DUEÑO · Podés editar estos archivos con la cuenta dueña nxmollpy.':'▣ LECTURA COMPARTIDA · Solamente la cuenta dueña nxmollpy puede editar.';
+      if(permission)permission.textContent=mediaSharedAccounts.canEdit?'Lo que guardes acá se verá también en Cuentas dentro de Xuper TV y en MediaChafa para los demás usuarios.':'Modo de lectura: podés ver y copiar el texto guardado; solo la cuenta dueña puede modificarlo.';
+      if(status){status.textContent=mediaSharedAccounts.status;status.classList.toggle('error',mediaSharedAccounts.error);}
+      const hint=$('#media-accounts-save-hint');
+      if(hint)hint.textContent=mediaSharedAccounts.canEdit?'Los cambios se guardan en el mismo archivo compartido que usa Xuper TV.':'Los textos se comparten con el apartado Cuentas de Xuper TV.';
+      const file=$('#media-accounts-file');
+      if(file)file.textContent=selected.file;
+    }
+    async function loadMediaSharedAccounts() {
+      if(mediaSharedAccounts.loading)return;
+      const requestId=++mediaSharedAccounts.requestId;
+      mediaSharedAccounts.loading=true;
+      mediaSharedAccounts.error=false;
+      mediaSharedAccounts.status='Sincronizando los archivos compartidos…';
+      renderMediaSharedAccounts();
+      try{
+        const token=await mediaSharedAccountsToken();
+        const response=await fetch(MEDIA_SHARED_ACCOUNTS_API,{method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'},cache:'no-store'});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'No se pudieron cargar los archivos de Cuentas.');
+        if(requestId!==mediaSharedAccounts.requestId)return;
+        mediaSharedAccounts.notes=data.accounts&&typeof data.accounts==='object'?data.accounts:{};
+        mediaSharedAccounts.canEdit=data.canEdit===true;
+        MEDIA_SHARED_ACCOUNT_PROVIDERS.forEach(provider=>{
+          if(!mediaSharedAccounts.dirty[provider.id])mediaSharedAccounts.drafts[provider.id]=String(mediaSharedAccounts.notes[provider.id]?.text||'');
+        });
+        mediaSharedAccounts.status='Archivos sincronizados. Los cambios se comparten con Xuper TV.';
+      }catch(error){
+        if(requestId!==mediaSharedAccounts.requestId)return;
+        mediaSharedAccounts.status=error&&error.message?error.message:'No se pudieron sincronizar los archivos.';
+        mediaSharedAccounts.error=true;
+      }finally{
+        if(requestId===mediaSharedAccounts.requestId){
+          mediaSharedAccounts.loading=false;
+          renderMediaSharedAccounts();
+        }
+      }
+    }
+    async function saveMediaSharedAccount() {
+      if(!mediaSharedAccounts.canEdit){mediaSharedAccounts.status='Solo la cuenta dueña puede editar estos archivos.';mediaSharedAccounts.error=true;renderMediaSharedAccounts();return;}
+      const provider=MEDIA_SHARED_ACCOUNT_PROVIDERS.find(item=>item.id===mediaSharedAccounts.selected);
+      const editor=$('#media-accounts-text');
+      if(!provider||!editor||mediaSharedAccounts.saving)return;
+      const text=editor.value;
+      mediaSharedAccounts.drafts[provider.id]=text;
+      mediaSharedAccounts.saving=true;
+      mediaSharedAccounts.error=false;
+      mediaSharedAccounts.status='Guardando '+provider.file+'…';
+      renderMediaSharedAccounts();
+      try{
+        const token=await mediaSharedAccountsToken();
+        const response=await fetch(MEDIA_SHARED_ACCOUNTS_API+'/'+provider.id,{method:'PUT',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({text})});
+        const data=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(data.error||'No se pudo guardar el archivo.');
+        mediaSharedAccounts.notes[provider.id]=data.note||{text,updatedAt:new Date().toISOString()};
+        mediaSharedAccounts.drafts[provider.id]=text;
+        mediaSharedAccounts.dirty[provider.id]=false;
+        mediaSharedAccounts.status='Se guardó '+provider.file+'. Ya está disponible también dentro de Xuper TV.';
+      }catch(error){
+        mediaSharedAccounts.status=error&&error.message?error.message:'No se pudo guardar el archivo.';
+        mediaSharedAccounts.error=true;
+      }finally{
+        mediaSharedAccounts.saving=false;
+        renderMediaSharedAccounts();
+      }
+    }
+    $('#media-accounts-providers').addEventListener('click',event=>{
+      const card=event.target.closest('[data-media-account-provider]');
+      if(!card)return;
+      mediaSharedAccounts.selected=card.dataset.mediaAccountProvider;
+      renderMediaSharedAccounts();
+    });
+    $('#media-accounts-text').addEventListener('input',event=>{
+      if(!mediaSharedAccounts.canEdit)return;
+      mediaSharedAccounts.drafts[mediaSharedAccounts.selected]=event.target.value;
+      mediaSharedAccounts.dirty[mediaSharedAccounts.selected]=true;
+    });
+    $('#media-accounts-refresh').onclick=()=>void loadMediaSharedAccounts();
+    $('#media-accounts-save').onclick=()=>void saveMediaSharedAccount();
+
     function switchView(view) {
       if(view==='uploads')view='files';
       if(guestPs4Mode) view='ps4';
@@ -1048,7 +1235,7 @@ async function loadGoogleDriveStatus() {
       if(memberMode && view==='links' && !accountPermissions.can_view_links) view='ps4';
       currentView = view;
       if(view==='beta'&&!ownerMode)view='files';
-      const filesActive=view==='files',linksActive=view==='links',ps4Active=view==='ps4',androidActive=view==='android',downloaderActive=view==='downloader',tvActive=view==='tv',notesActive=view==='notes',betaActive=view==='beta';
+      const filesActive=view==='files',linksActive=view==='links',ps4Active=view==='ps4',androidActive=view==='android',downloaderActive=view==='downloader',tvActive=view==='tv',accountsActive=view==='accounts',notesActive=view==='notes',betaActive=view==='beta';
       $('#app').classList.toggle('beta-mode',betaActive);
       $('#files-layout').classList.toggle('hidden',!filesActive);
       document.querySelectorAll('.storage').forEach(node=>node.classList.toggle('hidden',!filesActive));
@@ -1057,6 +1244,8 @@ async function loadGoogleDriveStatus() {
       $('#android-panel').classList.toggle('hidden',!androidActive);
       $('#downloader-panel').classList.toggle('hidden',!downloaderActive);
       $('#tv-panel').classList.toggle('hidden',!tvActive);
+      $('#accounts-panel').classList.toggle('hidden',!accountsActive);
+      $('#accounts-tab').classList.toggle('active',accountsActive);
       $('#notes-panel').classList.toggle('hidden',!notesActive);
       $('#notes-tab').classList.toggle('active',notesActive);
       $('#beta-panel').classList.toggle('hidden',!betaActive);
@@ -1075,6 +1264,7 @@ async function loadGoogleDriveStatus() {
     $('#ps4-tab').onclick=()=>{switchView('ps4');if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();};
     $('#downloader-tab').onclick=()=>switchView('downloader');
     $('#tv-tab').onclick=()=>switchView('tv');
+    $('#accounts-tab').onclick=()=>{switchView('accounts');void loadMediaSharedAccounts();};
     $('#notes-tab').onclick=()=>switchView('notes');
     $('#android-tab').onclick=()=>{switchView('android');if(Date.now()-androidLoadedAt>60000)void loadAndroidCatalog();if(ownerMode)void loadAndroidReports();};
 
