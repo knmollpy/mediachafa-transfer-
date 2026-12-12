@@ -1010,13 +1010,28 @@ export default {
         const after = source.slice(start + candidate.length);
         const startsAtRecord = !before.trim() || /\n[ \t]*\n$/.test(before);
         const endsAtRecord = !after.trim() || /^\n[ \t]*\n/.test(after);
-        if (!startsAtRecord || !endsAtRecord) {
-          return json({ error: "La entrada no coincide con un bloque completo del TXT. No se borró nada." }, 409);
+        let updatedText = "";
+        if (startsAtRecord && endsAtRecord) {
+          // Standard format: each account is a complete block separated by a blank line.
+          const left = before.replace(/\n[ \t]*\n$/, "").trimEnd();
+          const right = after.replace(/^\n[ \t]*\n/, "").trimStart();
+          const remaining = [left, right].filter(Boolean).join("\n\n");
+          updatedText = remaining ? remaining + (/\n$/.test(source) ? "\n" : "") : "";
+        } else {
+          // Legacy list format: one complete account per line, with no blank lines.
+          // Accept only an exact, unique whole line containing exactly one email.
+          const lineStart = source.lastIndexOf("\n", Math.max(0, start - 1)) + 1;
+          const nextNewline = source.indexOf("\n", start + candidate.length);
+          const lineEnd = nextNewline < 0 ? source.length : nextNewline;
+          const wholeLine = source.slice(lineStart, lineEnd).trim();
+          const candidateEmails = candidate.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi) || [];
+          if (wholeLine !== candidate || candidateEmails.length !== 1) {
+            return json({ error: "La entrada no coincide con un bloque o una línea completa del TXT. No se borró nada." }, 409);
+          }
+          const prefix = source.slice(0, lineStart);
+          const suffix = nextNewline < 0 ? "" : source.slice(nextNewline + 1);
+          updatedText = prefix + suffix;
         }
-        const left = before.replace(/\n[ \t]*\n$/, "").trimEnd();
-        const right = after.replace(/^\n[ \t]*\n/, "").trimStart();
-        const remaining = [left, right].filter(Boolean).join("\n\n");
-        const updatedText = remaining ? remaining + (/\n$/.test(source) ? "\n" : "") : "";
         const note = { text: updatedText, updatedAt: new Date().toISOString() };
         await env.GOOGLE_OAUTH_STORE.put("xuper-account-note:" + provider, JSON.stringify(note));
         return json({ ok: true, provider, note, removed: true });
