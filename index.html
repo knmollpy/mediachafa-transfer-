@@ -406,16 +406,16 @@
         <section class="media-accounts-ai" aria-labelledby="media-accounts-ai-title">
           <header class="media-accounts-ai-head">
             <span class="media-accounts-ai-mark" aria-hidden="true">✦</span>
-            <div><h3 id="media-accounts-ai-title">Gemini · Asistente de cuentas</h3><small>Consulta Crunchyroll, Netflix, HBO Max y Prime Video</small></div>
+            <div><h3 id="media-accounts-ai-title">Gemini · Asistente de cuentas</h3><small>Consulta Crunchyroll, Netflix, HBO Max, Prime Video y Paramount+</small></div>
           </header>
           <div class="media-accounts-ai-messages" id="media-accounts-ai-messages" role="log" aria-live="polite">
-            <div class="media-accounts-ai-message assistant"><strong>Gemini</strong>Hola. Puedo buscar en los cuatro TXT y pasarte una o varias cuentas. Si una no funciona o querés retirar una entrada, podés pedírmelo y quitaré únicamente esa cuenta. Todos los usuarios registrados pueden hablar conmigo; solo nxmollpy puede editar manualmente los TXT completos.</div>
+            <div class="media-accounts-ai-message assistant"><strong>Gemini</strong>Hola. Puedo buscar en los cinco TXT y pasarte una o varias cuentas. Si una no funciona o querés retirar una entrada, podés pedírmelo y quitaré únicamente esa cuenta. Todos los usuarios registrados pueden hablar conmigo; solo nxmollpy puede editar manualmente los TXT completos.</div>
           </div>
           <form class="media-accounts-ai-form" id="media-accounts-ai-form">
             <textarea id="media-accounts-ai-input" rows="2" maxlength="1600" placeholder="Ej.: Pasame una cuenta de Netflix…" aria-label="Mensaje para Gemini" required></textarea>
             <button class="add-btn" id="media-accounts-ai-send" type="submit">Enviar</button>
           </form>
-          <p class="media-accounts-ai-privacy">Todos los usuarios registrados de MediaChafa pueden consultar los cuatro catálogos y pedir una o varias cuentas. También pueden pedirle a Gemini que retire una entrada puntual; solo se borra si identifica un bloque completo y único. La edición manual de los cuatro TXT sigue reservada a nxmollpy. Separá cada cuenta en su propio bloque con una línea en blanco.</p>
+          <p class="media-accounts-ai-privacy">Todos los usuarios registrados de MediaChafa pueden consultar los cinco catálogos y pedir una o varias cuentas. También pueden pedirle a Gemini que retire una entrada puntual; solo se borra si identifica un bloque completo y único. La edición manual de los cinco TXT sigue reservada a nxmollpy. Separá cada cuenta en su propio bloque con una línea en blanco.</p>
         </section>
       </section>
       <section class="content hidden" id="notes-panel" aria-labelledby="notes-title"><div class="content-head"><div><div class="content-title" id="notes-title">Notas rápidas</div><p class="notes-subtitle">Guardá textos y copialos cuando los necesites.</p></div><div class="notes-head-actions"><button class="secondary" id="notes-copy-all" type="button">Copiar todas</button><button class="primary notes-new" id="notes-new" type="button">+ Nueva nota</button></div></div><div class="notes-compose"><input class="field" id="notes-title-input" type="text" maxlength="80" placeholder="Título (opcional)"><textarea class="field" id="notes-body-input" rows="4" maxlength="20000" placeholder="Escribí o pegá tu texto acá…"></textarea><div class="notes-compose-foot"><span id="notes-editor-status">Las notas se guardan automáticamente al tocar Guardar.</span><div><button class="secondary hidden" id="notes-cancel" type="button">Cancelar</button><button class="primary" id="notes-save" type="button">Guardar nota</button></div></div></div><div class="notes-tools"><input class="field" id="notes-search" type="search" placeholder="Buscar en tus notas…"><span id="notes-count">0 notas</span></div><div id="notes-list" class="notes-list"><div class="notice">Todavía no guardaste notas.</div></div></section>
@@ -1129,7 +1129,8 @@ async function loadGoogleDriveStatus() {
       {id:'crunchyroll',name:'Crunchyroll',file:'crunchyroll.txt',logo:'https://cdn.simpleicons.org/crunchyroll/F47521'},
       {id:'netflix',name:'Netflix',file:'netflix.txt',logo:'https://cdn.simpleicons.org/netflix/E50914'},
       {id:'hbomax',name:'HBO Max',file:'hbomax.txt',logo:'https://cdn.simpleicons.org/hbomax/FFFFFF'},
-      {id:'primevideo',name:'Prime Video',file:'primevideo.txt',logo:'https://cdn.simpleicons.org/primevideo/00A8E1'}
+      {id:'primevideo',name:'Prime Video',file:'primevideo.txt',logo:'https://cdn.simpleicons.org/primevideo/00A8E1'},
+      {id:'paramountplus',name:'Paramount+',file:'paramountplus.txt',logo:'https://cdn.simpleicons.org/paramountplus/0064FF'}
     ];
     const mediaSharedAccounts = {notes:{},drafts:{},dirty:{},selected:'crunchyroll',canEdit:false,loading:false,saving:false,requestId:0,status:'Cargando archivos compartidos…',error:false};
     async function mediaSharedAccountsToken() {
@@ -1252,7 +1253,7 @@ async function loadGoogleDriveStatus() {
       mediaSharedAccounts.selected=card.dataset.mediaAccountProvider;
       renderMediaSharedAccounts();
     });
-    // Chat de Gemini para consultar los cuatro TXT compartidos de Cuentas.
+    // Chat de Gemini para consultar los cinco TXT compartidos de Cuentas.
     const MEDIA_SHARED_ACCOUNTS_AI_API = 'https://mediachafa-beta-ai.nxmollpy.workers.dev/accounts-chat';
     const mediaSharedAccountsChat = {history:[],busy:false};
     const mediaAccountsAiMessages = $('#media-accounts-ai-messages');
