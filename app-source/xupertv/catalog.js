@@ -1044,8 +1044,8 @@
   function titleMatchesQuery(title,query) {
     const normalizedTitle=norm(title);
     if(normalizedTitle.includes(query))return true;
-    const compactQuery=query.replace(/\\s+/g,"");
-    return compactQuery.length>=4&&normalizedTitle.replace(/\\s+/g,"").includes(compactQuery);
+    const compactQuery=query.split(" ").join("");
+    return compactQuery.length>=4&&normalizedTitle.split(" ").join("").includes(compactQuery);
   }
 
   function getItems(screen) {
