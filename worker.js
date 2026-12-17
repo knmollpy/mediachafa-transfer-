@@ -912,6 +912,71 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
     const url = new URL(request.url);
     try {
+      const xuperIptvRoute = url.pathname === "/xupertv/accounts" || url.pathname === "/xupertv/playlist";
+      if (xuperIptvRoute) {
+        if (request.method !== "GET") return json({ error: "Método no permitido." }, 405);
+        const session = await getUser(request, env);
+        if (!session || !session.user?.id || session.user.is_anonymous) {
+          return json({ error: "Iniciá sesión en MediaChafa para acceder a tus listas privadas." }, 401);
+        }
+        if (!await isOwner(session, env)) {
+          return json({ error: "El catálogo IPTV privado solo está disponible para la cuenta dueña." }, 403);
+        }
+        if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento privado no está configurado." }, 503);
+        const encodedAccounts = await env.GOOGLE_OAUTH_STORE.get("xuper-iptv-accounts:v1");
+        if (!encodedAccounts) return json({ error: "Todavía no hay cuentas IPTV cargadas." }, 404);
+        let accountStore;
+        try {
+          accountStore = JSON.parse(atob(encodedAccounts));
+        } catch {
+          return json({ error: "No se pudo leer el catálogo IPTV privado." }, 500);
+        }
+        const accounts = Array.isArray(accountStore?.accounts) ? accountStore.accounts : [];
+        if (!accounts.length) return json({ error: "El catálogo IPTV privado está vacío." }, 404);
+        if (url.pathname === "/xupertv/accounts") {
+          return json({ accounts: accounts.map(item => ({ id: String(item.id || ""), label: String(item.label || "Cuenta") })) });
+        }
+        const accountId = String(url.searchParams.get("account") || "");
+        const account = accounts.find(item => String(item.id) === accountId);
+        if (!account) return json({ error: "La cuenta seleccionada no existe." }, 404);
+        let server;
+        try {
+          server = new URL(String(account.server || ""));
+        } catch {
+          return json({ error: "La dirección del proveedor no es válida." }, 400);
+        }
+        // The imported file uses one fixed provider. Keep this route pinned to that
+        // origin instead of accepting arbitrary URLs from request parameters.
+        if (server.protocol !== "http:" || server.hostname !== "qy95.ajfxwes.top" || server.port !== "8080") {
+          return json({ error: "El proveedor guardado no coincide con el servidor autorizado." }, 400);
+        }
+        const playlistUrl = new URL("/get.php", server);
+        playlistUrl.searchParams.set("username", String(account.username || ""));
+        playlistUrl.searchParams.set("password", String(account.password || ""));
+        playlistUrl.searchParams.set("type", "m3u_plus");
+        let upstream;
+        try {
+          upstream = await fetchWithTimeout(playlistUrl.href, {
+            headers: { Accept: "application/vnd.apple.mpegurl, audio/x-mpegurl, text/plain, */*;q=0.5" },
+            redirect: "error",
+          }, 30000);
+        } catch {
+          return json({ error: "No se pudo conectar con el proveedor de la cuenta seleccionada." }, 502);
+        }
+        if (!upstream.ok) return json({ error: "El proveedor respondió con un error HTTP " + upstream.status + "." }, 502);
+        const contentType = upstream.headers.get("Content-Type") || "application/vnd.apple.mpegurl; charset=utf-8";
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            ...corsHeaders,
+            "Content-Type": contentType,
+            "Cache-Control": "private, no-store, max-age=0",
+            "Pragma": "no-cache",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+
       const migrationResponse = await handleDriveMigrationRoutes(request, env, url);
       if (migrationResponse) return migrationResponse;
 
