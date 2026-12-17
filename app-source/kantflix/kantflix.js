@@ -10,6 +10,8 @@
   let records = [];
   let editingId = null;
   let loading = false;
+  let realtimeChannel = null;
+  let realtimeUserId = null;
 
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, (ch) => ({
@@ -158,12 +160,26 @@
     return session;
   }
 
+  function ensureRealtime(session) {
+    const userId = session && session.user && session.user.id;
+    if (!userId || !supabaseClient || typeof supabaseClient.channel !== "function" || realtimeUserId === userId) return;
+    if (realtimeChannel) void supabaseClient.removeChannel(realtimeChannel);
+    realtimeUserId = userId;
+    realtimeChannel = supabaseClient.channel("kantflix-subscriptions-" + userId)
+      .on("postgres_changes", { event: "*", schema: "public", table: TABLE, filter: "user_id=eq." + userId }, function () {
+        const panel = $("kantflix-panel");
+        if (panel && !panel.classList.contains("hidden") && !loading) void loadRecords();
+      })
+      .subscribe();
+  }
+
   async function loadRecords() {
     if (loading) return;
     loading = true;
     setStatus("Cargando tus registros…");
     try {
-      await currentSession();
+      const session = await currentSession();
+      ensureRealtime(session);
       const result = await supabaseClient.from(TABLE)
         .select("id,service_name,display_name,plan,region,status,renewal_date,updated_at")
         .order("updated_at", { ascending: false });
