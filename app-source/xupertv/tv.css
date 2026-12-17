@@ -5083,3 +5083,39 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   min-height: 38px;
   font-size: 10px;
 }
+
+
+/* Compact private TXT shortcut in the existing XuperTV toolbar. */
+#xupertv-root #xcat-private-iptv-action {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+}
+#xupertv-root .xcat-private-iptv-action {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  min-width: 34px;
+  height: 32px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid rgba(184, 149, 75, .46);
+  border-radius: 6px;
+  background: rgba(153, 113, 41, .14);
+  color: #e2c47c;
+  font: 900 9px Manrope, Arial, sans-serif;
+  letter-spacing: .35px;
+  cursor: pointer;
+  user-select: none;
+}
+#xupertv-root .xcat-private-iptv-action:hover {
+  border-color: rgba(217, 181, 103, .82);
+  background: rgba(153, 113, 41, .26);
+  color: #f4dfae;
+}
+#xupertv-root .xcat-private-iptv-action:focus-visible {
+  outline: 2px solid #d9b567;
+  outline-offset: 2px;
+}
