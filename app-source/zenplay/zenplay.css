@@ -1,0 +1,452 @@
+/* ZenPlay-style browser interface for MediaChafa.
+   This is a visual adapter: account security, catalog requests and playback
+   stay in MediaChafa's existing modules and Worker APIs. */
+:root {
+  --zen-bg:#0a0a0b;
+  --zen-surface:#18191c;
+  --zen-raised:#222327;
+  --zen-border:#303136;
+  --zen-text:#f4f4f6;
+  --zen-muted:#a1a3aa;
+  --zen-accent:#f5a524;
+  --zen-accent-dim:#b8791a;
+  --zen-accent-tint:rgba(245,165,36,.16);
+  --zen-glow:rgba(245,165,36,.28);
+}
+#tv-panel:not(.hidden),
+#tv-panel:not(.hidden) #xupertv-root,
+#xupertv-root .xcat-tv-layout {
+  background:var(--zen-bg)!important;
+  color:var(--zen-text)!important;
+}
+#tv-panel:not(.hidden) {
+  border:0!important;
+  box-shadow:none!important;
+}
+#tv-panel:not(.hidden) #xupertv-root {
+  border:0!important;
+  box-shadow:none!important;
+}
+#xupertv-root .xcat-tv-layout {
+  color:var(--zen-text)!important;
+  background:
+    radial-gradient(ellipse at 48% -18%,rgba(245,165,36,.09),transparent 42%),
+    linear-gradient(145deg,#101114 0%,#0a0a0b 58%,#0d0e10 100%)!important;
+  --xcat-line:var(--zen-border);
+}
+#xupertv-root .xcat-sidebar {
+  background:linear-gradient(180deg,#151619,#101114)!important;
+  border-right:1px solid var(--zen-border)!important;
+  box-shadow:inset -1px 0 rgba(255,255,255,.015);
+}
+#xupertv-root .xcat-brand-tv {
+  gap:12px!important;
+  padding:5px 7px 26px!important;
+}
+#xupertv-root .xcat-brand-tv .xcat-brand-mark {
+  width:42px!important;
+  height:42px!important;
+  flex-basis:42px!important;
+  border:1px solid rgba(245,165,36,.46)!important;
+  border-radius:13px!important;
+  background:linear-gradient(145deg,#f6b746,#b96c10)!important;
+  color:#17110a!important;
+  font:900 21px Manrope,Arial,sans-serif!important;
+  box-shadow:0 7px 24px rgba(245,165,36,.13)!important;
+}
+#xupertv-root .xcat-brand-tv strong {
+  color:var(--zen-text)!important;
+  font:850 15px Manrope,Arial,sans-serif!important;
+  letter-spacing:.6px!important;
+}
+#xupertv-root .xcat-brand-tv small {
+  color:#c28b34!important;
+  font:750 9px Manrope,Arial,sans-serif!important;
+  letter-spacing:1.5px!important;
+}
+#xupertv-root .xcat-nav-group-label {
+  color:#777980!important;
+  font:800 9px Manrope,Arial,sans-serif!important;
+  letter-spacing:1.3px!important;
+}
+#xupertv-root .xcat-side-nav { gap:5px!important; }
+#xupertv-root .xcat-side-nav button {
+  min-height:42px!important;
+  border:1px solid transparent!important;
+  border-radius:9px!important;
+  background:transparent!important;
+  color:#b3b4bb!important;
+  transition:background .16s,border-color .16s,color .16s,transform .16s!important;
+}
+#xupertv-root .xcat-side-nav button>span {
+  color:#a1a3aa!important;
+  font-size:16px!important;
+}
+#xupertv-root .xcat-side-nav button>strong {
+  color:inherit!important;
+  font:700 10px Manrope,Arial,sans-serif!important;
+  letter-spacing:.35px!important;
+}
+#xupertv-root .xcat-side-nav button:hover {
+  background:#202126!important;
+  border-color:#34353a!important;
+  color:#fff!important;
+}
+#xupertv-root .xcat-side-nav button.active {
+  background:linear-gradient(90deg,rgba(245,165,36,.18),rgba(245,165,36,.055))!important;
+  border-color:rgba(245,165,36,.25)!important;
+  color:#ffd28a!important;
+  box-shadow:inset 3px 0 var(--zen-accent),0 5px 18px rgba(0,0,0,.12)!important;
+}
+#xupertv-root .xcat-side-nav button.active>span { color:var(--zen-accent)!important; }
+#xupertv-root .xcat-sidebar-bottom small { color:#686a71!important; }
+#xupertv-root .xcat-main-column {
+  min-width:0!important;
+  background:linear-gradient(180deg,rgba(25,26,30,.3),rgba(10,10,11,.08))!important;
+}
+#xupertv-root .xcat-fcz-header {
+  border-bottom:1px solid var(--zen-border)!important;
+  background:rgba(15,16,18,.94)!important;
+  box-shadow:0 5px 24px rgba(0,0,0,.16)!important;
+  backdrop-filter:blur(18px);
+}
+#xupertv-root .xcat-topbar-title .xcat-kicker,
+#xupertv-root .xcat-kicker {
+  color:#c28b34!important;
+  letter-spacing:1.55px!important;
+}
+#xupertv-root .xcat-topbar-title>strong {
+  color:#f5f5f7!important;
+  font:850 13px Manrope,Arial,sans-serif!important;
+  letter-spacing:1.1px!important;
+}
+#xupertv-root .xcat-fcz-tools { gap:10px!important; }
+#xupertv-root .xcat-search-wrap {
+  border:1px solid #37383e!important;
+  border-radius:999px!important;
+  background:#202126!important;
+  color:var(--zen-accent)!important;
+  box-shadow:inset 0 1px rgba(255,255,255,.025)!important;
+}
+#xupertv-root .xcat-search-wrap:focus-within {
+  border-color:rgba(245,165,36,.7)!important;
+  box-shadow:0 0 0 3px rgba(245,165,36,.12)!important;
+}
+#xupertv-root .xcat-search-wrap input {
+  color:#f4f4f6!important;
+  caret-color:var(--zen-accent)!important;
+}
+#xupertv-root .xcat-search-wrap input::placeholder { color:#898b92!important; }
+#xupertv-root .xcat-search-wrap>span { color:var(--zen-accent)!important; }
+#xupertv-root .xcat-owner-pill {
+  border:1px solid rgba(245,165,36,.24)!important;
+  background:rgba(245,165,36,.09)!important;
+  color:#efc27a!important;
+}
+#xupertv-root .xcat-main-scroll {
+  background:
+    radial-gradient(ellipse at 48% 0%,rgba(245,165,36,.035),transparent 52%),
+    #0b0c0e!important;
+  scrollbar-color:#3b3c42 transparent;
+}
+#xupertv-root .xcat-main-scroll::-webkit-scrollbar,
+#xupertv-root .xcat-channel-list::-webkit-scrollbar { width:8px;height:8px; }
+#xupertv-root .xcat-main-scroll::-webkit-scrollbar-thumb,
+#xupertv-root .xcat-channel-list::-webkit-scrollbar-thumb {
+  border:2px solid transparent;
+  border-radius:20px;
+  background:#3a3b41;
+  background-clip:padding-box;
+}
+#xupertv-root .xcat-status { color:#e6b45f!important; }
+#xupertv-root .xcat-hero {
+  border:1px solid #36373d!important;
+  border-radius:14px!important;
+  background:linear-gradient(120deg,#29231a,#17181c 58%,#101114)!important;
+  box-shadow:0 18px 45px rgba(0,0,0,.25)!important;
+}
+#xupertv-root .xcat-hero-scrim {
+  background:linear-gradient(90deg,rgba(7,7,8,.94),rgba(7,7,8,.7) 42%,rgba(7,7,8,.12)),
+    linear-gradient(0deg,rgba(7,7,8,.8),transparent 75%)!important;
+}
+#xupertv-root .xcat-hero-content h2,
+#xupertv-root .xcat-page-head h2,
+#xupertv-root .xcat-row-head h3 {
+  color:#f5f5f6!important;
+}
+#xupertv-root .xcat-hero-meta,
+#xupertv-root .xcat-hero-content p,
+#xupertv-root .xcat-page-head p,
+#xupertv-root .xcat-row-head small { color:#a1a3aa!important; }
+#xupertv-root .xcat-primary {
+  border:1px solid #f7bb58!important;
+  background:linear-gradient(135deg,#f8bb54,#e39219)!important;
+  color:#17120a!important;
+  box-shadow:0 5px 18px rgba(245,165,36,.18)!important;
+  font-weight:850!important;
+}
+#xupertv-root .xcat-primary:hover {
+  background:linear-gradient(135deg,#ffd17a,#f0a52e)!important;
+  color:#17120a!important;
+}
+#xupertv-root .xcat-secondary,
+#xupertv-root .xcat-select,
+#xupertv-root .xcat-filter,
+#xupertv-root .xcat-tab {
+  border:1px solid #3a3b41!important;
+  border-radius:9px!important;
+  background:#202126!important;
+  color:#d7d8dc!important;
+}
+#xupertv-root .xcat-secondary:hover,
+#xupertv-root .xcat-filter:hover,
+#xupertv-root .xcat-tab:hover {
+  border-color:rgba(245,165,36,.52)!important;
+  color:#ffd28a!important;
+}
+#xupertv-root .xcat-select:focus,
+#xupertv-root input:focus,
+#xupertv-root textarea:focus { outline:none!important;border-color:var(--zen-accent)!important; }
+#xupertv-root .xcat-card { border-radius:10px!important; }
+#xupertv-root .xcat-poster {
+  border:1px solid #38393f!important;
+  border-radius:10px!important;
+  background:linear-gradient(145deg,#24252a,#151619)!important;
+  box-shadow:0 9px 24px rgba(0,0,0,.26)!important;
+}
+#xupertv-root .xcat-card-open:hover .xcat-poster {
+  border-color:rgba(245,165,36,.5)!important;
+  box-shadow:0 10px 28px rgba(245,165,36,.08)!important;
+}
+#xupertv-root .xcat-card-title { color:#ededf0!important; }
+#xupertv-root .xcat-card-meta { color:#92949c!important; }
+#xupertv-root .xcat-source-dot {
+  border-color:#17181b!important;
+  background:#f5a524!important;
+  box-shadow:0 0 9px rgba(245,165,36,.65)!important;
+}
+#xupertv-root .xcat-empty,
+#xupertv-root .xcat-loading {
+  border:1px solid #34353a!important;
+  border-radius:12px!important;
+  background:#17181b!important;
+  color:#a1a3aa!important;
+}
+#xupertv-root .xcat-empty strong,
+#xupertv-root .xcat-loading strong { color:#f0f0f2!important; }
+#xupertv-root .xcat-empty p,
+#xupertv-root .xcat-loading small { color:#999ba2!important; }
+#xupertv-root .xcat-player {
+  border:1px solid #393a40!important;
+  border-radius:13px!important;
+  background:linear-gradient(145deg,#191a1e,#111215)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.28)!important;
+}
+#xupertv-root .xcat-player-frame {
+  border:1px solid #303136!important;
+  border-radius:9px!important;
+  background:#000!important;
+}
+#xupertv-root .xcat-tv-idle {
+  background:radial-gradient(circle at 50% 40%,rgba(245,165,36,.12),transparent 48%),#050506!important;
+  color:#f1f1f3!important;
+}
+#xupertv-root .xcat-tv-idle-mark {
+  border:1px solid rgba(245,165,36,.45)!important;
+  background:linear-gradient(145deg,#f5a524,#9e5c0c)!important;
+  color:#1a1308!important;
+  box-shadow:0 7px 22px rgba(245,165,36,.13)!important;
+}
+#xupertv-root .xcat-player-heading strong,
+#xupertv-root .xcat-player-extra strong { color:#f0f0f2!important; }
+#xupertv-root .xcat-player-status,
+#xupertv-root .xcat-player-extra small { color:#a1a3aa!important; }
+#xupertv-root .xcat-channel-rail {
+  border-left:1px solid var(--zen-border)!important;
+  background:linear-gradient(180deg,#151619,#0e0f11)!important;
+}
+#xupertv-root .xcat-channel-head {
+  border-bottom:1px solid #303136!important;
+  background:#17181b!important;
+}
+#xupertv-root .xcat-channel-head h2 { color:#f3f3f5!important; }
+#xupertv-root .xcat-channel-head small { color:#92949c!important; }
+#xupertv-root .xcat-live-dot {
+  background:var(--zen-accent)!important;
+  box-shadow:0 0 12px rgba(245,165,36,.5)!important;
+}
+#xupertv-root .xcat-channel-tools {
+  background:#111215!important;
+  border-bottom:1px solid #2d2e33!important;
+}
+#xupertv-root .xcat-channel-tools select,
+#xupertv-root .xcat-channel-tools button,
+#xupertv-root .xcat-channel-tools .xcat-iptv-import-label {
+  min-height:36px!important;
+  border:1px solid #3a3b41!important;
+  border-radius:8px!important;
+  background:#222327!important;
+  color:#e3e3e6!important;
+  font:700 10px Manrope,Arial,sans-serif!important;
+}
+#xupertv-root .xcat-channel-tools button:hover,
+#xupertv-root .xcat-channel-tools .xcat-iptv-import-label:hover {
+  border-color:rgba(245,165,36,.55)!important;
+  color:#ffd28a!important;
+}
+#xupertv-root .xcat-channel-tools button.active {
+  border-color:rgba(245,165,36,.58)!important;
+  background:rgba(245,165,36,.13)!important;
+  color:#ffd28a!important;
+}
+#xupertv-root .xcat-channel-item {
+  border:1px solid transparent!important;
+  border-radius:9px!important;
+  color:#efeff1!important;
+}
+#xupertv-root .xcat-channel-item:hover,
+#xupertv-root .xcat-channel-item.active {
+  border-color:rgba(245,165,36,.3)!important;
+  background:linear-gradient(90deg,rgba(245,165,36,.14),rgba(245,165,36,.045))!important;
+}
+#xupertv-root .xcat-channel-mark,
+#xupertv-root .xcat-channel-item>img {
+  border:1px solid #393a40!important;
+  border-radius:9px!important;
+  background:#25262b!important;
+  color:#f1c16f!important;
+}
+#xupertv-root .xcat-channel-copy strong { color:#f0f0f2!important; }
+#xupertv-root .xcat-channel-copy small { color:#999ba2!important; }
+#xupertv-root .xcat-channel-play { color:var(--zen-accent)!important; }
+#xupertv-root .xcat-channel-foot {
+  border-top:1px solid #303136!important;
+  background:#101114!important;
+  color:#898b92!important;
+}
+#xupertv-root .xcat-private-iptv-action {
+  border:1px solid rgba(245,165,36,.42)!important;
+  border-radius:8px!important;
+  background:rgba(245,165,36,.12)!important;
+  color:#ffd28a!important;
+}
+#xupertv-root .xcat-private-iptv-result {
+  border:1px solid rgba(245,165,36,.34)!important;
+  background:rgba(245,165,36,.1)!important;
+  color:#ffd28a!important;
+}
+#xupertv-root .xcat-detail,
+#xupertv-root .xcat-sheet {
+  background:rgba(5,5,6,.96)!important;
+  color:var(--zen-text)!important;
+  backdrop-filter:blur(16px);
+}
+#xupertv-root .xcat-detail-top {
+  border-bottom:1px solid #303136!important;
+  background:rgba(18,19,22,.95)!important;
+}
+#xupertv-root .xcat-detail-hero {
+  background:linear-gradient(120deg,#29231a,#101114)!important;
+}
+#xupertv-root .xcat-detail-gradient {
+  background:linear-gradient(90deg,rgba(6,6,7,.96),rgba(6,6,7,.65) 54%,rgba(6,6,7,.15)),
+    linear-gradient(0deg,#0a0a0b,transparent 80%)!important;
+}
+#xupertv-root .xcat-detail-info h2 { color:#fff!important; }
+#xupertv-root .xcat-detail-info p,
+#xupertv-root .xcat-detail-meta,
+#xupertv-root .xcat-detail-facts strong,
+#xupertv-root .xcat-detail-foot { color:#b0b1b7!important; }
+#xupertv-root .xcat-detail-facts {
+  border-color:#303136!important;
+  background:#121316!important;
+}
+#xupertv-root .xcat-detail-facts span { color:#d59a3b!important; }
+#xupertv-root .xcat-sheet-panel {
+  border:1px solid #3a3b41!important;
+  border-radius:15px!important;
+  background:#18191c!important;
+  color:#f4f4f6!important;
+  box-shadow:0 24px 90px rgba(0,0,0,.55)!important;
+}
+#xupertv-root .xcat-sheet-panel input,
+#xupertv-root .xcat-sheet-panel textarea,
+#xupertv-root .xcat-sheet-panel select {
+  border:1px solid #3a3b41!important;
+  border-radius:9px!important;
+  background:#0f1012!important;
+  color:#f4f4f6!important;
+}
+#xupertv-root .xcat-source-status { color:#e6b45f!important; }
+#xupertv-root .xcat-source-error { color:#ff8585!important; }
+#xupertv-root .xcat-footer { border-color:#303136!important;color:#777980!important; }
+#xupertv-root .xcat-system-toast {
+  border:1px solid rgba(245,165,36,.24)!important;
+  background:rgba(25,24,21,.97)!important;
+  color:#f3d49e!important;
+}
+#xupertv-root .xcat-tv-info {
+  border:1px solid #34353a!important;
+  background:#17181b!important;
+}
+#xupertv-root .xcat-tv-info h2 { color:#f4f4f6!important; }
+#xupertv-root .xcat-tv-info p { color:#a1a3aa!important; }
+#xupertv-root .xcat-track-controls { border-color:#393a40!important;background:#16171a!important; }
+#xupertv-root .xcat-track-controls select { background:#222327!important;color:#f4f4f6!important; }
+
+/* The old splash artwork is replaced by the ZenPlay wordmark. */
+#xupertv-root .xuper-intro-screen {
+  display:grid!important;
+  place-items:center!important;
+  background:radial-gradient(circle at 50% 42%,rgba(245,165,36,.13),transparent 36%),#09090a!important;
+}
+#xupertv-root .xuper-intro-screen img { display:none!important; }
+#xupertv-root .zenplay-intro-mark {
+  display:grid;
+  justify-items:center;
+  gap:15px;
+  color:#f4f4f6;
+  font:900 clamp(24px,5vw,48px) Manrope,Arial,sans-serif;
+  letter-spacing:7px;
+  text-shadow:0 8px 34px rgba(0,0,0,.6);
+}
+#xupertv-root .zenplay-intro-symbol {
+  display:grid;
+  place-items:center;
+  width:86px;
+  height:86px;
+  border:2px solid rgba(245,165,36,.76);
+  border-radius:26px;
+  background:linear-gradient(145deg,#f5b544,#b96c10);
+  color:#17120a;
+  font-size:37px;
+  letter-spacing:0;
+  box-shadow:0 0 55px rgba(245,165,36,.19),inset 0 1px rgba(255,255,255,.35);
+}
+#xupertv-root .zenplay-intro-mark small {
+  color:#b0b1b7;
+  font:700 10px Manrope,Arial,sans-serif;
+  letter-spacing:3px;
+}
+@media(max-width:760px) {
+  #xupertv-root .xcat-sidebar {
+    border-right:0!important;
+    border-bottom:1px solid var(--zen-border)!important;
+    background:#141518!important;
+  }
+  #xupertv-root .xcat-side-nav button.active {
+    box-shadow:inset 0 -2px var(--zen-accent)!important;
+  }
+  #xupertv-root .xcat-channel-rail {
+    border-left:0!important;
+    border-top:1px solid var(--zen-border)!important;
+  }
+  #xupertv-root .xcat-channel-head { background:#17181b!important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #xupertv-root .xcat-tv-layout *,
+  #xupertv-root .xuper-intro-screen * {
+    animation:none!important;
+    transition:none!important;
+  }
+}
