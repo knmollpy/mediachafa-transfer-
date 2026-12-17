@@ -297,7 +297,28 @@
     :root[data-theme="dark"] .media-accounts-ai-message.user{background:#263a2c}
     @media(max-width:700px){.media-accounts-ai{padding:12px}.media-accounts-ai-form{grid-template-columns:1fr}.media-accounts-ai-form button{width:100%}.media-accounts-ai-messages{max-height:300px}}
 
-  </style>
+  
+    /* NFToken: panel seguro de revisión manual; no procesa credenciales de Netflix. */
+    .media-accounts-tool-card{background:linear-gradient(145deg,#171313,#292020);border-color:#4b3032;color:#fff}
+    .media-accounts-tool-card:hover{border-color:#e50914}
+    .media-accounts-tool-card.active{background:#30191c;border-color:#e50914;box-shadow:0 0 0 2px #e5091422}
+    .media-accounts-tool-mark{width:42px;height:42px;display:grid;place-items:center;border:1px solid #e50914;border-radius:12px;background:#210d10;color:#ff3545;font:800 21px Manrope,sans-serif}
+    .media-accounts-tool-card small{color:#e2c6c8}
+    .media-nftoken-panel{border:1px solid var(--line);border-radius:14px;padding:18px;background:var(--paper)}
+    .media-nftoken-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px}
+    .media-nftoken-head h3{margin:4px 0;font:800 20px Manrope,sans-serif;letter-spacing:-.5px}
+    .media-nftoken-head p{margin:0;color:var(--muted);font-size:12px;line-height:1.5}
+    .media-nftoken-head .add-btn{display:inline-flex;align-items:center;justify-content:center;width:auto;white-space:nowrap;text-decoration:none;margin:0}
+    .media-nftoken-warning{padding:13px 14px;border:1px solid #f0d9a8;border-radius:11px;background:#fff8e9;color:#76551b;font-size:12px;line-height:1.55}
+    .media-nftoken-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;margin:17px 0}
+    .media-nftoken-field{display:grid;gap:7px;color:var(--ink);font-size:12px;font-weight:700}
+    .media-nftoken-field select{width:100%;min-width:0}
+    .media-nftoken-actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+    .media-nftoken-actions button{width:auto;margin:0}
+    .media-nftoken-record{margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--wash);color:var(--muted);font-size:11px;line-height:1.55}
+    :root[data-theme="dark"] .media-nftoken-warning{background:#332b1a;border-color:#6d552c;color:#f3d89f}
+    @media(max-width:700px){.media-nftoken-panel{padding:13px}.media-nftoken-head{align-items:flex-start;flex-direction:column}.media-nftoken-head .add-btn{width:100%;text-align:center}.media-nftoken-grid{grid-template-columns:1fr}.media-nftoken-actions{flex-direction:column;align-items:stretch}.media-nftoken-actions button{width:100%}}
+</style>
   <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=64-cuentas-editor">
 </head>
 <body>
@@ -416,6 +437,26 @@
             <button class="add-btn" id="media-accounts-ai-send" type="submit">Enviar</button>
           </form>
           <p class="media-accounts-ai-privacy">Todos los usuarios registrados de MediaChafa pueden consultar los cinco catálogos y pedir una o varias cuentas. También pueden pedirle a Gemini que retire una entrada puntual; solo se borra si identifica un bloque completo y único. La edición manual de los cinco TXT sigue reservada a nxmollpy. Separá cada cuenta en su propio bloque con una línea en blanco.</p>
+        </section>
+        <section class="media-nftoken-panel hidden" id="media-nftoken-panel" aria-labelledby="media-nftoken-title">
+          <header class="media-nftoken-head">
+            <div><span class="eyebrow">HERRAMIENTA DE NETFLIX</span><h3 id="media-nftoken-title">NFToken</h3><p>Revisión y registro de una sesión propia.</p></div>
+            <a class="add-btn" href="https://www.netflix.com/account" target="_blank" rel="noopener noreferrer">Abrir mi cuenta de Netflix ↗</a>
+          </header>
+          <div class="media-nftoken-warning"><strong>Importante:</strong> esta versión no recibe cookies, contraseñas ni tokens, y no genera enlaces de acceso. Netflix no ofrece una API pública para que MediaChafa confirme automáticamente la sesión o el plan desde una cookie. Abrí tu cuenta en Netflix, comprobá allí los datos y registrá el resultado abajo. No pegues cookies ni tokens en MediaChafa.</div>
+          <div class="media-nftoken-grid">
+            <label class="media-nftoken-field" for="media-nftoken-session">Estado de sesión comprobado en Netflix
+              <select class="field" id="media-nftoken-session"><option value="not-checked">Sin comprobar</option><option value="valid">La cuenta abre correctamente</option><option value="login">Netflix solicita iniciar sesión</option><option value="unknown">No se pudo confirmar</option></select>
+            </label>
+            <label class="media-nftoken-field" for="media-nftoken-subscription">Estado de suscripción observado
+              <select class="field" id="media-nftoken-subscription"><option value="not-checked">Sin comprobar</option><option value="active">Suscripción activa</option><option value="inactive">Sin suscripción activa</option><option value="unknown">No se pudo confirmar</option></select>
+            </label>
+            <label class="media-nftoken-field" for="media-nftoken-plan">Plan que muestra Netflix
+              <select class="field" id="media-nftoken-plan"><option value="not-set">Sin especificar</option><option value="ads">Estándar con anuncios</option><option value="standard">Estándar</option><option value="premium">Premium</option><option value="other">Otro / no indicado</option></select>
+            </label>
+          </div>
+          <div class="media-nftoken-actions"><button class="add-btn" id="media-nftoken-save" type="button">Guardar comprobación</button><button class="secondary" id="media-nftoken-clear" type="button">Borrar registro</button></div>
+          <div class="media-nftoken-record" id="media-nftoken-record" role="status" aria-live="polite">Aún no hay una comprobación guardada en este dispositivo. El registro es manual y no representa una validación automática de Netflix.</div>
         </section>
       </section>
       <section class="content hidden" id="notes-panel" aria-labelledby="notes-title"><div class="content-head"><div><div class="content-title" id="notes-title">Notas rápidas</div><p class="notes-subtitle">Guardá textos y copialos cuando los necesites.</p></div><div class="notes-head-actions"><button class="secondary" id="notes-copy-all" type="button">Copiar todas</button><button class="primary notes-new" id="notes-new" type="button">+ Nueva nota</button></div></div><div class="notes-compose"><input class="field" id="notes-title-input" type="text" maxlength="80" placeholder="Título (opcional)"><textarea class="field" id="notes-body-input" rows="4" maxlength="20000" placeholder="Escribí o pegá tu texto acá…"></textarea><div class="notes-compose-foot"><span id="notes-editor-status">Las notas se guardan automáticamente al tocar Guardar.</span><div><button class="secondary hidden" id="notes-cancel" type="button">Cancelar</button><button class="primary" id="notes-save" type="button">Guardar nota</button></div></div></div><div class="notes-tools"><input class="field" id="notes-search" type="search" placeholder="Buscar en tus notas…"><span id="notes-count">0 notas</span></div><div id="notes-list" class="notes-list"><div class="notice">Todavía no guardaste notas.</div></div></section>
@@ -1132,7 +1173,7 @@ async function loadGoogleDriveStatus() {
       {id:'primevideo',name:'Prime Video',file:'primevideo.txt',logo:'https://cdn.simpleicons.org/primevideo/00A8E1'},
       {id:'paramountplus',name:'Paramount+',file:'paramountplus.txt',logo:'https://cdn.simpleicons.org/paramountplus/0064FF'}
     ];
-    const mediaSharedAccounts = {notes:{},drafts:{},dirty:{},selected:'crunchyroll',canEdit:false,loading:false,saving:false,requestId:0,status:'Cargando archivos compartidos…',error:false};
+    const mediaSharedAccounts = {notes:{},drafts:{},dirty:{},selected:'crunchyroll',activeView:'catalog',canEdit:false,loading:false,saving:false,requestId:0,status:'Cargando archivos compartidos…',error:false};
     async function mediaSharedAccountsToken() {
       if(typeof window.mediaChafaBetaAuth!=='function')throw new Error('No se pudo comprobar la sesión de MediaChafa.');
       const session=await window.mediaChafaBetaAuth();
@@ -1162,6 +1203,22 @@ async function loadGoogleDriveStatus() {
         card.append(logo,name,filename);
         grid.append(card);
       });
+      if(mediaSharedAccounts.canEdit){
+        const tool=document.createElement('button');
+        tool.type='button';
+        tool.className='media-accounts-card media-accounts-tool-card'+(mediaSharedAccounts.activeView==='nftoken'?' active':'');
+        tool.dataset.mediaAccountsTool='nftoken';
+        tool.setAttribute('aria-pressed',String(mediaSharedAccounts.activeView==='nftoken'));
+        const mark=document.createElement('span');
+        mark.className='media-accounts-tool-mark';
+        mark.textContent='N';
+        const title=document.createElement('strong');
+        title.textContent='NFToken';
+        const detail=document.createElement('small');
+        detail.textContent='Netflix · revisión segura';
+        tool.append(mark,title,detail);
+        grid.append(tool);
+      }
       const selected=MEDIA_SHARED_ACCOUNT_PROVIDERS.find(item=>item.id===mediaSharedAccounts.selected)||MEDIA_SHARED_ACCOUNT_PROVIDERS[0];
       const note=mediaSharedAccounts.notes[selected.id]||{text:'',updatedAt:null};
       const editor=$('#media-accounts-text');
@@ -1188,6 +1245,11 @@ async function loadGoogleDriveStatus() {
       if(hint)hint.textContent=mediaSharedAccounts.canEdit?'Los cambios se guardan en el mismo archivo compartido que usa Xuper TV.':'Los textos se comparten con el apartado Cuentas de Xuper TV.';
       const file=$('#media-accounts-file');
       if(file)file.textContent=selected.file;
+      const nftokenActive=mediaSharedAccounts.activeView==='nftoken'&&mediaSharedAccounts.canEdit;
+      document.querySelector('#accounts-panel .media-accounts-editor')?.classList.toggle('hidden',nftokenActive);
+      document.querySelector('#accounts-panel .media-accounts-ai')?.classList.toggle('hidden',nftokenActive);
+      $('#media-nftoken-panel')?.classList.toggle('hidden',!nftokenActive);
+      if(nftokenActive)renderMediaNftokenRecord();
     }
     async function loadMediaSharedAccounts() {
       if(mediaSharedAccounts.loading)return;
@@ -1248,8 +1310,16 @@ async function loadGoogleDriveStatus() {
       }
     }
     $('#media-accounts-providers').addEventListener('click',event=>{
+      const tool=event.target.closest('[data-media-accounts-tool="nftoken"]');
+      if(tool){
+        if(!mediaSharedAccounts.canEdit)return;
+        mediaSharedAccounts.activeView='nftoken';
+        renderMediaSharedAccounts();
+        return;
+      }
       const card=event.target.closest('[data-media-account-provider]');
       if(!card)return;
+      mediaSharedAccounts.activeView='catalog';
       mediaSharedAccounts.selected=card.dataset.mediaAccountProvider;
       renderMediaSharedAccounts();
     });
@@ -1323,6 +1393,42 @@ async function loadGoogleDriveStatus() {
     });
     $('#media-accounts-refresh').onclick=()=>void loadMediaSharedAccounts();
     $('#media-accounts-save').onclick=()=>void saveMediaSharedAccount();
+
+    // NFToken: registro local de una comprobación manual realizada en Netflix.
+    // No acepta ni almacena cookies, contraseñas o tokens de sesión.
+    const MEDIA_NFTOKEN_RECORD_KEY='mediachafa-nftoken-manual-check:v1';
+    function readMediaNftokenRecord(){
+      try{
+        const value=JSON.parse(localStorage.getItem(MEDIA_NFTOKEN_RECORD_KEY)||'null');
+        return value&&typeof value==='object'?value:null;
+      }catch{return null;}
+    }
+    function renderMediaNftokenRecord(){
+      const record=readMediaNftokenRecord();
+      const session=$('#media-nftoken-session');
+      const subscription=$('#media-nftoken-subscription');
+      const plan=$('#media-nftoken-plan');
+      const output=$('#media-nftoken-record');
+      if(!session||!subscription||!plan||!output)return;
+      session.value=['not-checked','valid','login','unknown'].includes(record?.session)?record.session:'not-checked';
+      subscription.value=['not-checked','active','inactive','unknown'].includes(record?.subscription)?record.subscription:'not-checked';
+      plan.value=['not-set','ads','standard','premium','other'].includes(record?.plan)?record.plan:'not-set';
+      if(!record){output.textContent='Aún no hay una comprobación guardada en este dispositivo. El registro es manual y no representa una validación automática de Netflix.';return;}
+      const when=record.checkedAt?new Date(record.checkedAt):null;
+      const date=when&&!Number.isNaN(when.getTime())?when.toLocaleString('es-AR'):'fecha no disponible';
+      output.textContent='Último registro manual: '+date+'. Este resultado fue indicado por vos después de revisar Netflix; MediaChafa no lo verificó automáticamente.';
+    }
+    $('#media-nftoken-save').addEventListener('click',()=>{
+      if(!mediaSharedAccounts.canEdit)return;
+      const record={session:$('#media-nftoken-session').value,subscription:$('#media-nftoken-subscription').value,plan:$('#media-nftoken-plan').value,checkedAt:new Date().toISOString()};
+      try{localStorage.setItem(MEDIA_NFTOKEN_RECORD_KEY,JSON.stringify(record));renderMediaNftokenRecord();}
+      catch{$('#media-nftoken-record').textContent='No se pudo guardar el registro en este dispositivo.';}
+    });
+    $('#media-nftoken-clear').addEventListener('click',()=>{
+      if(!mediaSharedAccounts.canEdit)return;
+      try{localStorage.removeItem(MEDIA_NFTOKEN_RECORD_KEY);}catch{}
+      renderMediaNftokenRecord();
+    });
 
     function switchView(view) {
       if(view==='uploads')view='files';
