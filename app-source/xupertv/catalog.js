@@ -1862,6 +1862,7 @@
   function updateChannelRail() {
     const rail=root.querySelector(".xcat-channel-rail");
     if(rail)rail.outerHTML=renderArgentinaChannels();
+    syncSavedIptvEntry();
     syncChannelRailState();
     syncChannelSelection();
   }
@@ -1995,7 +1996,28 @@
     });
   }
 
-  function renderShell() {
+function renderSavedIptvEntry() {
+    if(!state.savedIptvOwner)return "";
+    return '<section class="xcat-saved-iptv-entry" aria-label="Catálogo IPTV privado">'+
+      '<div class="xcat-saved-iptv-entry-copy"><strong>Catálogo IPTV privado</strong><small>Importá tu archivo Xtream o M3U para cargar tus canales en XuperTV.</small></div>'+
+      '<label class="xcat-saved-iptv-entry-button" for="xcat-saved-iptv-file-main">'+(state.savedIptvImporting?"Guardando TXT…":"Importar TXT privado")+'</label>'+
+      '<input id="xcat-saved-iptv-file-main" type="file" accept=".txt,.m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" '+(state.savedIptvBusy?"disabled":"")+' hidden>'+
+      '</section>';
+  }
+
+  function syncSavedIptvEntry() {
+    const current=root.querySelector(".xcat-saved-iptv-entry");
+    const next=renderSavedIptvEntry();
+    if(current) {
+      if(next)current.outerHTML=next;
+      else current.remove();
+      return;
+    }
+    const status=$("xcat-status-top");
+    if(status&&next)status.insertAdjacentHTML("afterend",next);
+  }
+
+    function renderShell() {
     const focusedInput=captureFocusedInput(root);
     const tabs=[
       ["live","◉","EN VIVO","REPRODUCCIÓN"],
@@ -2041,7 +2063,7 @@
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
-      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
+      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderSavedIptvEntry()+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
@@ -2638,7 +2660,7 @@ async function activateVideoFullscreen() {
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
-      if(event.target.id==="xcat-saved-iptv-file"){void importSavedIptvFile(event.target);return;}
+      if(event.target.id==="xcat-saved-iptv-file"||event.target.id==="xcat-saved-iptv-file-main"){void importSavedIptvFile(event.target);return;}
       if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
@@ -3124,7 +3146,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
-      if(event.target.id==="xcat-saved-iptv-file"){void importSavedIptvFile(event.target);return;}
+      if(event.target.id==="xcat-saved-iptv-file"||event.target.id==="xcat-saved-iptv-file-main"){void importSavedIptvFile(event.target);return;}
       if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;state.seriesEpisodeId="";renderDetail();return;}
       if(event.target.id==="xcat-series-episode"){state.seriesEpisodeId=event.target.value;return;}
