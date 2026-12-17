@@ -957,6 +957,19 @@ function parseXtreamAccountUrl(value) {
 }
 
 
+
+function stripXtreamSecrets(value, depth = 0) {
+  if (depth > 8 || value === null || value === undefined) return value;
+  if (Array.isArray(value)) return value.map(item => stripXtreamSecrets(item, depth + 1));
+  if (typeof value !== "object") return value;
+  const blocked = /^(username|password|server|server_info|user_info|direct_source|stream_url|url|host|port)$/i;
+  const clean = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!blocked.test(key)) clean[key] = stripXtreamSecrets(item, depth + 1);
+  }
+  return clean;
+}
+
 async function xtreamAction(account, action, extra = {}) {
   const u = new URL("player_api.php", String(account.server).replace(/\/+$/, "") + "/");
   u.searchParams.set("username", String(account.username || ""));
@@ -1132,7 +1145,7 @@ export default {
             return value;
           });
           const good=rows.filter(x=>x&&!x.error);
-          const flat=k=>good.flatMap(c=>(c[k]||[]).map(x=>({...x,accountId:c.accountId,accountLabel:c.label})));
+          const flat=k=>good.flatMap(c=>(c[k]||[]).map(x=>({...stripXtreamSecrets(x),accountId:c.accountId,accountLabel:c.label})));
           return json({totalAccounts:accounts.length,offset,nextOffset:offset+batch.length<accounts.length?offset+batch.length:null,successfulAccounts:good.length,failedAccounts:rows.length-good.length,
             movies:flat("movies"),series:flat("series"),live:flat("live"),
             categories:{movies:flat("movieCategories"),series:flat("seriesCategories"),live:flat("liveCategories")}},
@@ -1148,8 +1161,8 @@ export default {
           if (!/^\\d{1,20}$/.test(id)) return json({error:"Identificador inválido."},400);
           if (url.pathname === "/xupertv/detail") {
             if (type!=="movie"&&type!=="series") return json({error:"Tipo inválido."},400);
-            return json(await xtreamAction(account,type==="series"?"get_series_info":"get_vod_info",
-              type==="series"?{series_id:id}:{vod_id:id}),200,{"Cache-Control":"private, no-store"});
+            return json(stripXtreamSecrets(await xtreamAction(account,type==="series"?"get_series_info":"get_vod_info",
+              type==="series"?{series_id:id}:{vod_id:id})),200,{"Cache-Control":"private, no-store"});
           }
 
           if (url.pathname === "/xupertv/ticket") {
