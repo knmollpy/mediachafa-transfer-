@@ -440,23 +440,30 @@
         </section>
         <section class="media-nftoken-panel hidden" id="media-nftoken-panel" aria-labelledby="media-nftoken-title">
           <header class="media-nftoken-head">
-            <div><span class="eyebrow">HERRAMIENTA DE NETFLIX</span><h3 id="media-nftoken-title">NFToken</h3><p>Revisión y registro de una sesión propia.</p></div>
-            <a class="add-btn" href="https://www.netflix.com/account" target="_blank" rel="noopener noreferrer">Abrir mi cuenta de Netflix ↗</a>
+            <div><span class="eyebrow">HERRAMIENTA LOCAL DE NETFLIX</span><h3 id="media-nftoken-title">NFToken · Diagnóstico de cookies</h3><p>Revisá el formato y los campos sin subir la cookie a ningún servidor.</p></div>
+            <a class="add-btn" href="https://www.netflix.com/account" target="_blank" rel="noopener noreferrer">Abrir Netflix ↗</a>
           </header>
-          <div class="media-nftoken-warning"><strong>Importante:</strong> esta versión no recibe cookies, contraseñas ni tokens, y no genera enlaces de acceso. Netflix no ofrece una API pública para que MediaChafa confirme automáticamente la sesión o el plan desde una cookie. Abrí tu cuenta en Netflix, comprobá allí los datos y registrá el resultado abajo. No pegues cookies ni tokens en MediaChafa.</div>
-          <div class="media-nftoken-grid">
-            <label class="media-nftoken-field" for="media-nftoken-session">Estado de sesión comprobado en Netflix
-              <select class="field" id="media-nftoken-session"><option value="not-checked">Sin comprobar</option><option value="valid">La cuenta abre correctamente</option><option value="login">Netflix solicita iniciar sesión</option><option value="unknown">No se pudo confirmar</option></select>
-            </label>
-            <label class="media-nftoken-field" for="media-nftoken-subscription">Estado de suscripción observado
-              <select class="field" id="media-nftoken-subscription"><option value="not-checked">Sin comprobar</option><option value="active">Suscripción activa</option><option value="inactive">Sin suscripción activa</option><option value="unknown">No se pudo confirmar</option></select>
-            </label>
-            <label class="media-nftoken-field" for="media-nftoken-plan">Plan que muestra Netflix
-              <select class="field" id="media-nftoken-plan"><option value="not-set">Sin especificar</option><option value="ads">Estándar con anuncios</option><option value="standard">Estándar</option><option value="premium">Premium</option><option value="other">Otro / no indicado</option></select>
-            </label>
+          <div class="media-nftoken-warning"><strong>Alcance del diagnóstico:</strong> analiza únicamente la estructura de la cookie en este dispositivo. No contacta Netflix, no confirma que la sesión siga activa, no informa si hay Premium y no genera una URL NFToken. Nunca pegues cookies de otra persona. No incluyas contraseñas.</div>
+          <label class="media-nftoken-field" for="media-nftoken-format" style="margin-top:16px">Formato de entrada
+            <select class="field" id="media-nftoken-format">
+              <option value="auto">Detectar automáticamente</option>
+              <option value="raw">Cookie RAW (Cookie: nombre=valor; ...)</option>
+              <option value="netscape">Netscape cookies.txt</option>
+              <option value="json">JSON</option>
+            </select>
+          </label>
+          <label class="media-nftoken-field" for="media-nftoken-cookie" style="margin-top:13px">Cookie de tu propia sesión
+            <textarea class="field" id="media-nftoken-cookie" rows="7" maxlength="30000" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Pegá acá la cookie RAW, el contenido de cookies.txt o el JSON..." style="width:100%;resize:vertical;font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace"></textarea>
+          </label>
+          <label class="media-nftoken-consent" style="display:flex;gap:9px;align-items:flex-start;margin:14px 0;color:var(--muted);font-size:12px;line-height:1.5">
+            <input id="media-nftoken-consent" type="checkbox" style="margin-top:2px;flex:0 0 auto">
+            <span>Confirmo que esta cookie pertenece a mi propia cuenta o que tengo autorización expresa para diagnosticarla. Entiendo que este análisis es local y no inicia sesión.</span>
+          </label>
+          <div class="media-nftoken-actions">
+            <button class="add-btn" id="media-nftoken-analyze" type="button">Analizar cookie</button>
+            <button class="secondary" id="media-nftoken-clear" type="button">Borrar cookie y resultado</button>
           </div>
-          <div class="media-nftoken-actions"><button class="add-btn" id="media-nftoken-save" type="button">Guardar comprobación</button><button class="secondary" id="media-nftoken-clear" type="button">Borrar registro</button></div>
-          <div class="media-nftoken-record" id="media-nftoken-record" role="status" aria-live="polite">Aún no hay una comprobación guardada en este dispositivo. El registro es manual y no representa una validación automática de Netflix.</div>
+          <div class="media-nftoken-record" id="media-nftoken-record" role="status" aria-live="polite">Esperando una cookie. El contenido no se guarda en MediaChafa ni se envía por la red.</div>
         </section>
       </section>
       <section class="content hidden" id="notes-panel" aria-labelledby="notes-title"><div class="content-head"><div><div class="content-title" id="notes-title">Notas rápidas</div><p class="notes-subtitle">Guardá textos y copialos cuando los necesites.</p></div><div class="notes-head-actions"><button class="secondary" id="notes-copy-all" type="button">Copiar todas</button><button class="primary notes-new" id="notes-new" type="button">+ Nueva nota</button></div></div><div class="notes-compose"><input class="field" id="notes-title-input" type="text" maxlength="80" placeholder="Título (opcional)"><textarea class="field" id="notes-body-input" rows="4" maxlength="20000" placeholder="Escribí o pegá tu texto acá…"></textarea><div class="notes-compose-foot"><span id="notes-editor-status">Las notas se guardan automáticamente al tocar Guardar.</span><div><button class="secondary hidden" id="notes-cancel" type="button">Cancelar</button><button class="primary" id="notes-save" type="button">Guardar nota</button></div></div></div><div class="notes-tools"><input class="field" id="notes-search" type="search" placeholder="Buscar en tus notas…"><span id="notes-count">0 notas</span></div><div id="notes-list" class="notes-list"><div class="notice">Todavía no guardaste notas.</div></div></section>
@@ -1394,40 +1401,132 @@ async function loadGoogleDriveStatus() {
     $('#media-accounts-refresh').onclick=()=>void loadMediaSharedAccounts();
     $('#media-accounts-save').onclick=()=>void saveMediaSharedAccount();
 
-    // NFToken: registro local de una comprobación manual realizada en Netflix.
-    // No acepta ni almacena cookies, contraseñas o tokens de sesión.
-    const MEDIA_NFTOKEN_RECORD_KEY='mediachafa-nftoken-manual-check:v1';
-    function readMediaNftokenRecord(){
+    // NFToken: diagnóstico local de estructura; nunca transmite ni persiste valores de cookies.
+    const nftInput=$('#media-nftoken-cookie');
+    const nftFormat=$('#media-nftoken-format');
+    const nftConsent=$('#media-nftoken-consent');
+    const nftOutput=$('#media-nftoken-record');
+    const nftAnalyze=$('#media-nftoken-analyze');
+
+    function parseNftRaw(source){
+      const result={cookies:new Map(),expiry:[],format:'RAW',validRows:0};
+      const cleaned=source.replace(/^\s*Cookie:\s*/i,'').trim();
+      for(const part of cleaned.split(';')){
+        const item=part.trim();
+        if(!item)continue;
+        const split=item.indexOf('=');
+        if(split<=0)continue;
+        const name=item.slice(0,split).trim();
+        const value=item.slice(split+1).trim();
+        if(name) {result.cookies.set(name.toLowerCase(),{name,value});result.validRows++;}
+      }
+      if(!result.validRows)throw new Error('No se encontraron pares nombre=valor en la cookie RAW.');
+      return result;
+    }
+
+    function parseNftNetscape(source){
+      const result={cookies:new Map(),expiry:[],format:'Netscape',validRows:0};
+      for(const original of source.split(/\r?\n/)){
+        let line=original.trimEnd();
+        if(!line.trim())continue;
+        if(line.startsWith('#HttpOnly_'))line=line.slice('#HttpOnly_'.length);
+        else if(line.trimStart().startsWith('#'))continue;
+        const fields=line.split('\t');
+        if(fields.length<7)continue;
+        const name=(fields[5]||'').trim(),value=(fields.slice(6).join('\t')||'').trim();
+        if(!name)continue;
+        const expires=Number(fields[4]);
+        result.cookies.set(name.toLowerCase(),{name,value});
+        result.validRows++;
+        if(Number.isFinite(expires)&&expires>0)result.expiry.push({name,expires});
+      }
+      if(!result.validRows)throw new Error('No se encontraron filas Netscape válidas. El formato necesita 7 columnas separadas por tabulaciones.');
+      return result;
+    }
+
+    function parseNftJson(source){
+      let parsed;
+      try{parsed=JSON.parse(source);}catch{throw new Error('El texto no es JSON válido.');}
+      const rows=[];
+      const addObject=obj=>{
+        if(!obj||typeof obj!=='object'||Array.isArray(obj))return;
+        if(typeof obj.name==='string'&&('value'in obj||'value'in Object(obj))){
+          rows.push({name:obj.name,value:obj.value,expires:obj.expirationDate??obj.expires??obj.expiresAt});
+          return;
+        }
+        if(typeof obj.Name==='string')rows.push({name:obj.Name,value:obj.Value,expires:obj.Expires});
+        else for(const [name,value] of Object.entries(obj)){
+          if(typeof value==='string'||typeof value==='number')rows.push({name,value:String(value)});
+        }
+      };
+      if(Array.isArray(parsed))parsed.forEach(addObject);
+      else if(parsed&&typeof parsed==='object'&&Array.isArray(parsed.cookies))parsed.cookies.forEach(addObject);
+      else addObject(parsed);
+      const result={cookies:new Map(),expiry:[],format:'JSON',validRows:0};
+      for(const row of rows){
+        const name=String(row.name||'').trim(),value=String(row.value??'').trim();
+        if(!name)continue;
+        result.cookies.set(name.toLowerCase(),{name,value});
+        result.validRows++;
+        const expiry=Number(row.expires);
+        if(Number.isFinite(expiry)&&expiry>0){
+          const millis=expiry>1e12?expiry:expiry*1000;
+          result.expiry.push({name,expires:millis/1000});
+        }
+      }
+      if(!result.validRows)throw new Error('El JSON es válido, pero no contiene cookies en un formato reconocido (objetos name/value o un objeto con cookies).');
+      return result;
+    }
+
+    function parseNftCookie(source,requestedFormat){
+      const trimmed=source.trim();
+      let format=requestedFormat;
+      if(format==='auto'){
+        if(trimmed.startsWith('{')||trimmed.startsWith('['))format='json';
+        else if(trimmed.includes('\t')&&(/(?:^|\n)#?HttpOnly?_?\.?netflix\.com|(?:^|\n)\.netflix\.com/i.test(trimmed)||trimmed.split(/\r?\n/).some(line=>line.split('\t').length>=7)))format='netscape';
+        else format='raw';
+      }
+      const result=format==='json'?parseNftJson(trimmed):format==='netscape'?parseNftNetscape(trimmed):parseNftRaw(trimmed);
+      result.format=result.format||format.toUpperCase();
+      return result;
+    }
+
+    function analyzeNftCookie(){
+      if(!mediaSharedAccounts.canEdit){nftOutput.textContent='Solo la cuenta dueña puede utilizar NFToken.';return;}
+      if(!nftConsent.checked){nftOutput.textContent='Antes de analizar, aceptá la confirmación de propiedad o autorización.';return;}
+      const source=nftInput.value;
+      if(!source.trim()){nftOutput.textContent='Pegá una cookie para comenzar el diagnóstico.';return;}
       try{
-        const value=JSON.parse(localStorage.getItem(MEDIA_NFTOKEN_RECORD_KEY)||'null');
-        return value&&typeof value==='object'?value:null;
-      }catch{return null;}
+        const parsed=parseNftCookie(source,nftFormat.value);
+        const required=['NetflixId','SecureNetflixId','nfvdid'];
+        const present=required.filter(name=>{const item=parsed.cookies.get(name.toLowerCase());return item&&item.value.length>0;});
+        const missing=required.filter(name=>!present.includes(name));
+        const expired=parsed.expiry.filter(item=>item.expires*1000<=Date.now());
+        const lines=[
+          'Formato detectado: '+parsed.format+'.',
+          'Entradas nombre/valor reconocidas: '+parsed.validRows+'.',
+          'Campos esperados por el ejemplo del repositorio: '+present.length+' de '+required.length+'.',
+          'Presentes: '+(present.join(', ')||'ninguno')+'.',
+          'Faltantes o vacíos: '+(missing.join(', ')||'ninguno')+'.'
+        ];
+        if(parsed.expiry.length){
+          lines.push(expired.length?'Vencimiento declarado: '+expired.length+' cookie(s) ya vencida(s) en el archivo.':'Vencimiento declarado: no se detectaron cookies vencidas en las fechas incluidas.');
+        }else{
+          lines.push('Vencimiento: el formato no incluye fechas suficientes para determinarlo.');
+        }
+        lines.push(missing.length?'Diagnóstico: la estructura parece incompleta para el ejemplo de GitHub.':'Diagnóstico: la estructura contiene los tres nombres de cookie del ejemplo de GitHub.');
+        lines.push('Límite: esto solo analiza el texto local. No demuestra que Netflix acepte la sesión, no consulta el plan ni genera un NFToken.');
+        nftOutput.textContent=lines.join('\n');
+      }catch(error){
+        nftOutput.textContent='No se pudo analizar: '+(error?.message||'formato no reconocido')+'\nLa cookie se procesó localmente y no se envió a ningún servidor.';
+      }
     }
-    function renderMediaNftokenRecord(){
-      const record=readMediaNftokenRecord();
-      const session=$('#media-nftoken-session');
-      const subscription=$('#media-nftoken-subscription');
-      const plan=$('#media-nftoken-plan');
-      const output=$('#media-nftoken-record');
-      if(!session||!subscription||!plan||!output)return;
-      session.value=['not-checked','valid','login','unknown'].includes(record?.session)?record.session:'not-checked';
-      subscription.value=['not-checked','active','inactive','unknown'].includes(record?.subscription)?record.subscription:'not-checked';
-      plan.value=['not-set','ads','standard','premium','other'].includes(record?.plan)?record.plan:'not-set';
-      if(!record){output.textContent='Aún no hay una comprobación guardada en este dispositivo. El registro es manual y no representa una validación automática de Netflix.';return;}
-      const when=record.checkedAt?new Date(record.checkedAt):null;
-      const date=when&&!Number.isNaN(when.getTime())?when.toLocaleString('es-AR'):'fecha no disponible';
-      output.textContent='Último registro manual: '+date+'. Este resultado fue indicado por vos después de revisar Netflix; MediaChafa no lo verificó automáticamente.';
-    }
-    $('#media-nftoken-save').addEventListener('click',()=>{
-      if(!mediaSharedAccounts.canEdit)return;
-      const record={session:$('#media-nftoken-session').value,subscription:$('#media-nftoken-subscription').value,plan:$('#media-nftoken-plan').value,checkedAt:new Date().toISOString()};
-      try{localStorage.setItem(MEDIA_NFTOKEN_RECORD_KEY,JSON.stringify(record));renderMediaNftokenRecord();}
-      catch{$('#media-nftoken-record').textContent='No se pudo guardar el registro en este dispositivo.';}
-    });
+    nftAnalyze.addEventListener('click',analyzeNftCookie);
     $('#media-nftoken-clear').addEventListener('click',()=>{
-      if(!mediaSharedAccounts.canEdit)return;
-      try{localStorage.removeItem(MEDIA_NFTOKEN_RECORD_KEY);}catch{}
-      renderMediaNftokenRecord();
+      nftInput.value='';
+      nftConsent.checked=false;
+      nftFormat.value='auto';
+      nftOutput.textContent='Cookie y resultado borrados. No se había guardado ninguna copia.';
     });
 
     function switchView(view) {
