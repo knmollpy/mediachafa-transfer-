@@ -1,71 +1,7 @@
-
 #kantflix-panel{min-width:0;overflow:hidden}
-.kantflix-shell{display:grid;gap:18px;color:var(--ink)}
-.kantflix-header{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:18px;border-radius:14px;background:linear-gradient(120deg,#101c32,#172d4b 62%,#123c58);color:#f4f8ff}
-.kantflix-header h2{margin:5px 0 4px;font:800 24px Manrope,sans-serif;letter-spacing:-.7px}
-.kantflix-header p{margin:0;color:#bdcde2;font-size:12px;line-height:1.5}
-.kantflix-kicker{font-size:9px;font-weight:800;letter-spacing:1.5px;color:#65c8ff}
-.kantflix-official-actions{display:flex;gap:8px;flex-wrap:wrap}
-.kantflix-official-link{display:inline-flex;align-items:center;justify-content:center;min-height:39px;padding:9px 13px;border:1px solid #5ba7d1;border-radius:9px;background:#087bc5;color:white;text-decoration:none;font-size:11px;font-weight:800}
-.kantflix-official-link.secondary{background:#142942;border-color:#486481;color:#d9edff}
-.kantflix-official-link:hover{filter:brightness(1.12)}
-.kantflix-safety{padding:13px 15px;border:1px solid #d7e6f1;border-radius:11px;background:#f3f8fc;color:#51677a;font-size:11px;line-height:1.6}
-.kantflix-safety strong{color:#244c6c}
-:root[data-theme="dark"] .kantflix-safety{background:#1b2a35;border-color:#38536a;color:#b7cad8}
-:root[data-theme="dark"] .kantflix-safety strong{color:#d6edff}
-.kantflix-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.kantflix-feature{min-width:0;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
-.kantflix-feature strong{display:block;margin-bottom:5px;color:var(--ink);font:750 12px Manrope,sans-serif}
-.kantflix-feature p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
-.kantflix-tracker-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:4px}
-.kantflix-tracker-head h3{margin:0;color:var(--ink);font:800 18px Manrope,sans-serif}
-.kantflix-tracker-head p{margin:4px 0 0;color:var(--muted);font-size:11px;line-height:1.45}
-.kantflix-tracker-head button{width:auto;min-height:39px;margin:0}
-.kantflix-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
-.kantflix-stat{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--wash)}
-.kantflix-stat strong{display:block;color:var(--ink);font:800 21px Manrope,sans-serif}
-.kantflix-stat span{display:block;margin-top:3px;color:var(--muted);font-size:10px}
-.kantflix-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,190px) auto;gap:8px;align-items:center}
-.kantflix-toolbar input,.kantflix-toolbar select,.kantflix-form-grid input,.kantflix-form-grid select{width:100%;min-width:0;min-height:40px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--ink);font:12px 'DM Sans',sans-serif;outline:0}
-.kantflix-toolbar input:focus,.kantflix-toolbar select:focus,.kantflix-form-grid input:focus,.kantflix-form-grid select:focus{border-color:#56a8df;box-shadow:0 0 0 3px #56a8df20}
-.kantflix-status{min-height:18px;margin:0;color:var(--muted);font-size:11px}
-.kantflix-status[data-tone="error"]{color:#be493e}
-.kantflix-status[data-tone="success"]{color:#278957}
-.kantflix-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:10px}
-.kantflix-record{min-width:0;padding:14px;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
-.kantflix-record-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
-.kantflix-record h4{margin:0;color:var(--ink);font:800 13px Manrope,sans-serif;overflow-wrap:anywhere}
-.kantflix-record small{display:block;margin-top:4px;color:var(--muted);font-size:10px;overflow-wrap:anywhere}
-.kantflix-state{flex:0 0 auto;padding:5px 8px;border-radius:20px;background:#e9f5ed;color:#28764b;font-size:9px;font-weight:800}
-.kantflix-state.paused{background:#fff4df;color:#88601b}
-.kantflix-state.expired{background:#fbeceb;color:#a33d36}
-:root[data-theme="dark"] .kantflix-state{background:#263a2c;color:#a8dfb5}
-:root[data-theme="dark"] .kantflix-state.paused{background:#3b301d;color:#f1d18b}
-:root[data-theme="dark"] .kantflix-state.expired{background:#3d2423;color:#f0aaa4}
-.kantflix-record-meta{display:grid;gap:5px;margin-top:12px;color:var(--muted);font-size:10px}
-.kantflix-record-actions{display:flex;gap:7px;margin-top:13px}
-.kantflix-record-actions button{min-height:31px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--wash);color:var(--ink);font-size:10px;font-weight:750}
-.kantflix-record-actions button:last-child{color:#a33d36}
-.kantflix-empty{padding:25px 14px;border:1px dashed var(--line);border-radius:11px;color:var(--muted);font-size:11px;text-align:center;line-height:1.5}
-.kantflix-form{padding:15px;border:1px solid var(--line);border-radius:12px;background:var(--wash)}
-.kantflix-form h4{margin:0 0 12px;color:var(--ink);font:750 14px Manrope,sans-serif}
-.kantflix-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.kantflix-form-grid label{display:grid;gap:6px;min-width:0;color:var(--muted);font-size:10px;font-weight:750}
-.kantflix-form-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}
-.kantflix-form-actions button{width:auto;min-height:38px;margin:0}
-.kantflix-footnote{margin:0;color:var(--muted);font-size:10px;line-height:1.55}
-@media(max-width:600px){
-  #kantflix-panel{padding:13px}
-  .kantflix-header{align-items:flex-start;padding:15px}
-  .kantflix-header h2{font-size:21px}
-  .kantflix-official-actions{width:100%}
-  .kantflix-official-link{flex:1}
-  .kantflix-feature-grid{grid-template-columns:1fr}
-  .kantflix-toolbar{grid-template-columns:1fr}
-  .kantflix-stats{gap:6px}
-  .kantflix-stat{padding:10px}
-  .kantflix-stat strong{font-size:18px}
-  .kantflix-form-grid{grid-template-columns:1fr}
-  .kantflix-form-actions{flex-direction:column-reverse}
-  .kantflix-form-actions button{width:100%}
-}
+.kantflix-entry{display:grid;place-items:center;gap:18px;min-height:260px;padding:28px 18px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);text-align:center}
+.kantflix-entry h2{margin:0;font:800 24px Manrope,sans-serif;letter-spacing:-.6px}
+.kantflix-enter{display:inline-flex;align-items:center;justify-content:center;min-width:160px;min-height:46px;padding:12px 24px;border:1px solid #248bc7;border-radius:10px;background:linear-gradient(135deg,#0786d5,#075fa9);color:#fff;text-decoration:none;font:800 13px Manrope,sans-serif;box-shadow:0 7px 18px #087bc52a;transition:filter .15s ease,transform .15s ease}
+.kantflix-enter:hover{filter:brightness(1.1);transform:translateY(-1px)}
+.kantflix-enter:focus-visible{outline:3px solid #62bdf4;outline-offset:3px}
+@media(max-width:600px){#kantflix-panel{padding:13px}.kantflix-entry{min-height:220px}}
