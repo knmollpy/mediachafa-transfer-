@@ -320,6 +320,7 @@
     @media(max-width:700px){.media-nftoken-panel{padding:13px}.media-nftoken-head{align-items:flex-start;flex-direction:column}.media-nftoken-head .add-btn{width:100%;text-align:center}.media-nftoken-grid{grid-template-columns:1fr}.media-nftoken-actions{flex-direction:column;align-items:stretch}.media-nftoken-actions button{width:100%}}
 </style>
   <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=70-iptv-header-result">
+  <link rel="stylesheet" href="/app-source/kantflix/kantflix.css?v=20261217-1">
 </head>
 <body>
   <section id="login" class="login-screen">
@@ -512,6 +513,7 @@
       }
     };
     const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {auth:{storage:authStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+    window.mediaChafaSupabaseClient = client;
     const isNativeApp = window.MEDIA_NATIVE_APP === true || window.Capacitor?.isNativePlatform?.() === true;
 
     let ownerMode = false;
@@ -923,6 +925,7 @@ async function loadGoogleDriveStatus() {
       $('#add-ps4-game').classList.toggle('hidden', !ownerMode && !uploaderMode);
       $('#android-tab').classList.toggle('hidden',guestOnly);
       $('#tv-tab').classList.toggle('hidden',guestOnly);
+      $('#kantflix-tab')?.classList.toggle('hidden',guestOnly);
       $('#accounts-tab').classList.toggle('hidden',guestOnly);
       $('#add-android-app').classList.toggle('hidden',!ownerMode);
       $('#manage-android-categories').classList.toggle('hidden',!ownerMode);
@@ -1536,7 +1539,7 @@ async function loadGoogleDriveStatus() {
       if(memberMode && view==='links' && !accountPermissions.can_view_links) view='ps4';
       currentView = view;
       if(view==='beta'&&!ownerMode)view='files';
-      const filesActive=view==='files',linksActive=view==='links',ps4Active=view==='ps4',androidActive=view==='android',downloaderActive=view==='downloader',tvActive=view==='tv',accountsActive=view==='accounts',notesActive=view==='notes',betaActive=view==='beta';
+      const filesActive=view==='files',linksActive=view==='links',ps4Active=view==='ps4',androidActive=view==='android',downloaderActive=view==='downloader',tvActive=view==='tv',accountsActive=view==='accounts',kantflixActive=view==='kantflix',notesActive=view==='notes',betaActive=view==='beta';
       $('#app').classList.toggle('beta-mode',betaActive);
       $('#files-layout').classList.toggle('hidden',!filesActive);
       document.querySelectorAll('.storage').forEach(node=>node.classList.toggle('hidden',!filesActive));
@@ -1546,6 +1549,7 @@ async function loadGoogleDriveStatus() {
       $('#downloader-panel').classList.toggle('hidden',!downloaderActive);
       $('#tv-panel').classList.toggle('hidden',!tvActive);
       $('#accounts-panel').classList.toggle('hidden',!accountsActive);
+      $('#kantflix-panel')?.classList.toggle('hidden',!kantflixActive);
       $('#accounts-tab').classList.toggle('active',accountsActive);
       $('#notes-panel').classList.toggle('hidden',!notesActive);
       $('#notes-tab').classList.toggle('active',notesActive);
@@ -1556,6 +1560,7 @@ async function loadGoogleDriveStatus() {
       $('#android-tab').classList.toggle('active',androidActive);
       $('#downloader-tab').classList.toggle('active',downloaderActive);
       $('#tv-tab').classList.toggle('active',tvActive);
+      $('#kantflix-tab')?.classList.toggle('active',kantflixActive);
       if(window.mediaChafaTV)window.mediaChafaTV.setActive(tvActive);
       $('#beta-tab').classList.toggle('active',betaActive);
       $('#dm-panel').classList.toggle('hidden',view!=='dm'); $('#dm-tab').classList.toggle('active',view==='dm'); $('#dm-top-button').classList.toggle('active',view==='dm');
@@ -2578,6 +2583,7 @@ async function loadGoogleDriveStatus() {
   <script id="xuper-hls-preload" src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js" defer crossorigin="anonymous"></script>
   <script src="/app-source/xupertv/tv.js?v=19" defer></script>
   <script src="/app-source/xupertv/catalog.js?v=109-iptv-header-result-final" defer></script>
+  <script src="/app-source/kantflix/kantflix.js?v=20261217-1" defer></script>
   <style id="mobile-fit">
     /* Ajuste para celulares y tablets: nada debe ser más ancho que la pantalla. */
     @media(max-width:860px){
