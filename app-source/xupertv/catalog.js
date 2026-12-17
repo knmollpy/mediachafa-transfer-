@@ -1566,10 +1566,6 @@
     const playlists=Object.entries(IPTV_PLAYLISTS).map(([key,playlist])=>
       '<button type="button" data-load-argentina="'+key+'" class="'+(state.iptvPlaylist===key?"active":"")+'" '+(state.iptvLoading?"disabled":"")+'>'+esc(playlist.label)+'</button>'
     ).join("");
-    const savedImportButton=state.savedIptvOwner
-      ? '<label class="xcat-iptv-import-label" for="xcat-saved-iptv-file">'+(state.savedIptvBusy?"Procesando TXT…":"＋ Añadir TXT privado")+'</label>'+
-        '<input id="xcat-saved-iptv-file" type="file" accept=".txt,.m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" '+(state.savedIptvBusy?"disabled":"")+' hidden>'
-      : "";
     const savedAccountPicker=state.savedIptvOwner&&state.savedIptvVisible
       ? '<select id="xcat-saved-iptv-select" aria-label="Elegir una cuenta IPTV" '+(state.savedIptvBusy?"disabled":"")+'>'+
         '<option value="">Seleccioná una cuenta privada…</option>'+
@@ -1589,7 +1585,7 @@
       ? "Fuente privada: "+esc(state.savedIptvSelectedLabel)
       : "Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label);
     return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
-      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+savedImportButton+savedAccountPicker+savedGroupPicker+savedIptvFeedback+'</div>'+
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+savedAccountPicker+savedGroupPicker+savedIptvFeedback+'</div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
       (state.iptvLoading?"Cargando lista IPTV…":activeSource)+
       ' · Podés cambiar de lista cuando quieras.</div></aside>';
@@ -1687,10 +1683,12 @@
       state.savedIptvGroup="all";
       const added=Number(data.imported??data.added??0);
       const duplicates=Number(data.duplicates||0);
+      const rejected=Number(data.rejected||0);
       const total=Number(data.total??state.savedIptvAccounts.length);
+      const ignored=rejected?", "+rejected+" enlaces no compatibles omitidos":"";
       state.savedIptvStatus=added>0
-        ?"Importación correcta: se añadieron "+added+" cuentas nuevas"+(duplicates?", "+duplicates+" repetidas no se duplicaron":"")+". Total guardado: "+total+"."
-        :"No se añadieron cuentas nuevas: "+duplicates+" ya estaban guardadas. Total guardado: "+total+".";
+        ?"Importación correcta: se añadieron "+added+" cuentas nuevas"+(duplicates?", "+duplicates+" repetidas no se duplicaron":"")+ignored+". Total guardado: "+total+"."
+        :"No se añadieron cuentas nuevas: "+duplicates+" ya estaban guardadas"+ignored+". Total guardado: "+total+".";
       setStatus(state.savedIptvStatus);
     }catch(error){
       state.savedIptvStatus="No se pudo importar "+file.name+": "+(error.message||"error desconocido.");
@@ -1894,6 +1892,7 @@
   function updateChannelRail() {
     const rail=root.querySelector(".xcat-channel-rail");
     if(rail)rail.outerHTML=renderArgentinaChannels();
+    syncSavedIptvHeaderAction();
     syncChannelRailState();
     syncChannelSelection();
   }
@@ -2027,6 +2026,16 @@
     });
   }
 
+  function renderSavedIptvHeaderAction() {
+    if(!state.savedIptvOwner)return "";
+    return '<label class="xcat-private-iptv-action" for="xcat-saved-iptv-file-header" title="Importar catálogo privado desde TXT" aria-label="Importar catálogo privado desde TXT">TXT</label>'+
+      '<input id="xcat-saved-iptv-file-header" type="file" accept=".txt,.m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" '+(state.savedIptvBusy?"disabled":"")+' hidden>';
+  }
+  function syncSavedIptvHeaderAction() {
+    const slot=$("xcat-private-iptv-action");
+    if(slot)slot.innerHTML=renderSavedIptvHeaderAction();
+  }
+
   function renderShell() {
     const focusedInput=captureFocusedInput(root);
     const tabs=[
@@ -2069,7 +2078,7 @@
         '<div class="xcat-fcz-tools">'+
           '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
           '<a class="xcat-netflix-link" href="https://www.netflix.com/unsupported?nftoken=Bgi%2FxOvcAxLCAfhlcFna84dBvCKS4BhcwwPZneJT2N980allKjs%2F03X%2BS4wtc7qMucTstjYO2k1RXHalDrG%2F4I9bgsDBgNgCyayceR75gE3y3STKzJY13FrAZqbZOQv5TD%2B3q49N0ClDw2Pux%2B1nDMN4VUP2WB1em3a%2B%2F9i8d7jY%2B2fxNrIufwQSg9Iy5jL4WukKAytmtvdT%2Fu2w%2F4Qx0sTAJ6pkGqTWrHHbG3ObGWF4RdTy4l6nkIU3zjQI2NLO8NmufWU%2BOpptp9KmGAYiDgoMTzBT24ermWSW2zFn" target="_blank" rel="noopener noreferrer" aria-label="Abrir Netflix en una pestaña nueva"><svg class="xcat-netflix-logo" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M3 1h5.1l7.8 19.2V1H21v26h-5.1L8.1 7.8V27H3z" fill="url(#xcat-netflix-gradient)"/><defs><linearGradient id="xcat-netflix-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6121d"/><stop offset="1" stop-color="#b1060e"/></linearGradient></defs></svg><span>NETFLIX</span></a>'+
-          '<a class="xcat-crunchyroll-link" href="https://www.crunchyroll.com/es" target="_blank" rel="noopener noreferrer" aria-label="Abrir Crunchyroll en una pestaña nueva"><span class="xcat-crunchyroll-mark" aria-hidden="true">C</span><span>CRUNCHYROLL</span></a>'+'<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
+          '<a class="xcat-crunchyroll-link" href="https://www.crunchyroll.com/es" target="_blank" rel="noopener noreferrer" aria-label="Abrir Crunchyroll en una pestaña nueva"><span class="xcat-crunchyroll-mark" aria-hidden="true">C</span><span>CRUNCHYROLL</span></a>'+'<span class="xcat-owner-pill">knmollpy</span><span id="xcat-private-iptv-action"></span>'+systemStatusMarkup()+
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
@@ -2670,7 +2679,7 @@ async function activateVideoFullscreen() {
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
-      if(event.target.id==="xcat-saved-iptv-file"){void importSavedIptvFile(event.target);return;}
+      if(event.target.id==="xcat-saved-iptv-file-header"){void importSavedIptvFile(event.target);return;}
       if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
@@ -3156,7 +3165,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
-      if(event.target.id==="xcat-saved-iptv-file"){void importSavedIptvFile(event.target);return;}
+      if(event.target.id==="xcat-saved-iptv-file-header"){void importSavedIptvFile(event.target);return;}
       if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;state.seriesEpisodeId="";renderDetail();return;}
       if(event.target.id==="xcat-series-episode"){state.seriesEpisodeId=event.target.value;return;}
