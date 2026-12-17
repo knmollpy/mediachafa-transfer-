@@ -939,7 +939,7 @@ function isSafeIptvServer(value) {
 function parseXtreamAccountUrl(value) {
   let source;
   try { source = new URL(value); } catch { return null; }
-  if (!isSafeIptvServer(source) || !/\/get\.php\/?$/i.test(source.pathname)) return null;
+  if (!["http:", "https:"].includes(source.protocol) || source.username || source.password || isBlockedIptvHost(source.hostname) || !/\/get\.php\/?$/i.test(source.pathname)) return null;
   const username = source.searchParams.get("username") || "";
   const password = source.searchParams.get("password") || "";
   const type = source.searchParams.get("type") || "";
