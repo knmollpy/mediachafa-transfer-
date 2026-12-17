@@ -907,6 +907,55 @@ function extractAftvDestination(html, baseUrl) {
   return null;
 }
 
+function isBlockedIptvHost(hostname) {
+  const host = String(hostname || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".internal") || host.endsWith(".test") || host.endsWith(".invalid") ||
+      host.endsWith(".example")) return true;
+  if (host.includes(":")) {
+    // IPv6 loopback, unspecified, unique-local, link-local and multicast ranges.
+    return host === "::" || host === "::1" || host.startsWith("fc") || host.startsWith("fd") ||
+      /^fe[89ab]/.test(host) || host.startsWith("ff") || host.startsWith("::ffff:");
+  }
+  const parts = host.split(".");
+  if (parts.length === 4 && parts.every(part => /^\d{1,3}$/.test(part) && Number(part) <= 255)) {
+    const [a,b] = parts.map(Number);
+    return a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+  }
+  return false;
+}
+function isSafeIptvServer(value) {
+  try {
+    const url = value instanceof URL ? value : new URL(String(value || ""));
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      !url.username && !url.password && !url.search && !url.hash &&
+      !isBlockedIptvHost(url.hostname);
+  } catch {
+    return false;
+  }
+}
+function parseXtreamAccountUrl(value) {
+  let source;
+  try { source = new URL(value); } catch { return null; }
+  if (!isSafeIptvServer(source) || !/\/get\.php\/?$/i.test(source.pathname)) return null;
+  const username = source.searchParams.get("username") || "";
+  const password = source.searchParams.get("password") || "";
+  const type = source.searchParams.get("type") || "";
+  if (!username || !password || (type && !["m3u_plus", "m3u", "m3u8"].includes(type))) return null;
+  const serverPath = source.pathname.replace(/\/get\.php\/?$/i, "").replace(/\/$/, "");
+  const server = source.origin + serverPath;
+  if (!isSafeIptvServer(server)) return null;
+  return {
+    server,
+    username,
+    password,
+    fingerprint: server.toLowerCase() + "\n" + username + "\n" + password,
+    hostname: source.hostname
+  };
+}
+
 export default {
   async fetch(request, env, ctx) {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
@@ -930,37 +979,61 @@ export default {
           if (!rawText.trim() || rawText.length > 2 * 1024 * 1024) {
             return json({ error: "El TXT está vacío o supera el límite de 2 MB." }, 413);
           }
+          const encryptedExisting = await env.GOOGLE_OAUTH_STORE.get(storeKey);
+          let existingAccounts = [];
+          if (encryptedExisting) {
+            try {
+              const decryptedExisting = await decryptGoogleToken(encryptedExisting, env);
+              const existingStore = decryptedExisting ? JSON.parse(decryptedExisting) : null;
+              existingAccounts = Array.isArray(existingStore?.accounts) ? existingStore.accounts : [];
+            } catch {
+              return json({ error: "No se pudo leer el catálogo privado anterior; no se modificó ni se reemplazó." }, 500);
+            }
+          }
+          const accounts = existingAccounts.slice(0, 500);
+          const unique = new Set(accounts.map(item =>
+            String(item.server || "").toLowerCase() + "\n" + String(item.username || "") + "\n" + String(item.password || "")
+          ));
           const candidates = rawText.match(/https?:\/\/[^\s"'<>]+/gi) || [];
-          const unique = new Set();
-          const accounts = [];
+          let duplicates = 0;
+          let rejected = 0;
+          let imported = 0;
           for (const candidate of candidates) {
             const clean = candidate.replace(/[),;\]}]+$/g, "");
-            let source;
-            try { source = new URL(clean); } catch { continue; }
-            if (source.protocol !== "http:" || source.hostname !== "qy95.ajfxwes.top" || source.port !== "8080" || source.pathname !== "/get.php") continue;
-            const username = source.searchParams.get("username") || "";
-            const password = source.searchParams.get("password") || "";
-            const type = source.searchParams.get("type") || "";
-            if (!username || !password || (type && !["m3u_plus", "m3u"].includes(type))) continue;
-            const fingerprint = source.origin + "\n" + username + "\n" + password;
-            if (unique.has(fingerprint)) continue;
-            unique.add(fingerprint);
+            const parsed = parseXtreamAccountUrl(clean);
+            if (!parsed) { rejected++; continue; }
+            if (unique.has(parsed.fingerprint)) { duplicates++; continue; }
+            if (accounts.length >= 500) break;
+            unique.add(parsed.fingerprint);
             const number = accounts.length + 1;
             accounts.push({
-              id: "iptv-" + String(number).padStart(3, "0"),
-              label: "Cuenta " + String(number).padStart(3, "0"),
-              server: source.origin,
-              username,
-              password,
+              id: "iptv-" + crypto.randomUUID(),
+              label: "Cuenta " + String(number).padStart(3, "0") + " · " + parsed.hostname,
+              server: parsed.server,
+              username: parsed.username,
+              password: parsed.password,
             });
-            if (accounts.length >= 500) break;
+            imported++;
           }
-          if (!accounts.length) return json({ error: "No se encontraron enlaces M3U válidos del proveedor esperado." }, 400);
-          const encrypted = await encryptGoogleToken(JSON.stringify({ version: 1, accounts, importedAt: new Date().toISOString() }), env);
-          await env.GOOGLE_OAUTH_STORE.put(storeKey, encrypted);
+          if (!imported && !duplicates) {
+            return json({
+              error: "No se encontró ningún enlace Xtream válido. El TXT debe incluir URL de servidor/get.php?username=…&password=… usando HTTP o HTTPS.",
+              rejected
+            }, 400);
+          }
+          if (imported) {
+            const encrypted = await encryptGoogleToken(JSON.stringify({
+              version: 1, accounts, importedAt: new Date().toISOString()
+            }), env);
+            await env.GOOGLE_OAUTH_STORE.put(storeKey, encrypted);
+          }
           return json({
             ok: true,
-            imported: accounts.length,
+            imported,
+            added: imported,
+            duplicates,
+            rejected,
+            total: accounts.length,
             accounts: accounts.map(item => ({ id: item.id, label: item.label })),
           });
         }
@@ -982,7 +1055,11 @@ export default {
         const accounts = Array.isArray(accountStore?.accounts) ? accountStore.accounts : [];
         if (!accounts.length) return json({ error: "El catálogo IPTV privado está vacío." }, 404);
         if (url.pathname === "/xupertv/accounts") {
-          return json({ accounts: accounts.map(item => ({ id: String(item.id || ""), label: String(item.label || "Cuenta") })) });
+          return json({
+            accounts: accounts.map(item => ({ id: String(item.id || ""), label: String(item.label || "Cuenta") })),
+            total: accounts.length,
+            importedAt: accountStore?.importedAt || null,
+          });
         }
         const accountId = String(url.searchParams.get("account") || "");
         const account = accounts.find(item => String(item.id) === accountId);
@@ -990,10 +1067,10 @@ export default {
         let server;
         try { server = new URL(String(account.server || "")); }
         catch { return json({ error: "La dirección del proveedor no es válida." }, 400); }
-        if (server.protocol !== "http:" || server.hostname !== "qy95.ajfxwes.top" || server.port !== "8080") {
-          return json({ error: "El proveedor guardado no coincide con el servidor autorizado." }, 400);
+        if (!isSafeIptvServer(server)) {
+          return json({ error: "El servidor guardado no es una dirección pública HTTP o HTTPS válida." }, 400);
         }
-        const playlistUrl = new URL("/get.php", server);
+        const playlistUrl = new URL("get.php", server.href.replace(/\/?$/, "/"));
         playlistUrl.searchParams.set("username", String(account.username || ""));
         playlistUrl.searchParams.set("password", String(account.password || ""));
         playlistUrl.searchParams.set("type", "m3u_plus");
