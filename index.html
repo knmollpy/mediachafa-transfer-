@@ -320,7 +320,7 @@
     @media(max-width:700px){.media-nftoken-panel{padding:13px}.media-nftoken-head{align-items:flex-start;flex-direction:column}.media-nftoken-head .add-btn{width:100%;text-align:center}.media-nftoken-grid{grid-template-columns:1fr}.media-nftoken-actions{flex-direction:column;align-items:stretch}.media-nftoken-actions button{width:100%}}
 </style>
   <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=70-iptv-header-result">
-  <link rel="stylesheet" href="/app-source/kantflix/kantflix.css?v=20261217-2">
+  <link rel="stylesheet" href="/app-source/kantflix/kantflix.css?v=20261217-3">
 </head>
 <body>
   <section id="login" class="login-screen">
@@ -1565,6 +1565,7 @@ async function loadGoogleDriveStatus() {
       $('#beta-tab').classList.toggle('active',betaActive);
       $('#dm-panel').classList.toggle('hidden',view!=='dm'); $('#dm-tab').classList.toggle('active',view==='dm'); $('#dm-top-button').classList.toggle('active',view==='dm');
     }
+    window.switchView = switchView;
     $('#files-tab').onclick=()=>switchView('files');
     $('#links-tab').onclick=()=>switchView('links');
     $('#ps4-tab').onclick=()=>{switchView('ps4');if((!memberMode||accountPermissions.can_view_ps4_games)&&Date.now()-ps4LoadedAt>120000)void loadPs4Catalog();};
@@ -2583,7 +2584,7 @@ async function loadGoogleDriveStatus() {
   <script id="xuper-hls-preload" src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js" defer crossorigin="anonymous"></script>
   <script src="/app-source/xupertv/tv.js?v=19" defer></script>
   <script src="/app-source/xupertv/catalog.js?v=109-iptv-header-result-final" defer></script>
-  <script src="/app-source/kantflix/kantflix.js?v=20261217-2" defer></script>
+  <script src="/app-source/kantflix/kantflix.js?v=20261217-3" defer></script>
   <style id="mobile-fit">
     /* Ajuste para celulares y tablets: nada debe ser más ancho que la pantalla. */
     @media(max-width:860px){
