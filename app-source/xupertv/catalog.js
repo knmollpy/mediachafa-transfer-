@@ -2957,6 +2957,15 @@ async function activateVideoFullscreen() {
         if (requestId !== state.detailRequestId) return;
         if (!data || !data.slug) throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail = Object.assign({}, item, data, {type:"movie", pelisflixSlug:item.pelisflixSlug});
+      } else if (item.providerData && item.providerData.providerType === "saved-xtream") {
+        const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
+        if(requestId!==state.detailRequestId)return;
+        if(item.type==="series"){
+          state.seriesInfo=data||null;state.detail=enrichDetail(item,data&&data.info||{});
+        }else{
+          state.detail=enrichDetail(item,Object.assign({},data&&data.info||{},data&&data.movie_data||{}));
+          state.detail.movieData=data&&data.movie_data||item.providerData;
+        }
       } else if (item.source === "Tu servidor" && state.xtream && item.providerData) {
         if (item.type === "series") {
           const data = await xtreamGet("get_series_info", {series_id:item.providerData.providerId});
@@ -3053,6 +3062,13 @@ async function activateVideoFullscreen() {
     state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U",currentPlaybackOptions());
+    if(item.providerData.providerType==="saved-xtream") {
+      const info=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:"movie",id:item.providerData.providerId});
+      const meta=Object.assign({},info&&info.movie_data||{},info&&info.info||{});
+      const ext=String(meta.container_extension||item.providerData.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+      const ticket=await savedIptvRequest("/ticket",{account:item.providerData.accountId,type:"movie",id:item.providerData.providerId,ext});
+      return startPlayback(ticket.url,item.title,"Película",currentPlaybackOptions());
+    }
     if(item.providerData.providerType==="movie") {
       const data=await xtreamGet("get_vod_info",{vod_id:item.providerData.providerId});
       const info=Object.assign({},data&&data.movie_data||{},data&&data.info||{});
@@ -3067,7 +3083,13 @@ async function activateVideoFullscreen() {
     return list.find(x=>x.providerData&&norm(x.title)===norm(item.title))||null;
   }
   async function playEpisode(series,episode) {
-    if(!state.xtream||!episode||!episode.id)return;
+    if(!episode||!episode.id)return;
+    if(series&&series.providerData&&series.providerData.providerType==="saved-xtream"){
+      const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+      const ticket=await savedIptvRequest("/ticket",{account:series.providerData.accountId,type:"series",id:episode.id,ext});
+      return startPlayback(ticket.url,series.title+" · "+(episode.title||"Episodio"),"Serie",currentPlaybackOptions());
+    }
+    if(!state.xtream)return;
     state.livePlaying=null;
     const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
     return startPlayback(state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext,
@@ -3076,6 +3098,13 @@ async function activateVideoFullscreen() {
   async function playLive(channel) {
     if(!channel)return;
     if(channel.channelId)return startYoutubeChannelPlayback(channel);
+    if(channel.sourceType==="saved-xtream"&&channel.providerData){
+      const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
+      const ticket=await savedIptvRequest("/ticket",{account:channel.providerData.accountId,type:"live",id:channel.providerData.providerId,ext});
+      state.livePlaying=channel;state.playerVisible=true;state.sourceLabel=channel.sourceLabel||"Catálogo privado";
+      updatePlayerPresentation(channel.title,channel.group,true);
+      return startPlayback(ticket.url,channel.title,channel.group);
+    }
     if(channel.sourceType==="xtream"&&state.xtream) {
       const id=channel.providerData.stream_id;
       const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
