@@ -1106,7 +1106,9 @@ export default {
         if (url.pathname === "/xupertv/catalog") {
           if (request.method !== "GET") return json({error:"Método no permitido."},405);
           const force = url.searchParams.get("refresh") === "1";
-          const rows = await xtreamPool(accounts, 4, async account => {
+          const offset = Math.max(0, Math.min(accounts.length, Number(url.searchParams.get("offset") || 0)));
+          const batch = accounts.slice(offset, offset + 4);
+          const rows = await xtreamPool(batch, 4, async account => {
             if (!account?.id || !isSafeIptvServer(account.server)) throw new Error("Servidor no válido");
             const key = "xuper-iptv-catalog:v1:" + String(account.id);
             if (!force) {
@@ -1131,7 +1133,7 @@ export default {
           });
           const good=rows.filter(x=>x&&!x.error);
           const flat=k=>good.flatMap(c=>(c[k]||[]).map(x=>({...x,accountId:c.accountId,accountLabel:c.label})));
-          return json({totalAccounts:accounts.length,successfulAccounts:good.length,failedAccounts:rows.length-good.length,
+          return json({totalAccounts:accounts.length,offset,nextOffset:offset+batch.length<accounts.length?offset+batch.length:null,successfulAccounts:good.length,failedAccounts:rows.length-good.length,
             movies:flat("movies"),series:flat("series"),live:flat("live"),
             categories:{movies:flat("movieCategories"),series:flat("seriesCategories"),live:flat("liveCategories")}},
             200,{"Cache-Control":"private, no-store"});
