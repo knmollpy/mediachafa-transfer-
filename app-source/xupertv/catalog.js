@@ -2028,7 +2028,18 @@
 
   function renderSavedIptvHeaderAction() {
     if(!state.savedIptvOwner)return "";
+    const summary=String(state.savedIptvStatus||"");
+    const added=summary.match(/se añadieron\s+(\d+)\s+cuentas nuevas/i);
+    const isImportSuccess=/^Importación correcta:/i.test(summary);
+    const isImportError=/^(?:No se pudo importar|No se importó|Error al consultar)/i.test(summary);
+    const result=isImportSuccess
+      ? '<span class="xcat-private-iptv-result" title="'+esc(summary)+'" aria-label="'+esc(summary)+'">'+
+          (added?"+ "+added[1]:"OK")+'</span>'
+      : (isImportError
+          ? '<span class="xcat-private-iptv-result is-error" title="'+esc(summary)+'" aria-label="'+esc(summary)+'">!</span>'
+          : "");
     return '<label class="xcat-private-iptv-action" for="xcat-saved-iptv-file-header" title="Importar catálogo privado desde TXT" aria-label="Importar catálogo privado desde TXT">TXT</label>'+
+      result+
       '<input id="xcat-saved-iptv-file-header" type="file" accept=".txt,.m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" '+(state.savedIptvBusy?"disabled":"")+' hidden>';
   }
   function syncSavedIptvHeaderAction() {
