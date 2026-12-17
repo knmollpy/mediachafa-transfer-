@@ -9,7 +9,7 @@
   const CINEMETA = "https://v3-cinemeta.strem.io";
   const ACCOUNT_NOTES_API = "https://mediachafa-storage.nxmollpy.workers.dev/accounts";
   const XUPER_IPTV_API = "https://mediachafa-storage.nxmollpy.workers.dev/xupertv";
-  // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de Xuper TV.
+  // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de ZenPlay.
   const ARGENTINA_CHANNELS = [
     {id:"tv-publica",title:"Televisión Pública",group:"Aire · YouTube oficial",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP"},
     {id:"canal26",title:"Canal 26",group:"Noticias · YouTube oficial",channelId:"UCrpMfcQNog595v5gAS-oUsQ",poster:"https://www.google.com/s2/favicons?domain=canal26.com&sz=128",code:"26"},
@@ -610,7 +610,7 @@
     try {
       if (window.mediaChafaTV && typeof window.mediaChafaTV.stop === "function") await window.mediaChafaTV.stop();
       const frame = root.querySelector(".xcat-player-frame");
-      if (!frame) throw new Error("No se encontró el reproductor central de Xuper TV.");
+      if (!frame) throw new Error("No se encontró el reproductor central de ZenPlay.");
       const title = (episode && episode.title) || item.title;
       const lines = String(stream.name || "").split(String.fromCharCode(10)).map(part => part.trim()).filter(Boolean);
       const serverName = lines.length > 1 ? lines[1] : (lines[0] || "Servidor anime");
@@ -627,7 +627,7 @@
       const fullscreenButton = getFullscreenOverlayButton(frame);
       frame.replaceChildren(iframe, fullscreenButton);
       syncFullscreenButton();
-      setStatus("Abriendo " + serverName + " dentro del reproductor de Xuper TV.");
+      setStatus("Abriendo " + serverName + " dentro del reproductor de ZenPlay.");
       return true;
     } catch (error) {
       setStatus(error && error.message ? error.message : "No se pudo abrir el reproductor integrado.");
@@ -1106,7 +1106,7 @@
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="free"){
       const freeItems=getItems("free");
-      return '<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de Xuper TV</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
+      return '<section class="xcat-free-in-app"><div class="xcat-row-head"><div><span class="xcat-kicker">REPRODUCCIÓN INTEGRADA</span><h3>Películas y videos gratuitos dentro de ZenPlay</h3><small>'+freeItems.length+' títulos disponibles</small></div></div>'+renderGrid(freeItems)+'</section>';
     }
     if(state.screen==="home"){
       const movies=mergeItems("movie").concat(state.licensedMovieItems);
@@ -1188,7 +1188,7 @@
     }
   }
 
-  // Xuper TV solo muestra señales HLS que el reproductor web puede abrir
+  // ZenPlay solo muestra señales HLS que el reproductor web puede abrir
   // mediante el proxy de MediaChafa. Se descartan páginas web, RTMP, TS suelto
   // y hosts sin soporte CORS/proxy conocido.
   function isPlayableHlsUrl(value) {
@@ -1336,7 +1336,7 @@
     iframe.allow="autoplay; picture-in-picture; encrypted-media";iframe.removeAttribute("allowfullscreen");
     iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";iframe.className="xcat-official-embed";
     frame.replaceChildren(iframe);
-    setStatus("Abriendo el reproductor de "+item.server+" dentro de Xuper TV.");
+    setStatus("Abriendo el reproductor de "+item.server+" dentro de ZenPlay.");
   }
   function renderCloudStreamPage() {
     const all=cloudCatalogItems();
@@ -1876,7 +1876,7 @@
         state.iptvLoading=false;
         state.iptvInitialized=true;
         updateChannelRail();
-        // El primer canal solo se inicia en la carga inicial de Xuper TV, nunca al cambiar de región.
+        // El primer canal solo se inicia en la carga inicial de ZenPlay, nunca al cambiar de región.
         if(autoPlayFirst&&state.screen==="live"&&!state.livePlaying&&!state.playerVisible){
           const first=state.m3uLive[0]||ARGENTINA_CHANNELS[0];
           if(first)void playLive(first);
@@ -2048,15 +2048,15 @@
       video.controls=true;video.playsInline=true;video.setAttribute("webkit-playsinline","");
       video.preload="metadata";video.setAttribute("controlslist","nodownload");
       const idle=document.createElement("div");idle.className="xcat-tv-idle";
-      idle.innerHTML='<div class="xcat-loading-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>Xuper TV</strong><small>Elegí un canal o una película.</small>';
+      idle.innerHTML='<div class="xcat-loading-orbit" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong>ZenPlay</strong><small>Elegí un canal o una película.</small>';
       const fullscreenButton=getFullscreenOverlayButton(frame);
       frame.replaceChildren(video,idle,fullscreenButton);
     }
     const player=$("xcat-player");if(player){player.classList.remove("is-playing");player.classList.add("is-idle");}
     const title=$("xcat-player-title");if(title)title.textContent="Elegí un canal";
-    const now=$("xt-now-title");if(now)now.textContent="Xuper TV";
+    const now=$("xt-now-title");if(now)now.textContent="ZenPlay";
     const sub=$("xt-now-subtitle");if(sub)sub.textContent="TV en vivo · Películas · Series";
-    const kicker=root.querySelector(".xcat-player-heading .xcat-kicker");if(kicker)kicker.textContent="XUPER TV";
+    const kicker=root.querySelector(".xcat-player-heading .xcat-kicker");if(kicker)kicker.textContent="ZENPLAY";
     const close=root.querySelector("[data-close-player]");if(close)close.hidden=true;
     const stopChannelButton=root.querySelector("[data-stop-channel]");if(stopChannelButton)stopChannelButton.disabled=true;
     const content=$("xcat-content");if(content)content.hidden=false;
@@ -2064,7 +2064,7 @@
     const tracks=$("xcat-track-controls");if(tracks){tracks.hidden=true;tracks.replaceChildren();}
     const link=root.querySelector(".xcat-player-official-link");if(link)link.remove();
     syncChannelSelection();
-    setStatus("Reproducción detenida. Seguís en Xuper TV.");
+    setStatus("Reproducción detenida. Seguís en ZenPlay.");
     if(hadGuard&&!fromHistory){try{if(history.state&&history.state.xuperTvInline)history.back();}catch{}}
   }
 
@@ -2150,7 +2150,7 @@
       ["cloudstream","⌕","EXPLORAR","BIBLIOTECA"],
       ["accounts","▤","CUENTAS","BIBLIOTECA"]
     ];
-    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",search:"RESULTADOS"}[state.screen]||"XUPER TV";
+    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",music:"MÚSICA","3d":"3D",uhd:"UHD",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",search:"RESULTADOS"}[state.screen]||"ZENPLAY";
     let currentGroup="";
     const nav=tabs.map(t=>{
       const label=t[3]!==currentGroup?'<div class="xcat-nav-group-label">'+t[3]+'</div>':"";
@@ -2158,8 +2158,8 @@
       return label+'<button type="button" data-go-screen="'+t[0]+'" class="'+(state.screen===t[0]?"active":"")+'"><span>'+t[1]+'</span><strong>'+t[2]+'</strong></button>';
     }).join("");
     root.innerHTML='<div class="xcat-tv-layout" data-screen="'+esc(state.screen)+'">'+
-      '<aside class="xcat-sidebar" aria-label="Navegación Xuper TV">'+
-        '<div class="xcat-brand-tv"><div class="xcat-brand-mark">X</div><div><strong>XUPER</strong><small>MEDIA CHAFA</small></div></div>'+
+      '<aside class="xcat-sidebar" aria-label="Navegación ZenPlay">'+
+        '<div class="xcat-brand-tv"><div class="xcat-brand-mark">Z</div><div><strong>ZENPLAY</strong><small>MEDIA CHAFA</small></div></div>'+
         '<nav class="xcat-side-nav" aria-label="Secciones">'+nav+'</nav>'+
         '<div class="xcat-sidebar-bottom"><small>knmollpy · MEDIA CHAFA</small></div>'+
       '</aside>'+
@@ -2413,13 +2413,13 @@
     embed.searchParams.set("autoplay","1");embed.searchParams.set("playsinline","1");embed.searchParams.set("controls","1");
     embed.searchParams.set("rel","0");embed.searchParams.set("hl","es");embed.searchParams.set("cc_lang_pref","es");
     embed.searchParams.set("enablejsapi","1");embed.searchParams.set("origin",location.origin);
-    // Desactivar el fullscreen nativo de YouTube: abre su propio reproductor vertical fuera de Xuper TV.
+    // Desactivar el fullscreen nativo de YouTube: abre su propio reproductor vertical fuera de ZenPlay.
     embed.searchParams.set("fs","0");
     iframe.src=embed.href;
     iframe.allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
     iframe.removeAttribute("allowfullscreen");iframe.referrerPolicy="strict-origin-when-cross-origin";iframe.loading="eager";
     iframe.className="xcat-official-embed";
-    // No reemplazar el control propio de Xuper TV: debe quedar encima del iframe.
+    // No reemplazar el control propio de ZenPlay: debe quedar encima del iframe.
     const fullscreenButton=getFullscreenOverlayButton(frame);
     frame.replaceChildren(iframe,fullscreenButton);
     syncFullscreenButton();
@@ -2483,8 +2483,8 @@
     const videoActive=Boolean(state.videoFullscreen||root.classList.contains("is-video-fullscreen"));
     if(videoButton){
       videoButton.textContent=videoActive?"⤢":"⛶";
-      videoButton.title=videoActive?"Volver a Xuper TV":"Ampliar video";
-      videoButton.setAttribute("aria-label",videoActive?"Volver a la interfaz de Xuper TV":"Ampliar video a pantalla completa");
+      videoButton.title=videoActive?"Volver a ZenPlay":"Ampliar video";
+      videoButton.setAttribute("aria-label",videoActive?"Volver a la interfaz de ZenPlay":"Ampliar video a pantalla completa");
       videoButton.setAttribute("aria-pressed",String(videoActive));
     }
     const immersiveActive=Boolean(state.videoFullscreen||root.classList.contains("is-video-fullscreen"));
@@ -2495,7 +2495,7 @@
       exitButton.type="button";
       exitButton.setAttribute("data-exit-video-fullscreen","");
       exitButton.textContent="×";
-      exitButton.title="Volver a la interfaz de Xuper TV";
+      exitButton.title="Volver a la interfaz de ZenPlay";
       exitButton.setAttribute("aria-label","Salir de pantalla completa del video");
       exitButton.setAttribute("data-exit-video-fullscreen","");
       // Acción propia del control: funciona también con el toque físico en móviles.
@@ -2532,7 +2532,7 @@
         try{await root.requestFullscreen({navigationUI:"hide"});}
         catch(_error){await root.requestFullscreen();}
       }catch(_error){
-        // Fallback CSS: la interfaz sigue dentro de Xuper TV aunque el navegador no habilite Fullscreen API.
+        // Fallback CSS: la interfaz sigue dentro de ZenPlay aunque el navegador no habilite Fullscreen API.
       }
     }
     let orientationLocked=false;
@@ -2681,7 +2681,7 @@ async function activateVideoFullscreen() {
     iframe.allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share";
     iframe.removeAttribute("allowfullscreen");iframe.referrerPolicy="strict-origin-when-cross-origin";
     iframe.loading="eager";iframe.className="xcat-official-embed";
-    // Conservar el control de pantalla completa horizontal de Xuper TV.
+    // Conservar el control de pantalla completa horizontal de ZenPlay.
     const fullscreenButton=getFullscreenOverlayButton(frame);
     frame.replaceChildren(iframe,fullscreenButton);
     syncFullscreenButton();
@@ -3130,7 +3130,7 @@ async function activateVideoFullscreen() {
   }
   async function startPlayback(url,title,group,playerOptions) {
     state.detail=null;state.detailFullscreenOwned=false;state.detailBusy=false;state.detailError="";state.seriesInfo=null;state.season="";
-    updatePlayerPresentation(title,(group||"")+" · "+(state.sourceLabel||"Xuper TV"),Boolean(state.livePlaying));
+    updatePlayerPresentation(title,(group||"")+" · "+(state.sourceLabel||"ZenPlay"),Boolean(state.livePlaying));
     const video=ensureVideoElement();if(!video)return setStatus("No se encontró el reproductor central.");
     if(!window.mediaChafaTV||!window.mediaChafaTV.playUrl)return setStatus("El reproductor todavía no está disponible.");
     try{
@@ -3261,7 +3261,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       }
       if(button.hasAttribute("data-detail-share")){
         const item=state.detail;if(!item)return;
-        const shareData={title:item.title,text:"Mirá "+item.title+" en MediaChafa Xuper TV.",url:location.href};
+        const shareData={title:item.title,text:"Mirá "+item.title+" en MediaChafa ZenPlay.",url:location.href};
         if(navigator.share)void navigator.share(shareData).catch(()=>{});
         else if(navigator.clipboard&&navigator.clipboard.writeText)void navigator.clipboard.writeText(shareData.text+" "+shareData.url).then(()=>setStatus("Enlace de la ficha copiado."));
         else setStatus("Este navegador no permite compartir desde la ficha.");
@@ -3470,11 +3470,11 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
 
     panel.innerHTML =
       '<div class="xcat-detail-top"><button class="xcat-back" type="button" data-detail-back>← Catálogo</button>' +
-      '<span class="xcat-detail-top-label">KNMOLLPY · XUPER TV</span>' +
+      '<span class="xcat-detail-top-label">KNMOLLPY · ZENPLAY</span>' +
       '<button class="xcat-icon-button xcat-detail-close" type="button" data-detail-close aria-label="Cerrar ficha">×</button></div>' +
       '<section class="xcat-detail-layout">' +
         '<div class="xcat-detail-hero">' +
-          (bg ? '<img class="xcat-detail-backdrop" src="' + esc(bg) + '" alt="" referrerpolicy="no-referrer">' : '<div class="xcat-detail-no-image">XUPER TV</div>') +
+          (bg ? '<img class="xcat-detail-backdrop" src="' + esc(bg) + '" alt="" referrerpolicy="no-referrer">' : '<div class="xcat-detail-no-image">ZENPLAY</div>') +
           '<div class="xcat-detail-gradient"></div><span class="xcat-detail-image-tag">' +
           (item.category==="anime" ? "ANIME" : (isSeries || item.animeProvider ? "SERIE / ANIME" : "PELÍCULA")) + '</span></div>' +
         '<section class="xcat-detail-side' + (item.animeProvider ? ' xcat-anime-detail' : '') + '">' +
