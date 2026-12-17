@@ -1663,7 +1663,27 @@
     state.savedIptvStatus="Cargando películas, series y canales de todas las cuentas privadas…";
     updateChannelRail();
     try{
-      const data=await savedIptvRequest("/catalog",force?{refresh:1}:{});
+      let offset=0;
+      const data={movies:[],series:[],live:[],categories:{movies:[],series:[],live:[]},successfulAccounts:0,failedAccounts:0,totalAccounts:state.savedIptvAccounts.length};
+      do{
+        const page=await savedIptvRequest("/catalog",{offset,refresh:force?1:0});
+        data.movies.push(...(page.movies||[]));data.series.push(...(page.series||[]));data.live.push(...(page.live||[]));
+        data.categories.movies.push(...(page.categories&&page.categories.movies||[]));
+        data.categories.series.push(...(page.categories&&page.categories.series||[]));
+        data.categories.live.push(...(page.categories&&page.categories.live||[]));
+        data.successfulAccounts+=Number(page.successfulAccounts||0);data.failedAccounts+=Number(page.failedAccounts||0);
+        data.totalAccounts=Number(page.totalAccounts||data.totalAccounts);
+        offset=page.nextOffset===null||page.nextOffset===undefined?null:Number(page.nextOffset);
+        if(offset!==null){state.savedIptvStatus="Cargando catálogo Xtream… "+Math.min(offset,data.totalAccounts)+" de "+data.totalAccounts+" cuentas.";updateChannelRail();}
+        force=false;
+      }while(offset!==null);
+      const categoryMap=(categories)=>new Map((categories||[]).map(c=>[String(c.accountId)+":"+String(c.category_id),String(c.category_name||"")]));
+      const decorate=(items,categories)=>{const names=categoryMap(categories);return (items||[]).map(raw=>Object.assign({},raw,{
+        category_name:raw.category_name||names.get(String(raw.accountId)+":"+String(raw.category_id))||raw.accountLabel||"Sin categoría"
+      }));};
+      data.movies=decorate(data.movies,data.categories.movies);
+      data.series=decorate(data.series,data.categories.series);
+      data.live=decorate(data.live,data.categories.live);
       const mapItems=(items,type)=>items.map(raw=>{
         const item=fromXtream(raw,type);
         if(!item)return null;
