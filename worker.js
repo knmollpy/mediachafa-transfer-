@@ -982,7 +982,34 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
     const url = new URL(request.url);
     try {
-      const xuperIptvRoute = ["/xupertv/accounts","/xupertv/playlist","/xupertv/catalog","/xupertv/detail","/xupertv/stream"].includes(url.pathname);
+
+      if (url.pathname === "/xupertv/stream" && request.method === "GET") {
+        const ticket=String(url.searchParams.get("ticket")||"");
+        if(!/^[0-9a-f-]{60,80}$/i.test(ticket)) return json({error:"Enlace de reproducción inválido o vencido."},403);
+        const payload=await env.GOOGLE_OAUTH_STORE?.get("xuper-iptv-ticket:"+ticket,"json");
+        if(!payload) return json({error:"El enlace de reproducción venció."},410);
+        const encrypted=await env.GOOGLE_OAUTH_STORE.get("xuper-iptv-accounts:v1");
+        if(!encrypted) return json({error:"No hay cuentas privadas guardadas."},404);
+        const decoded=await decryptGoogleToken(encrypted,env);
+        const stored=decoded?JSON.parse(decoded):null;
+        const account=(Array.isArray(stored?.accounts)?stored.accounts:[]).find(x=>String(x.id)===String(payload.accountId));
+        if(!account||!isSafeIptvServer(account.server)) return json({error:"La cuenta privada ya no está disponible."},404);
+        if(!["movie","series","live"].includes(payload.type)||!/^\d{1,20}$/.test(String(payload.id||""))) return json({error:"Solicitud de reproducción inválida."},400);
+        const folder=payload.type==="movie"?"movie":payload.type==="series"?"series":"live";
+        const ext=String(payload.ext||"mp4").replace(/[^a-z0-9]/gi,"").slice(0,8)||"mp4";
+        const target=new URL(folder+"/"+encodeURIComponent(account.username)+"/"+encodeURIComponent(account.password)+"/"+encodeURIComponent(String(payload.id))+"."+ext,String(account.server).replace(/\/+$/,"")+"/");
+        const h=new Headers({Accept:request.headers.get("Accept")||"*/*"});
+        if(request.headers.get("Range"))h.set("Range",request.headers.get("Range"));
+        let upstream;
+        try{upstream=await fetchWithTimeout(target.href,{headers:h,redirect:"error"},30000);}
+        catch{return json({error:"El proveedor no pudo abrir este contenido."},502);}
+        if(!upstream.ok&&upstream.status!==206)return json({error:"El proveedor respondió HTTP "+upstream.status+"."},502);
+        const headers=new Headers(corsHeaders);
+        for(const k of ["Content-Type","Content-Length","Content-Range","Accept-Ranges","Last-Modified"])if(upstream.headers.get(k))headers.set(k,upstream.headers.get(k));
+        headers.set("Cache-Control","private, no-store");
+        return new Response(upstream.body,{status:upstream.status,headers});
+      }
+      const xuperIptvRoute = ["/xupertv/accounts","/xupertv/playlist","/xupertv/catalog","/xupertv/detail","/xupertv/ticket"].includes(url.pathname);
       if (xuperIptvRoute) {
         const session = await getUser(request, env);
         if (!session || !session.user?.id || session.user.is_anonymous) {
@@ -1109,7 +1136,7 @@ export default {
             categories:{movies:flat("movieCategories"),series:flat("seriesCategories"),live:flat("liveCategories")}},
             200,{"Cache-Control":"private, no-store"});
         }
-        if (url.pathname === "/xupertv/detail" || url.pathname === "/xupertv/stream") {
+        if (url.pathname === "/xupertv/detail" || url.pathname === "/xupertv/ticket") {
           if (request.method !== "GET") return json({error:"Método no permitido."},405);
           const aid=String(url.searchParams.get("account")||"");
           const account=accounts.find(x=>String(x.id)===aid);
@@ -1121,6 +1148,14 @@ export default {
             if (type!=="movie"&&type!=="series") return json({error:"Tipo inválido."},400);
             return json(await xtreamAction(account,type==="series"?"get_series_info":"get_vod_info",
               type==="series"?{series_id:id}:{vod_id:id}),200,{"Cache-Control":"private, no-store"});
+          }
+
+          if (url.pathname === "/xupertv/ticket") {
+            if (!["movie","series","live"].includes(type)) return json({error:"Tipo de reproducción inválido."},400);
+            const ext=String(url.searchParams.get("ext")||(type==="live"?"ts":"mp4")).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"mp4";
+            const ticket=crypto.randomUUID()+crypto.randomUUID().replace(/-/g,"");
+            await env.GOOGLE_OAUTH_STORE.put("xuper-iptv-ticket:"+ticket,JSON.stringify({accountId:String(account.id),type,id,ext}),{expirationTtl:900});
+            return json({url:"https://mediachafa-storage.nxmollpy.workers.dev/xupertv/stream?ticket="+encodeURIComponent(ticket)});
           }
           if (!["movie","series","live"].includes(type)) return json({error:"Tipo inválido."},400);
           const ext=String(url.searchParams.get("ext")||(type==="live"?"ts":"mp4")).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"mp4";
