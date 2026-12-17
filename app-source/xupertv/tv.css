@@ -276,6 +276,12 @@
 .xcat-channel-head small{color:#7f9fbe;font-size:9px}
 .xcat-live-dot{width:8px;height:8px;border-radius:50%;background:#ff646c;box-shadow:0 0 12px rgba(255,90,100,.65)}
 .xcat-channel-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 12px 12px}
+.xcat-channel-tools select{
+  grid-column:1/-1;min-width:0;width:100%;min-height:38px;padding:7px 10px;
+  border:1px solid rgba(94,166,236,.3);border-radius:8px;
+  background:#0b1a30;color:#dceeff;font-size:12px;font-weight:700
+}
+.xcat-channel-tools select option{background:#0b1a30;color:#eaf4ff}
 .xcat-channel-tools button{
   min-height:33px;padding:6px 5px;border:1px solid rgba(94,166,236,.22);border-radius:7px;
   background:rgba(17,66,119,.26);color:#9ed2ff;font-size:8px;font-weight:800;cursor:pointer
