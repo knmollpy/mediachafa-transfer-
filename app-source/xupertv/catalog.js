@@ -715,7 +715,7 @@
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
-    savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",
+    savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamSelectedIndex:-1,animeStreamAbortController:null,animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
@@ -1635,6 +1635,7 @@
       state.savedIptvStatus=state.savedIptvAccounts.length
         ?"Catálogo privado guardado: "+state.savedIptvAccounts.length+" cuentas. Elegí una para cargar sus canales."
         :"El almacenamiento respondió, pero no contiene cuentas privadas.";
+      if(state.savedIptvAccounts.length)void loadSavedXtreamCatalog(false);
     }catch(error){
       state.savedIptvAccounts=[];
       state.savedIptvVisible=false;
@@ -1644,6 +1645,60 @@
       updateChannelRail();
     }
   }
+
+  async function savedIptvRequest(path, params, options) {
+    const token=await accountAuthToken();
+    const url=new URL(XUPER_IPTV_API+path);
+    Object.entries(params||{}).forEach(([key,value])=>url.searchParams.set(key,String(value)));
+    const response=await fetch(url.href,Object.assign({
+      method:"GET",headers:{Authorization:"Bearer "+token},credentials:"omit",cache:"no-store"
+    },options||{}));
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||"No se pudo consultar el catálogo privado.");
+    return data;
+  }
+  async function loadSavedXtreamCatalog(force) {
+    if(!state.savedIptvOwner||state.savedIptvCatalogBusy)return;
+    state.savedIptvCatalogBusy=true;
+    state.savedIptvStatus="Cargando películas, series y canales de todas las cuentas privadas…";
+    updateChannelRail();
+    try{
+      const data=await savedIptvRequest("/catalog",force?{refresh:1}:{});
+      const mapItems=(items,type)=>items.map(raw=>{
+        const item=fromXtream(raw,type);
+        if(!item)return null;
+        const accountId=String(raw.accountId||"");
+        const providerId=String(type==="series"?(raw.series_id||raw.id):(raw.stream_id||raw.id));
+        item.id="saved:"+accountId+":"+type+":"+providerId;
+        item.source="Tu servidor";
+        item.sourceName=String(raw.accountLabel||"Cuenta privada");
+        item.providerData=Object.assign({},raw,{providerType:"saved-xtream",providerId,accountId});
+        return item;
+      }).filter(Boolean);
+      state.providerMovies=mapItems(Array.isArray(data.movies)?data.movies:[],"movie");
+      state.providerSeries=mapItems(Array.isArray(data.series)?data.series:[],"series");
+      state.providerLive=(Array.isArray(data.live)?data.live:[]).map(raw=>({
+        id:"saved-live:"+String(raw.accountId)+":"+String(raw.stream_id||raw.id),
+        title:String(raw.name||"Canal"),poster:safeHttp(raw.stream_icon),
+        group:String(raw.category_name||raw.accountLabel||"TV en vivo"),
+        providerData:Object.assign({},raw,{providerType:"saved-xtream",providerId:String(raw.stream_id||raw.id),accountId:String(raw.accountId||"")}),
+        sourceType:"saved-xtream",sourceLabel:String(raw.accountLabel||"Cuenta privada")
+      }));
+      state.savedIptvCatalogReady=true;
+      state.sourceLabel="Catálogo privado · "+Number(data.successfulAccounts||0)+" cuentas";
+      state.savedIptvStatus="Catálogo listo: "+state.providerMovies.length+" películas, "+state.providerSeries.length+" series y "+state.providerLive.length+" canales. "+
+        Number(data.failedAccounts||0)+" cuentas sin respuesta.";
+      renderContentOnly();
+      setStatus(state.savedIptvStatus);
+    }catch(error){
+      state.savedIptvStatus="No se pudo cargar el catálogo Xtream: "+(error.message||"error de conexión.");
+      setStatus(state.savedIptvStatus);
+    }finally{
+      state.savedIptvCatalogBusy=false;
+      updateChannelRail();
+    }
+  }
+
   async function importSavedIptvFile(input) {
     const file=input.files&&input.files[0];
     input.value="";
@@ -1681,6 +1736,8 @@
       state.savedIptvSelected="";
       state.savedIptvSelectedLabel="";
       state.savedIptvGroup="all";
+      state.savedIptvCatalogReady=false;
+      void loadSavedXtreamCatalog(true);
       const added=Number(data.imported??data.added??0);
       const duplicates=Number(data.duplicates||0);
       const rejected=Number(data.rejected||0);
@@ -2241,6 +2298,14 @@
         const data=await fetchJson(url.href);
         if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
+      } else if(item.providerData&&item.providerData.providerType==="saved-xtream") {
+        const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
+        if(item.type==="series"){
+          state.seriesInfo=data||null;state.detail=enrichDetail(item,data&&data.info||{});
+        }else{
+          state.detail=enrichDetail(item,Object.assign({},data&&data.info||{},data&&data.movie_data||{}));
+          state.detail.movieData=data&&data.movie_data||item.providerData;
+        }
       } else if(item.source==="Tu servidor"&&state.xtream&&item.providerData) {
         if(item.type==="series") {
           const data=await xtreamGet("get_series_info",{series_id:item.providerData.providerId});
@@ -2546,6 +2611,13 @@ async function activateVideoFullscreen() {
     state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
+    if(item.providerData.providerType==="saved-xtream") {
+      const info=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:"movie",id:item.providerData.providerId});
+      const meta=Object.assign({},info&&info.movie_data||{},info&&info.info||{});
+      const ext=String(meta.container_extension||item.providerData.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+      const ticket=await savedIptvRequest("/ticket",{account:item.providerData.accountId,type:"movie",id:item.providerData.providerId,ext});
+      return startPlayback(ticket.url,item.title,"Película");
+    }
     if(item.providerData.providerType==="movie") {
       const data=await xtreamGet("get_vod_info",{vod_id:item.providerData.providerId});
       const info=Object.assign({},data&&data.movie_data||{},data&&data.info||{});
@@ -2560,7 +2632,13 @@ async function activateVideoFullscreen() {
     return list.find(x=>x.providerData&&norm(x.title)===norm(item.title))||null;
   }
   async function playEpisode(series,episode) {
-    if(!state.xtream||!episode||!episode.id)return;
+    if(!episode||!episode.id)return;
+    if(series&&series.providerData&&series.providerData.providerType==="saved-xtream"){
+      const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+      const ticket=await savedIptvRequest("/ticket",{account:series.providerData.accountId,type:"series",id:episode.id,ext});
+      return startPlayback(ticket.url,series.title+" · "+(episode.title||"Episodio"),"Serie");
+    }
+    if(!state.xtream)return;
     state.livePlaying=null;
     const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
     const url=state.xtream.server+"/series/"+encodeURIComponent(state.xtream.username)+"/"+encodeURIComponent(state.xtream.password)+"/"+encodeURIComponent(episode.id)+"."+ext;
@@ -2590,6 +2668,12 @@ async function activateVideoFullscreen() {
   }
   async function playLive(channel) {
     if(channel.channelId)return startYoutubeChannelPlayback(channel);
+    if(channel.sourceType==="saved-xtream"&&channel.providerData){
+      const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
+      const ticket=await savedIptvRequest("/ticket",{account:channel.providerData.accountId,type:"live",id:channel.providerData.providerId,ext});
+      state.livePlaying=channel;state.playerVisible=true;render();
+      return startPlayback(ticket.url,channel.title,channel.group);
+    }
     if(channel.sourceType==="xtream"&&state.xtream) {
       const id=channel.providerData.stream_id;
       const ext=String(channel.providerData.stream_type||"ts").replace(/[^a-z0-9]/gi,"")||"ts";
