@@ -1156,7 +1156,7 @@ export default {
             if (!["movie","series","live"].includes(type)) return json({error:"Tipo de reproducción inválido."},400);
             const ext=String(url.searchParams.get("ext")||(type==="live"?"ts":"mp4")).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"mp4";
             const ticket=crypto.randomUUID()+crypto.randomUUID().replace(/-/g,"");
-            await env.GOOGLE_OAUTH_STORE.put("xuper-iptv-ticket:"+ticket,JSON.stringify({accountId:String(account.id),type,id,ext}),{expirationTtl:900});
+            await env.GOOGLE_OAUTH_STORE.put("xuper-iptv-ticket:"+ticket,JSON.stringify({accountId:String(account.id),type,id,ext}),{expirationTtl:21600});
             return json({url:"https://mediachafa-storage.nxmollpy.workers.dev/xupertv/stream?ticket="+encodeURIComponent(ticket)});
           }
           if (!["movie","series","live"].includes(type)) return json({error:"Tipo inválido."},400);
