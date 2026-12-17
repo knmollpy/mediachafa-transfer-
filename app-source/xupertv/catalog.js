@@ -715,7 +715,7 @@
     cloudStreamBusy:false,cloudStreamReady:false,cloudStreamError:"",cloudStreamSource:"all",
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
-    savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",
+    savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamSelectedIndex:-1,animeStreamAbortController:null,animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
@@ -1570,6 +1570,10 @@
       ? '<button type="button" data-load-saved-iptv="1" '+(state.savedIptvBusy?"disabled":"")+'>'+
         (state.savedIptvConnecting?"Conectando…":state.savedIptvAccounts.length?"Mis cuentas · "+state.savedIptvAccounts.length:"Mis cuentas privadas")+'</button>'
       : "";
+    const savedImportButton=state.savedIptvOwner
+      ? '<button type="button" data-import-saved-iptv="1" '+(state.savedIptvBusy?"disabled":"")+'>'+(state.savedIptvImporting?"Guardando TXT…":"Importar TXT privado")+'</button>'+
+        '<input id="xcat-saved-iptv-file" type="file" accept=".txt,.m3u,.m3u8,text/plain,application/vnd.apple.mpegurl" hidden>'
+      : "";
     const savedAccountPicker=state.savedIptvOwner&&state.savedIptvVisible
       ? '<select id="xcat-saved-iptv-select" aria-label="Elegir una cuenta IPTV" '+(state.savedIptvBusy?"disabled":"")+'>'+
         '<option value="">Seleccioná una cuenta…</option>'+
@@ -1586,7 +1590,7 @@
       ? "Fuente privada: "+esc(state.savedIptvSelectedLabel)
       : "Fuente activa: "+esc((IPTV_PLAYLISTS[state.iptvPlaylist]||IPTV_PLAYLISTS.argentina).label);
     return '<aside class="xcat-channel-rail"><header class="xcat-channel-head"><div><span class="xcat-kicker">EN VIVO · IPTV</span><h2>Televisión en vivo</h2><small>'+items.length+' canales cargados</small></div>'+
-      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+savedButton+savedAccountPicker+savedGroupPicker+'</div>'+
+      '<span class="xcat-live-dot"></span></header><div class="xcat-channel-tools">'+playlists+savedButton+savedImportButton+savedAccountPicker+savedGroupPicker+'</div>'+
       '<div class="xcat-channel-list">'+rows+'</div><div class="xcat-channel-foot">'+
       (state.iptvLoading?"Cargando lista IPTV…":activeSource)+
       ' · Podés cambiar de lista cuando quieras.</div></aside>';
@@ -1627,6 +1631,43 @@
       setStatus(error.message||"No se pudieron cargar tus cuentas IPTV.");
     }finally{
       state.savedIptvBusy=false;
+      updateChannelRail();
+    }
+  }
+  async function importSavedIptvFile(input) {
+    const file=input.files&&input.files[0];
+    input.value="";
+    if(!file)return;
+    if(file.size>2*1024*1024){setStatus("El TXT supera el límite de 2 MB.");return;}
+    if(!state.savedIptvOwner){setStatus("Solo la cuenta dueña puede importar el catálogo privado.");return;}
+    if(state.savedIptvBusy)return;
+    state.savedIptvBusy=true;
+    state.savedIptvImporting=true;
+    updateChannelRail();
+    try{
+      const text=await file.text();
+      if(!/https?:\/\/[^\s"'<>]+\/get\.php\?/i.test(text))throw new Error("El archivo no contiene enlaces Xtream get.php reconocibles.");
+      const token=await accountAuthToken();
+      const response=await fetch(XUPER_IPTV_API+"/accounts",{
+        method:"POST",
+        headers:{Authorization:"Bearer "+token,"Content-Type":"text/plain; charset=utf-8"},
+        credentials:"omit",
+        cache:"no-store",
+        body:text
+      });
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"No se pudo guardar el TXT privado.");
+      state.savedIptvAccounts=Array.isArray(data.accounts)?data.accounts:[];
+      state.savedIptvVisible=true;
+      state.savedIptvSelected="";
+      state.savedIptvSelectedLabel="";
+      state.savedIptvGroup="all";
+      setStatus("TXT importado correctamente: "+Number(data.imported||state.savedIptvAccounts.length)+" cuentas cifradas en el almacenamiento privado. Elegí una para cargar sus canales.");
+    }catch(error){
+      setStatus(error.message||"No se pudo importar el catálogo IPTV.");
+    }finally{
+      state.savedIptvBusy=false;
+      state.savedIptvImporting=false;
       updateChannelRail();
     }
   }
@@ -2597,6 +2638,7 @@ async function activateVideoFullscreen() {
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
+      if(event.target.id==="xcat-saved-iptv-file"){void importSavedIptvFile(event.target);return;}
       if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
@@ -2972,6 +3014,7 @@ async function activateVideoFullscreen() {
       }
       if(button.dataset.loadArgentina){void loadArgentinaPlaylist(button.dataset.loadArgentina);return;}
       if(button.hasAttribute("data-load-saved-iptv")){void loadSavedIptvAccounts();return;}
+      if(button.hasAttribute("data-import-saved-iptv")){const input=$("xcat-saved-iptv-file");if(input)input.click();return;}
       if(button.dataset.cloudOpen){const item=findCloudCatalogItem(button.dataset.cloudOpen);if(item)void openDetail(item);return;}
       if(button.dataset.animeProviderPage==="next"){
         state.animeProviderPage++;
@@ -3082,6 +3125,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
       if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
       if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
+      if(event.target.id==="xcat-saved-iptv-file"){void importSavedIptvFile(event.target);return;}
       if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;state.seriesEpisodeId="";renderDetail();return;}
       if(event.target.id==="xcat-series-episode"){state.seriesEpisodeId=event.target.value;return;}
