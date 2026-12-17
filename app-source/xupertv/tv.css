@@ -5065,69 +5065,21 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
  #xupertv-root .xcat-account-save{width:100%}
 }
 
-
-/* Persistent owner-only IPTV import action: part of the page flow, never an overlay. */
-#xupertv-root .xcat-saved-iptv-entry {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
+/* Import feedback stays inside the existing live-TV channel panel. */
+#xupertv-root .xcat-channel-tools .xcat-iptv-import-feedback {
+  grid-column: 1 / -1;
   min-width: 0;
-  margin: 0 0 14px;
-  padding: 12px 14px;
-  box-sizing: border-box;
-  border: 1px solid rgba(94, 166, 236, .26);
-  border-radius: 12px;
-  background: linear-gradient(115deg, rgba(11, 43, 78, .86), rgba(5, 23, 45, .82));
-}
-#xupertv-root .xcat-saved-iptv-entry-copy {
-  display: flex;
-  flex: 1 1 180px;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-#xupertv-root .xcat-saved-iptv-entry-copy strong {
-  color: #e8f4ff;
-  font-size: 12px;
-  font-weight: 800;
-}
-#xupertv-root .xcat-saved-iptv-entry-copy small {
-  color: #8eaccb;
-  font-size: 10px;
-  line-height: 1.45;
-}
-#xupertv-root .xcat-saved-iptv-entry-button {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  min-height: 36px;
-  padding: 8px 13px;
-  box-sizing: border-box;
-  border: 1px solid rgba(94, 166, 236, .36);
+  padding: 9px 10px;
+  border: 1px solid rgba(94, 166, 236, .22);
   border-radius: 8px;
-  background: rgba(17, 78, 137, .46);
-  color: #c5e5ff;
+  background: rgba(7, 28, 52, .76);
+  color: #a9c8e5;
+  font-size: 9px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+#xupertv-root .xcat-channel-tools .xcat-iptv-import-label {
+  grid-column: 1 / -1;
+  min-height: 38px;
   font-size: 10px;
-  font-weight: 850;
-  text-align: center;
-  cursor: pointer;
-}
-#xupertv-root .xcat-saved-iptv-entry-button:hover {
-  background: rgba(24, 98, 163, .58);
-}
-@media (max-width: 560px) {
-  #xupertv-root .xcat-saved-iptv-entry {
-    gap: 8px;
-    padding: 10px;
-  }
-  #xupertv-root .xcat-saved-iptv-entry-copy {
-    flex-basis: 100%;
-  }
-  #xupertv-root .xcat-saved-iptv-entry-button {
-    width: 100%;
-  }
 }
