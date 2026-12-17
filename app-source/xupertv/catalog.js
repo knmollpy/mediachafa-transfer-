@@ -2031,10 +2031,11 @@
     const summary=String(state.savedIptvStatus||"");
     const added=summary.match(/se añadieron\s+(\d+)\s+cuentas nuevas/i);
     const isImportSuccess=/^Importación correcta:/i.test(summary);
+    const isDuplicateOnly=/^No se añadieron cuentas nuevas:/i.test(summary);
     const isImportError=/^(?:No se pudo importar|No se importó|Error al consultar)/i.test(summary);
-    const result=isImportSuccess
+    const result=(isImportSuccess||isDuplicateOnly)
       ? '<span class="xcat-private-iptv-result" title="'+esc(summary)+'" aria-label="'+esc(summary)+'">'+
-          (added?"+ "+added[1]:"OK")+'</span>'
+          (added?"+ "+added[1]:"0")+'</span>'
       : (isImportError
           ? '<span class="xcat-private-iptv-result is-error" title="'+esc(summary)+'" aria-label="'+esc(summary)+'">!</span>'
           : "");
