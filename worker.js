@@ -958,7 +958,7 @@ function parseXtreamAccountUrl(value) {
 
 
 async function xtreamAction(account, action, extra = {}) {
-  const u = new URL("player_api.php", String(account.server).replace(/\\/+$/, "") + "/");
+  const u = new URL("player_api.php", String(account.server).replace(/\/+$/, "") + "/");
   u.searchParams.set("username", String(account.username || ""));
   u.searchParams.set("password", String(account.password || ""));
   u.searchParams.set("action", action);
@@ -1160,7 +1160,7 @@ export default {
           if (!["movie","series","live"].includes(type)) return json({error:"Tipo inválido."},400);
           const ext=String(url.searchParams.get("ext")||(type==="live"?"ts":"mp4")).toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8)||"mp4";
           const folder=type==="movie"?"movie":type==="series"?"series":"live";
-          const target=new URL(folder+"/"+encodeURIComponent(account.username)+"/"+encodeURIComponent(account.password)+"/"+encodeURIComponent(id)+"."+ext,String(account.server).replace(/\\/+$/,"")+"/");
+          const target=new URL(folder+"/"+encodeURIComponent(account.username)+"/"+encodeURIComponent(account.password)+"/"+encodeURIComponent(id)+"."+ext,String(account.server).replace(/\/+$/,"")+"/");
           const h=new Headers({Accept:request.headers.get("Accept")||"*/*"});
           if(request.headers.get("Range"))h.set("Range",request.headers.get("Range"));
           let upstream;
