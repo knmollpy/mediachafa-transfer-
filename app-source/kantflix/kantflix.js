@@ -225,9 +225,10 @@
         result = await supabaseClient.from(TABLE).insert(payload).select("id").single();
       }
       if (result.error) throw result.error;
+      const wasEditing = Boolean(editingId);
       closeForm();
       await loadRecords();
-      setStatus(editingId ? "Registro actualizado." : "Registro guardado.", "success");
+      setStatus(wasEditing ? "Registro actualizado." : "Registro guardado.", "success");
     } catch (error) {
       setStatus(error && error.message ? error.message : "No se pudo guardar el registro.", "error");
     } finally {
