@@ -1608,8 +1608,9 @@
     if(state.savedIptvBusy)return;
     if(state.savedIptvAccounts.length){
       state.savedIptvVisible=true;
-      state.savedIptvStatus="Catálogo privado guardado: "+state.savedIptvAccounts.length+" cuentas. Elegí una para cargar sus canales.";
+      state.savedIptvStatus="Catálogo privado guardado: "+state.savedIptvAccounts.length+" cuentas.";
       updateChannelRail();
+      if(!state.savedIptvCatalogReady&&!state.savedIptvCatalogBusy)void loadSavedXtreamCatalog(false);
       return;
     }
     state.savedIptvBusy=true;
