@@ -914,7 +914,6 @@ export default {
     try {
       const xuperIptvRoute = url.pathname === "/xupertv/accounts" || url.pathname === "/xupertv/playlist";
       if (xuperIptvRoute) {
-        if (request.method !== "GET") return json({ error: "Método no permitido." }, 405);
         const session = await getUser(request, env);
         if (!session || !session.user?.id || session.user.is_anonymous) {
           return json({ error: "Iniciá sesión en MediaChafa para acceder a tus listas privadas." }, 401);
@@ -922,14 +921,63 @@ export default {
         if (!await isOwner(session, env)) {
           return json({ error: "El catálogo IPTV privado solo está disponible para la cuenta dueña." }, 403);
         }
-        if (!env.GOOGLE_OAUTH_STORE) return json({ error: "El almacenamiento privado no está configurado." }, 503);
-        const encodedAccounts = await env.GOOGLE_OAUTH_STORE.get("xuper-iptv-accounts:v1");
-        if (!encodedAccounts) return json({ error: "Todavía no hay cuentas IPTV cargadas." }, 404);
+        if (!env.GOOGLE_OAUTH_STORE || !env.GOOGLE_TOKEN_ENCRYPTION_KEY) {
+          return json({ error: "El almacenamiento cifrado privado no está configurado." }, 503);
+        }
+        const storeKey = "xuper-iptv-accounts:v1";
+        if (url.pathname === "/xupertv/accounts" && request.method === "POST") {
+          const rawText = await request.text();
+          if (!rawText.trim() || rawText.length > 2 * 1024 * 1024) {
+            return json({ error: "El TXT está vacío o supera el límite de 2 MB." }, 413);
+          }
+          const candidates = rawText.match(/https?:\/\/[^\s"'<>]+/gi) || [];
+          const unique = new Set();
+          const accounts = [];
+          for (const candidate of candidates) {
+            const clean = candidate.replace(/[),;\]}]+$/g, "");
+            let source;
+            try { source = new URL(clean); } catch { continue; }
+            if (source.protocol !== "http:" || source.hostname !== "qy95.ajfxwes.top" || source.port !== "8080" || source.pathname !== "/get.php") continue;
+            const username = source.searchParams.get("username") || "";
+            const password = source.searchParams.get("password") || "";
+            const type = source.searchParams.get("type") || "";
+            if (!username || !password || (type && !["m3u_plus", "m3u"].includes(type))) continue;
+            const fingerprint = source.origin + "\n" + username + "\n" + password;
+            if (unique.has(fingerprint)) continue;
+            unique.add(fingerprint);
+            const number = accounts.length + 1;
+            accounts.push({
+              id: "iptv-" + String(number).padStart(3, "0"),
+              label: "Cuenta " + String(number).padStart(3, "0"),
+              server: source.origin,
+              username,
+              password,
+            });
+            if (accounts.length >= 500) break;
+          }
+          if (!accounts.length) return json({ error: "No se encontraron enlaces M3U válidos del proveedor esperado." }, 400);
+          const encrypted = await encryptGoogleToken(JSON.stringify({ version: 1, accounts, importedAt: new Date().toISOString() }), env);
+          await env.GOOGLE_OAUTH_STORE.put(storeKey, encrypted);
+          return json({
+            ok: true,
+            imported: accounts.length,
+            accounts: accounts.map(item => ({ id: item.id, label: item.label })),
+          });
+        }
+        if (url.pathname === "/xupertv/accounts" && request.method !== "GET") {
+          return json({ error: "Método no permitido." }, 405);
+        }
+        if (url.pathname === "/xupertv/playlist" && request.method !== "GET") {
+          return json({ error: "Método no permitido." }, 405);
+        }
+        const encryptedAccounts = await env.GOOGLE_OAUTH_STORE.get(storeKey);
+        if (!encryptedAccounts) return json({ error: "Todavía no hay cuentas IPTV cargadas. Importá tu TXT privado desde XuperTV." }, 404);
         let accountStore;
         try {
-          accountStore = JSON.parse(atob(encodedAccounts));
+          const decrypted = await decryptGoogleToken(encryptedAccounts, env);
+          accountStore = decrypted ? JSON.parse(decrypted) : null;
         } catch {
-          return json({ error: "No se pudo leer el catálogo IPTV privado." }, 500);
+          return json({ error: "No se pudo descifrar el catálogo IPTV privado." }, 500);
         }
         const accounts = Array.isArray(accountStore?.accounts) ? accountStore.accounts : [];
         if (!accounts.length) return json({ error: "El catálogo IPTV privado está vacío." }, 404);
@@ -940,13 +988,8 @@ export default {
         const account = accounts.find(item => String(item.id) === accountId);
         if (!account) return json({ error: "La cuenta seleccionada no existe." }, 404);
         let server;
-        try {
-          server = new URL(String(account.server || ""));
-        } catch {
-          return json({ error: "La dirección del proveedor no es válida." }, 400);
-        }
-        // The imported file uses one fixed provider. Keep this route pinned to that
-        // origin instead of accepting arbitrary URLs from request parameters.
+        try { server = new URL(String(account.server || "")); }
+        catch { return json({ error: "La dirección del proveedor no es válida." }, 400); }
         if (server.protocol !== "http:" || server.hostname !== "qy95.ajfxwes.top" || server.port !== "8080") {
           return json({ error: "El proveedor guardado no coincide con el servidor autorizado." }, 400);
         }
