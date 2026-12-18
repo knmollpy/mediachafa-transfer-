@@ -5,6 +5,7 @@ on:
     paths:
       - "index.html"
       - "app-source/xupertv/**"
+      - "worker.js"
       - "app-source/e2e/zenplay-refresh.spec.js"
       - "functions/api/xupertv/epg.js"
       - ".github/workflows/xupertv-catalog-check.yml"
@@ -13,6 +14,7 @@ on:
     paths:
       - "index.html"
       - "app-source/xupertv/**"
+      - "worker.js"
       - "app-source/e2e/zenplay-refresh.spec.js"
       - "functions/api/xupertv/epg.js"
       - ".github/workflows/xupertv-catalog-check.yml"
@@ -29,6 +31,7 @@ jobs:
         run: |
           node --check app-source/xupertv/tv.js
           node --check app-source/xupertv/catalog.js
+          node --check worker.js
           node --check functions/api/xupertv/epg.js
 
   mobile-smoke:
