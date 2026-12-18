@@ -1055,16 +1055,17 @@
     const animeItems=sourceItems.filter(x=>(x.genres||[]).some(g=>/animation|animacion|anime/i.test(g))||/anime/i.test(x.title));
     const animeProviderItems=state.animeProviderItems.filter(item=>state.animeProviderSource==="all"||item.animeProviderKey===state.animeProviderSource);
     const liveItems=liveProgrammeItems(false);
-    const allItems=sourceItems.concat(state.animeProviderItems,FREE_CATALOG,liveItems);
+    const allCatalogItems=sourceItems.concat(state.animeProviderItems,FREE_CATALOG);
+    const allItems=allCatalogItems.concat(liveItems);
     let items;
     if(screen==="movies")items=movies.concat(FREE_CATALOG.filter(x=>x.type==="movie"),liveItems.filter(x=>x.liveCategory==="movies"));
     else if(screen==="series")items=series.concat(FREE_CATALOG.filter(x=>x.type==="series"),liveItems.filter(x=>x.liveCategory==="series"));
     else if(screen==="anime")items=animeItems.concat(animeProviderItems,FREE_CATALOG.filter(x=>x.category==="anime"),liveItems.filter(x=>x.liveCategory==="anime"));
     else if(screen==="kids")items=sourceItems.filter(x=>/(family|animation|familia|infantil|kids|dibujos|children)/i.test(catalogItemText(x))).concat(FREE_CATALOG.filter(x=>x.category==="kids"),liveItems.filter(x=>x.liveCategory==="kids"));
-    else if(screen==="documentary")items=allItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x))).concat(liveItems.filter(x=>x.liveCategory==="documentary"));
-    else if(screen==="sports")items=allItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x))).concat(liveItems.filter(x=>x.liveCategory==="sports"));
-    else if(screen==="news")items=allItems.filter(x=>/(news|noticias|informativo|actualidad)/i.test(catalogItemText(x))).concat(liveItems.filter(x=>x.liveCategory==="news"));
-    else if(screen==="specials")items=allItems.filter(x=>/(special|especial|coleccion especial|edicion especial|bonus|detras de camaras)/i.test(catalogItemText(x)));
+    else if(screen==="documentary")items=allCatalogItems.filter(x=>/(documentary|documental|docuserie|naturaleza|biografia|historia real)/i.test(catalogItemText(x))).concat(liveItems.filter(x=>x.liveCategory==="documentary"));
+    else if(screen==="sports")items=allCatalogItems.filter(x=>/(sports?|deportes?|futbol|football|basket|tenis|formula 1|motogp|olimpiad)/i.test(catalogItemText(x))).concat(liveItems.filter(x=>x.liveCategory==="sports"));
+    else if(screen==="news")items=allCatalogItems.filter(x=>/(news|noticias|informativo|actualidad)/i.test(catalogItemText(x))).concat(liveItems.filter(x=>x.liveCategory==="news"));
+    else if(screen==="specials")items=allCatalogItems.filter(x=>/(special|especial|coleccion especial|edicion especial|bonus|detras de camaras)/i.test(catalogItemText(x)));
     else if(screen==="featured"||screen==="new"||screen==="ranking"||screen==="all")items=allItems.slice();
     else if(screen==="free")items=FREE_CATALOG.concat(state.licensedMovieItems);
     else if(screen==="mylist")items=allItems.filter(x=>state.favorites.has(itemKey(x)));
@@ -1095,11 +1096,13 @@
       ["news","Noticias","news"],["kids","Infantil","kids"],["anime","Anime","anime"]
     ];
     const rows=groups.map(([category,label,screen])=>cardRow(label,items.filter(item=>item.liveCategory===category),screen)).join("");
+    const guideTime=state.epgUpdatedAt?new Date(state.epgUpdatedAt).toLocaleTimeString("es-AR",{hour:"2-digit",minute:"2-digit"}):"";
     const guideNote=state.epgBusy?"Actualizando programación…":
-      (state.epgReady?"Guía de programación sincronizada · revisión automática cada minuto.":"Cargando guía de programación; mientras tanto se muestran los canales disponibles.");
+      (state.epgReady?"Guía EPG · programas recalculados cada minuto"+(guideTime?" · guía consultada "+guideTime:""):"Cargando guía de programación; mientras tanto se muestran los canales disponibles.");
     const error=state.epgError?'<p class="xcat-anime-status">'+esc(state.epgError)+' <button class="xcat-link-button" type="button" data-epg-refresh>Reintentar guía</button></p>':"";
+    const uncategorized=items.filter(item=>!item.liveCategory);
     return '<section class="xcat-page-head"><div><span class="xcat-kicker">ZENPLAY · EN VIVO</span><h2>Qué están transmitiendo ahora</h2><p>'+items.length+' canales · '+esc(guideNote)+'</p></div><button class="xcat-secondary" type="button" data-epg-refresh>Actualizar guía</button></section>'+error+rows+
-      '<div class="xcat-row-head"><div><h3>Todos los canales</h3><small>Elegí uno para reproducirlo</small></div></div>'+renderGrid(items);
+      (uncategorized.length?'<div class="xcat-row-head"><div><h3>Canales sin guía disponible</h3><small>La señal no ofrece datos EPG coincidentes</small></div></div>'+renderGrid(uncategorized):"");
   }
   const CATEGORY_CATALOG_SOURCES = {
     anime: [
@@ -1618,6 +1621,7 @@
       state.epgProgrammes=programmes;state.epgByName=byName;
       state.epgReady=true;state.epgError="";
       state.epgUpdatedAt=String(data.generatedAt||new Date().toISOString());
+      state.epgBusy=false;
       updateChannelRail();
       if(!state.detail)renderContentOnly();
     }catch(error){
