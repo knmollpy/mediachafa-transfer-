@@ -187,3 +187,43 @@ test("ZenPlay shows the manual Xtream account form and TXT import at the bottom 
   await expect(page.locator("#xcat-manual-iptv-password")).toBeVisible();
   await expect(page.locator("#xcat-iptv-accounts-file")).toHaveAttribute("accept", ".txt,text/plain");
 });
+
+
+test("ZenPlay muestra series Xtream de género Animación en Anime incluso tras cargar una lista en vivo", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("**/xupertv/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: [{ id: "iptv-e2e", label: "Proveedor E2E" }] })
+  }));
+  await page.route("**/xupertv/catalog**", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      totalAccounts: 1, offset: 0, nextOffset: null,
+      successfulAccounts: 1, failedAccounts: 0,
+      movies: [],
+      series: [{
+        id: "anime-e2e", series_id: "anime-e2e", name: "Anime del proveedor Xtream",
+        category_name: "Animación", accountId: "iptv-e2e", accountLabel: "Proveedor E2E"
+      }],
+      live: [], categories: { movies: [], series: [], live: [] }
+    })
+  }));
+  await page.route("**/xupertv/playlist?account=iptv-e2e", route => route.fulfill({
+    contentType: "application/vnd.apple.mpegurl",
+    body: "#EXTM3U\\n#EXTINF:-1 group-title=\\"Noticias\\",Canal de prueba\\nhttps://example.invalid/live.m3u8"
+  }));
+  await page.route("**/api/xupertv/anime**", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ metas: [] })
+  }));
+  await openZenPlay(page);
+  await page.evaluate(() => {
+    window.mediaChafaBetaAuth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
+    window.dispatchEvent(new Event("mediaChafa:session-ready"));
+  });
+  await expect(page.locator("#xcat-saved-iptv-select")).toBeVisible();
+  await page.locator("#xcat-saved-iptv-select").selectOption("iptv-e2e");
+  await expect(page.locator("#xcat-status-top")).toContainText("Cuenta cargada", { timeout: 10000 });
+  await page.locator('[data-go-screen="anime"]').click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Anime del proveedor Xtream" })).toBeVisible();
+});
