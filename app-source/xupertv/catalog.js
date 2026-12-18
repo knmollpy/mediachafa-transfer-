@@ -773,22 +773,27 @@
     const provider=type==="series"?state.providerSeries.concat(state.m3uSeries):state.providerMovies.concat(state.m3uMovies);
     const metas=metadata|| (type==="series"?state.series:state.movies);
     const byName=new Map(metas.map(item=>[norm(item.title),item]));
-    const used=new Set();
-    const out=provider.map(item=>{
-      const match=byName.get(norm(item.title));
-      used.add(norm(item.title));
-      return match?Object.assign({},match,item,{
+    const seen=new Set();
+    const out=[];
+    for(const item of provider){
+      if(!item||!item.title)continue;
+      const titleKey=norm(item.title);
+      const yearKey=String(item.year||"").slice(0,4);
+      const dedupeKey=titleKey+"|"+yearKey;
+      if(seen.has(dedupeKey))continue;
+      seen.add(dedupeKey);
+      const match=byName.get(titleKey);
+      out.push(match?Object.assign({},match,item,{
         poster:item.poster||match.poster,backdrop:item.backdrop||match.backdrop,
         synopsis:item.synopsis||match.synopsis,year:item.year||match.year,
         rating:item.rating||match.rating,genres:item.genres&&item.genres.length?item.genres:match.genres,
         director:item.director&&item.director.length?item.director:match.director,
         cast:item.cast&&item.cast.length?item.cast:match.cast,imdbId:match.imdbId,metadataOnly:false
-      }):Object.assign({},item,{metadataOnly:false});
-    });
-    const discoverable=metas
-      .filter(item=>item&&item.title&&!used.has(norm(item.title)))
-      .map(item=>Object.assign({},item,{metadataOnly:true,source:"Cinemeta",providerData:null}));
-    return out.concat(discoverable);
+      }):Object.assign({},item,{metadataOnly:false}));
+    }
+    // Cinemeta solo aporta metadatos a títulos que ya existen en una fuente conectada.
+    // Nunca se agregan resultados externos como películas o series disponibles.
+    return out;
   }
   function fetchJson(url,options) {
     return fetch(url,Object.assign({method:"GET",mode:"cors",credentials:"omit",cache:"no-store"},options||{}))
@@ -1084,7 +1089,7 @@
       const favOk=screen!=="mylist"||state.favorites.has(itemKey(item));
       const searchOk=!query||norm(item.title).includes(query)||norm(item.synopsis).includes(query)||norm(item.stationName||"").includes(query);
       const genreOk=state.genre==="all"||(screen==="anime"&&item.animeProvider&&state.animeProviderGenreApplied)||(item.genres||[]).some(g=>norm(g)===norm(state.genre));
-      // Mostrar tambien fichas informativas de Cinemeta aunque aun no exista una fuente conectada.
+      // El catálogo visible se limita a contenidos con una fuente de reproducción real.
       return Boolean(item)&&favOk&&searchOk&&genreOk;
     });
   }
