@@ -450,3 +450,35 @@
     transition:none!important;
   }
 }
+
+
+/* Current-programme cards and guide status. */
+#xupertv-root .xcat-poster { position:relative!important; }
+#xupertv-root .xcat-live-program-badge {
+  position:absolute;
+  z-index:2;
+  left:8px;
+  top:8px;
+  padding:4px 7px;
+  border:1px solid rgba(245,165,36,.5);
+  border-radius:5px;
+  background:rgba(10,10,11,.88);
+  color:#ffd28a;
+  font:850 8px Manrope,Arial,sans-serif;
+  letter-spacing:.8px;
+  font-style:normal;
+}
+#xupertv-root .xcat-channel-current {
+  display:block;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  max-width:100%;
+}
+#xupertv-root .xcat-page-head [data-epg-refresh] {
+  flex:0 0 auto;
+  align-self:center;
+}
+#xupertv-root .xcat-live-program-badge~.xcat-source-dot {
+  border-color:#17181b!important;
+}
