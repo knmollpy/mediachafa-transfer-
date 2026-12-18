@@ -785,7 +785,10 @@
         cast:item.cast&&item.cast.length?item.cast:match.cast,imdbId:match.imdbId,metadataOnly:false
       }):Object.assign({},item,{metadataOnly:false});
     });
-    return out; // No mostrar fichas sin una fuente real de reproducción.
+    const discoverable=metas
+      .filter(item=>item&&item.title&&!used.has(norm(item.title)))
+      .map(item=>Object.assign({},item,{metadataOnly:true,source:"Cinemeta",providerData:null}));
+    return out.concat(discoverable);
   }
   function fetchJson(url,options) {
     return fetch(url,Object.assign({method:"GET",mode:"cors",credentials:"omit",cache:"no-store"},options||{}))
