@@ -936,6 +936,8 @@ function isSafeIptvServer(value) {
     return false;
   }
 }
+const XUPER_MANUAL_XTREAM_SERVER = "http://31.43.191.125:8080";
+
 function parseXtreamAccountUrl(value) {
   let source;
   try { source = new URL(value); } catch { return null; }
@@ -1022,7 +1024,7 @@ export default {
         headers.set("Cache-Control","private, no-store");
         return new Response(upstream.body,{status:upstream.status,headers});
       }
-      const xuperIptvRoute = ["/xupertv/accounts","/xupertv/playlist","/xupertv/catalog","/xupertv/detail","/xupertv/ticket"].includes(url.pathname);
+      const xuperIptvRoute = ["/xupertv/accounts","/xupertv/manual","/xupertv/playlist","/xupertv/catalog","/xupertv/detail","/xupertv/ticket"].includes(url.pathname);
       if (xuperIptvRoute) {
         const session = await getUser(request, env);
         if (!session || !session.user?.id || session.user.is_anonymous) {
@@ -1035,6 +1037,85 @@ export default {
           return json({ error: "El almacenamiento cifrado privado no está configurado." }, 503);
         }
         const storeKey = "xuper-iptv-accounts:v1";
+        if (url.pathname === "/xupertv/manual") {
+          if (request.method !== "POST") return json({ error: "Método no permitido." }, 405);
+          const input = await request.json().catch(() => null);
+          const username = String(input?.username || "").trim();
+          const password = String(input?.password || "");
+          if (!username || !password || username.length > 200 || password.length > 300) {
+            return json({ error: "Ingresá un usuario y una contraseña válidos." }, 400);
+          }
+          const server = XUPER_MANUAL_XTREAM_SERVER;
+          if (!isSafeIptvServer(server)) return json({ error: "El servidor Xtream configurado no es válido." }, 503);
+          const checkUrl = new URL("player_api.php", server.replace(/\/+$/, "") + "/");
+          checkUrl.searchParams.set("username", username);
+          checkUrl.searchParams.set("password", password);
+          let checkResponse;
+          try {
+            checkResponse = await fetchWithTimeout(checkUrl.href, {
+              headers: { Accept: "application/json" },
+              redirect: "error"
+            }, 12000);
+          } catch {
+            return json({ error: "No se pudo conectar con el servidor principal configurado." }, 502);
+          }
+          if (!checkResponse.ok) {
+            return json({ error: "El servidor IPTV respondió HTTP " + checkResponse.status + " al verificar la cuenta." }, 502);
+          }
+          const accountInfo = await checkResponse.json().catch(() => null);
+          const userInfo = accountInfo && accountInfo.user_info;
+          if (!userInfo || String(userInfo.auth) !== "1") {
+            return json({ error: "El usuario o la contraseña no son válidos en el servidor principal configurado." }, 401);
+          }
+          const status = String(userInfo.status || "").trim().toLowerCase();
+          if (status && !["active", "trial"].includes(status)) {
+            return json({ error: "El proveedor informa que esta cuenta no está activa." }, 401);
+          }
+          const expiresAt = Number(userInfo.exp_date || 0);
+          if (Number.isFinite(expiresAt) && expiresAt > 0 && expiresAt * 1000 <= Date.now()) {
+            return json({ error: "La suscripción de esta cuenta está vencida." }, 401);
+          }
+          const existingEncrypted = await env.GOOGLE_OAUTH_STORE.get(storeKey);
+          let accounts = [];
+          if (existingEncrypted) {
+            try {
+              const decrypted = await decryptGoogleToken(existingEncrypted, env);
+              const stored = decrypted ? JSON.parse(decrypted) : null;
+              accounts = Array.isArray(stored?.accounts) ? stored.accounts.slice(0, 500) : [];
+            } catch {
+              return json({ error: "No se pudo leer el catálogo privado anterior; no se modificó." }, 500);
+            }
+          }
+          const fingerprint = server.toLowerCase() + "\n" + username + "\n" + password;
+          const duplicate = accounts.find(item =>
+            String(item.server || "").toLowerCase() + "\n" + String(item.username || "") + "\n" + String(item.password || "") === fingerprint
+          );
+          let account = duplicate || null;
+          if (!account) {
+            if (accounts.length >= 500) return json({ error: "El catálogo llegó al máximo de 500 cuentas." }, 409);
+            account = {
+              id: "iptv-" + crypto.randomUUID(),
+              label: "Cuenta manual · " + new URL(server).hostname,
+              server,
+              username,
+              password
+            };
+            accounts.push(account);
+            const encrypted = await encryptGoogleToken(JSON.stringify({
+              version: 1,
+              accounts,
+              importedAt: new Date().toISOString()
+            }), env);
+            await env.GOOGLE_OAUTH_STORE.put(storeKey, encrypted);
+          }
+          return json({
+            ok: true,
+            duplicate: Boolean(duplicate),
+            added: duplicate ? 0 : 1,
+            total: accounts.length,
+            accounts: accounts.map(item => ({ id: String(item.id || ""), label: String(item.label || "Cuenta") }))
+          });
+        }
         if (url.pathname === "/xupertv/accounts" && request.method === "POST") {
           const rawText = await request.text();
           if (!rawText.trim() || rawText.length > 2 * 1024 * 1024) {
