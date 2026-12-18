@@ -164,3 +164,26 @@ test("ZenPlay muestra el importador TXT cuando la sesión dueña termina de inic
   await expect(page.locator(".xcat-private-iptv-action")).toBeVisible();
   await expect(page.locator("#xcat-saved-iptv-file-header")).toHaveAttribute("accept", /\.txt/);
 });
+
+
+test("ZenPlay shows the manual Xtream account form and TXT import at the bottom of Accounts", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("**/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: {}, canEdit: true })
+  }));
+  await page.route("**/xupertv/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: [] })
+  }));
+  await openZenPlay(page);
+  await page.evaluate(() => {
+    window.mediaChafaBetaAuth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
+    window.dispatchEvent(new Event("mediaChafa:session-ready"));
+  });
+  await page.locator('[data-go-screen="accounts"]').click();
+  await expect(page.locator("#xcat-manual-iptv-form")).toBeVisible();
+  await expect(page.locator("#xcat-manual-iptv-username")).toBeVisible();
+  await expect(page.locator("#xcat-manual-iptv-password")).toBeVisible();
+  await expect(page.locator("#xcat-iptv-accounts-file")).toHaveAttribute("accept", ".txt,text/plain");
+});
