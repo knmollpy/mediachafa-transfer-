@@ -210,7 +210,9 @@ test("ZenPlay muestra series Xtream de género Animación en Anime incluso tras 
   }));
   await page.route("**/xupertv/playlist?account=iptv-e2e", route => route.fulfill({
     contentType: "application/vnd.apple.mpegurl",
-    body: "#EXTM3U\\n#EXTINF:-1 group-title=\\"Noticias\\",Canal de prueba\\nhttps://example.invalid/live.m3u8"
+    body: `#EXTM3U
+#EXTINF:-1 group-title="Noticias",Canal de prueba
+https://example.invalid/live.m3u8`
   }));
   await page.route("**/api/xupertv/anime**", route => route.fulfill({
     contentType: "application/json",
