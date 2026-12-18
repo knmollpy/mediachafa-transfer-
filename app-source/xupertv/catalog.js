@@ -3646,6 +3646,9 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     startSystemStatus();
     bindRoot();
     void refreshSavedIptvOwner();
+    // La sesión de MediaChafa puede terminar de establecerse después de montar ZenPlay.
+    // Revalidar el rol cuando el login emite session-ready evita ocultar el importador TXT.
+    window.addEventListener("mediaChafa:session-ready", () => { void refreshSavedIptvOwner(); });
     const tvTab = $("tv-tab");
     if (tvTab) {
       tvTab.addEventListener("click", () => {
