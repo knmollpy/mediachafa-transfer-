@@ -195,7 +195,7 @@ test("ZenPlay muestra series Xtream de género Animación en Anime incluso tras 
     contentType: "application/json",
     body: JSON.stringify({ accounts: [{ id: "iptv-e2e", label: "Proveedor E2E" }] })
   }));
-  await page.route("**/xupertv/catalog**", route => route.fulfill({
+  await page.route("**/xupertv/catalog?*", route => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({
       totalAccounts: 1, offset: 0, nextOffset: null,
