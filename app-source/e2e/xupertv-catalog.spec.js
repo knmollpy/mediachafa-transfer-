@@ -1,6 +1,21 @@
 import { test, expect } from "@playwright/test";
 
 async function openXuperTV(page) {
+  await page.route("**/api/xupertv/epg", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      generatedAt: new Date().toISOString(),
+      channels: [{ id: "tvpublica.ar", displayNames: ["Televisión Pública", "TV Pública"] }],
+      programmes: [{
+        channelId: "tvpublica.ar",
+        title: "Planeta Tierra: documental de prueba",
+        description: "Un programa de naturaleza.",
+        categories: ["Documentary"],
+        startMs: Date.now() - 30 * 60 * 1000,
+        stopMs: Date.now() + 30 * 60 * 1000
+      }]
+    })
+  }));
   await page.route("https://iptv-org.github.io/iptv/**", route => {
     const path = new URL(route.request().url()).pathname;
     const name = path.includes("arlpg") ? "Canal local de prueba" : "Canal de prueba comunitario";
@@ -28,17 +43,24 @@ test("Xuper TV FCZ muestra las secciones del APK y mantiene la TV regional", asy
   await page.setViewportSize({ width: 1536, height: 691 });
   await openXuperTV(page);
 
-  await expect(page.locator(".xcat-side-nav button")).toHaveCount(19);
-  for (const label of ["INICIO", "DESTACADOS", "NOVEDADES", "RANKING", "TV EN VIVO", "TODO", "PELÍCULAS", "SERIES", "ANIME", "INFANTIL", "DOCS", "DEPORTES", "MÚSICA", "3D", "UHD", "ESPECIALES", "GRATIS", "MI LISTA", "EXPLORAR"]) {
+  await expect(page.locator(".xcat-side-nav button")).toHaveCount(18);
+  for (const label of ["INICIO", "DESTACADOS", "NOVEDADES", "RANKING", "TV EN VIVO", "TODO", "PELÍCULAS", "SERIES", "ANIME", "INFANTIL", "DOCUMENTALES", "DEPORTES", "NOTICIAS", "ESPECIALES", "GRATIS", "MI LISTA", "EXPLORAR", "CUENTAS"]) {
     await expect(page.locator(".xcat-side-nav")).toContainText(label);
   }
-  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("XUPER");
+  for (const unused of ["MÚSICA", "3D", "UHD"]) {
+    await expect(page.locator(".xcat-side-nav")).not.toContainText(unused);
+  }
+  await expect(page.locator(".xcat-brand-tv strong")).toHaveText("ZENPLAY");
   await expect(page.locator(".xcat-brand-tv small")).toHaveText("MEDIA CHAFA");
   await expect(page.locator(".xcat-owner-pill")).toHaveText("knmollpy");
   await expect(page.locator(".xcat-player-frame")).toBeVisible();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
   await page.locator('[data-go-screen="live"]').click();
   await expect(page.locator(".xcat-channel-rail")).toBeVisible();
+  await page.locator('[data-go-screen="documentary"]').click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Planeta Tierra: documental de prueba" })).toBeVisible();
+  await expect(page.locator('[data-live-program="tv-publica"]')).toBeVisible();
+  await page.locator('[data-go-screen="live"]').click();
   await expect(page.locator(".xcat-system-status")).toBeVisible();
   await expect(page.locator("#xcat-system-clock")).toHaveText(/[0-2]\d:[0-5]\d/);
   await expect(page.locator("#xcat-network-label")).not.toBeEmpty();
@@ -91,6 +113,48 @@ test("Xuper TV FCZ muestra las secciones del APK y mantiene la TV regional", asy
   await page.locator(".xcat-system-exit").click();
   await expect(page.locator("#tv-panel")).toHaveClass(/hidden/);
   expect(pageErrors).toEqual([]);
+});
+
+test("ZenPlay muestra metadatos de Cinemeta y PeliculasFlix en Películas", async ({ page }) => {
+  await page.route("https://v3-cinemeta.strem.io/catalog/movie/top.json", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      metas: [{
+        id: "tt9876543",
+        type: "movie",
+        name: "Película solo de catálogo",
+        poster: "https://image.example.test/cinemeta-poster.jpg",
+        description: "Ficha informativa cargada desde Cinemeta.",
+        genres: ["Drama"],
+        releaseInfo: "2024"
+      }]
+    })
+  }));
+  await page.route("https://v3-cinemeta.strem.io/catalog/series/top.json", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ metas: [] })
+  }));
+  await page.route("**/api/xupertv/peliculasflix**", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({
+      items: [{
+        id: "mock-film",
+        slug: "mock-film",
+        title: "Película recuperada de PeliculasFlix",
+        poster: "https://image.example.test/pelisflix-poster.jpg",
+        synopsis: "Ficha cargada al abrir ZenPlay."
+      }],
+      page: 1,
+      hasMore: false,
+      source: "PeliculasFlix"
+    })
+  }));
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openXuperTV(page);
+  await page.locator('[data-go-screen="movies"]').click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película solo de catálogo" })).toBeVisible();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película recuperada de PeliculasFlix" })).toBeVisible();
 });
 
 test("knmollpy muestra fichas y opciones de reproducción en horizontal", async ({ page }) => {
