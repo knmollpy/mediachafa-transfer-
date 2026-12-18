@@ -5142,3 +5142,20 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   background: rgba(120, 34, 34, .2);
   color: #ffb4b4;
 }
+
+/* Manual Xtream account management at the bottom of Accounts. */
+#xupertv-root .xcat-iptv-manager{margin-top:22px}
+#xupertv-root .xcat-iptv-manager-body{padding:16px}
+#xupertv-root .xcat-iptv-manual-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#xupertv-root .xcat-iptv-manual-form label{display:grid;gap:6px;color:#b8d0e6;font-size:11px;font-weight:750}
+#xupertv-root .xcat-iptv-manual-form input{width:100%;min-height:44px;padding:10px 12px;border:1px solid rgba(104,177,235,.24);border-radius:9px;background:#061225;color:#f5faff;font-size:14px}
+#xupertv-root .xcat-iptv-manual-form button{grid-column:1/-1;width:100%;min-height:44px}
+#xupertv-root .xcat-iptv-import-row{display:flex;justify-content:flex-start;margin-top:12px}
+#xupertv-root .xcat-iptv-upload{display:inline-flex;align-items:center;min-height:38px;padding:8px 13px;border:1px solid rgba(102,191,255,.3);border-radius:8px;color:#a8dfff;background:rgba(25,109,174,.12);font-size:11px;font-weight:800;cursor:pointer}
+#xupertv-root .xcat-iptv-upload:hover{background:rgba(25,109,174,.24)}
+#xupertv-root .xcat-iptv-manager-status{min-height:18px;margin:12px 0 0;color:#9ec5e5;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #xupertv-root .xcat-iptv-manager-body{padding:13px}
+ #xupertv-root .xcat-iptv-manual-form{grid-template-columns:1fr;gap:10px}
+ #xupertv-root .xcat-iptv-manual-form button{grid-column:auto}
+}
