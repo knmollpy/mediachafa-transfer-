@@ -57,7 +57,10 @@ function xmltvDate(value) {
   const [, year, month, day, hour, minute, second, sign, offsetHour, offsetMinute] = match;
   const localAsUtc = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second));
   const offset = (Number(offsetHour || 0) * 60 + Number(offsetMinute || 0)) * 60000;
-  return localAsUtc - (sign === "+" ? offset : sign === "-" ? -offset : 0);
+  // iptv-epg.org labels Argentina's local wall-clock schedules as +0000.
+  // Argentina is UTC-3, so a local 12:00 listing corresponds to 15:00 UTC.
+  if (!sign || offset === 0) return localAsUtc + 3 * 60 * 60 * 1000;
+  return localAsUtc - (sign === "+" ? offset : -offset);
 }
 
 function safeText(value, max = 500) {
