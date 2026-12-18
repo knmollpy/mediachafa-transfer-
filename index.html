@@ -320,6 +320,7 @@
     @media(max-width:700px){.media-nftoken-panel{padding:13px}.media-nftoken-head{align-items:flex-start;flex-direction:column}.media-nftoken-head .add-btn{width:100%;text-align:center}.media-nftoken-grid{grid-template-columns:1fr}.media-nftoken-actions{flex-direction:column;align-items:stretch}.media-nftoken-actions button{width:100%}}
 </style>
   <link rel="stylesheet" href="/app-source/xupertv/tv.css?v=70-iptv-header-result">
+  <link rel="stylesheet" href="/app-source/zenplay/zenplay.css?v=20261217-1">
   <link rel="stylesheet" href="/app-source/kantflix/kantflix.css?v=20261217-3">
 </head>
 <body>
@@ -344,7 +345,7 @@
     </div>
   </section>
   <main id="app" class="app hidden">
-    <header class="topbar"><div class="brand"><img class="brand-mark" src="/icons/app.svg" alt=""> MediaChafa</div><nav class="topnav"><button class="navitem active" id="files-tab" type="button">Archivos</button><button class="navitem" id="links-tab" type="button">Enlaces</button><button class="navitem" id="ps4-tab" type="button">Juegos PS4</button><button class="navitem" id="android-tab" type="button">APK / TV Box / Android</button><button class="navitem" id="downloader-tab" type="button">Downloader</button><button class="navitem" id="tv-tab" type="button">XuperTV</button><button class="navitem" id="accounts-tab" type="button">Cuentas</button><button class="navitem" id="notes-tab" type="button">Notas</button><button class="navitem hidden" id="beta-tab" type="button">Beta</button><button class="navitem hidden" id="dm-tab" type="button">DM</button></nav><div class="topright"><span class="role-chip" id="role-chip">Dueño</span><span class="avatar" id="avatar">N</span><button class="theme-toggle" id="customize-button" type="button" title="Personalizar el fondo">Fondo</button><button class="theme-toggle hidden" id="drive-button" type="button" title="Conectar o reconectar Google Drive">Vincular Drive</button><button class="theme-toggle hidden" id="migrate-button" type="button" title="Migrar MediaChafa a otro Gmail">Migrar</button><button class="navitem hidden" id="dm-top-button" type="button">DM</button><button class="navitem hidden" id="users-button">Usuarios</button><button class="logout" id="logout">Cerrar sesión</button></div></header>
+    <header class="topbar"><div class="brand"><img class="brand-mark" src="/icons/app.svg" alt=""> MediaChafa</div><nav class="topnav"><button class="navitem active" id="files-tab" type="button">Archivos</button><button class="navitem" id="links-tab" type="button">Enlaces</button><button class="navitem" id="ps4-tab" type="button">Juegos PS4</button><button class="navitem" id="android-tab" type="button">APK / TV Box / Android</button><button class="navitem" id="downloader-tab" type="button">Downloader</button><button class="navitem" id="tv-tab" type="button">ZenPlay</button><button class="navitem" id="accounts-tab" type="button">Cuentas</button><button class="navitem" id="notes-tab" type="button">Notas</button><button class="navitem hidden" id="beta-tab" type="button">Beta</button><button class="navitem hidden" id="dm-tab" type="button">DM</button></nav><div class="topright"><span class="role-chip" id="role-chip">Dueño</span><span class="avatar" id="avatar">N</span><button class="theme-toggle" id="customize-button" type="button" title="Personalizar el fondo">Fondo</button><button class="theme-toggle hidden" id="drive-button" type="button" title="Conectar o reconectar Google Drive">Vincular Drive</button><button class="theme-toggle hidden" id="migrate-button" type="button" title="Migrar MediaChafa a otro Gmail">Migrar</button><button class="navitem hidden" id="dm-top-button" type="button">DM</button><button class="navitem hidden" id="users-button">Usuarios</button><button class="logout" id="logout">Cerrar sesión</button></div></header>
     <div class="wrap">
       <div class="welcome"><div><div class="eyebrow">ESPACIO PERSONAL</div><h1>Hola, <span id="welcome-name">nxmollpy</span></h1><p>Todo lo que compartís, organizado en un solo lugar.</p></div><div class="welcome-actions"><a class="install-mobile-option compact" href="/downloads/MediaChafa.apk?v=2.5.5-20261205" download="MediaChafa.apk"><span aria-hidden="true">↓</span> Descargar app móvil (APK)</a><a class="install-mobile-option compact" href="https://github.com/knmollpy/mediachafa-transfer-/releases/latest" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">↗</span> Último release en GitHub</a><a class="paypal-donation" href="https://www.paypal.com/donate/?hosted_button_id=SQ8YGTRGUYLGL" target="_blank" rel="noopener noreferrer" aria-label="Una mini donación por PayPal"><span>¿Una mini donación?</span><svg class="paypal-logo" viewBox="0 0 24 24" role="img" aria-label="PayPal"><path fill="#009cde" d="M8.7 3h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8h-2.1l-.9 5.5H6.7L9 4.1c.1-.7.5-1.1 1.2-1.1z"/><path fill="#003087" d="M6.1 5.1h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8H9.5l-.9 5.5H4.1L6.4 6.2c.1-.7.5-1.1 1.2-1.1z"/></svg></a><div class="date" id="today"></div></div></div>
       <section class="storage"><div class="storage-head"><div class="storage-title"><span style="color:#4285f4">◉</span> Google Drive compartido</div><div class="storage-amount"><strong id="drive-used-label">—</strong> de <strong id="drive-capacity-label">200 GB</strong></div></div><div class="bar"><div class="bar-fill" id="drive-bar-fill"></div></div><div class="storage-foot"><span id="drive-remaining-label">Cupo compartido con Gmail y Google Fotos</span></div></section><section class="storage"><div class="storage-head"><div class="storage-title"><span style="color:#3fc6ff">◉</span> Cloudflare R2</div><div class="storage-amount"><strong id="used-label">0 B</strong> de <strong id="r2-capacity-label">10 GB</strong></div></div><div class="bar"><div class="bar-fill" id="bar-fill"></div></div><div class="storage-foot"><span id="remaining-label">10 GB disponibles</span></div></section>
@@ -406,13 +407,13 @@
         </div>
       </section>
       <section class="content hidden" id="ps4-panel"><div class="content-head"><button id="report-game" class="secondary" type="button">⚠ Reportar enlace de juego caído</button><div class="content-title">Juegos PS4</div><div class="ps4-search-area"><input class="search" id="ps4-search" placeholder="⌕ Buscar juegos…"><a class="paypal-donation ps4" href="https://www.paypal.com/donate/?hosted_button_id=SQ8YGTRGUYLGL" target="_blank" rel="noopener noreferrer" aria-label="Una mini donación por PayPal"><span>¿Una mini donación?</span><svg class="paypal-logo" viewBox="0 0 24 24" role="img" aria-label="PayPal"><path fill="#009cde" d="M8.7 3h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8h-2.1l-.9 5.5H6.7L9 4.1c.1-.7.5-1.1 1.2-1.1z"/><path fill="#003087" d="M6.1 5.1h7.2c3.3 0 5.1 1.8 4.5 4.8-.6 3.2-2.7 4.8-6.2 4.8H9.5l-.9 5.5H4.1L6.4 6.2c.1-.7.5-1.1 1.2-1.1z"/></svg></a><aside class="homebrew-credits hidden" id="homebrew-credits"><strong>Créditos a quienes correspondan</strong><span>Gracias a los creadores y colaboradores de Homebrew por sus aportes.</span></aside></div><button id="add-ps4-game" class="add-btn hidden" type="button">＋ Agregar juego</button></div><div class="ps4-layout"><aside class="ps4-sidebar"><div class="side-heading">Carpetas <button id="new-ps4-folder" type="button" title="Crear carpeta de juegos">+</button></div><div class="ps4-folder-list" id="ps4-folder-list"></div></aside><div><div class="ps4-game-grid" id="ps4-games-list"></div><nav class="ps4-pagination" id="ps4-pagination" aria-label="Páginas de juegos" hidden></nav></div></div></section><section class="content hidden" id="android-panel"><div class="content-head"><div class="content-title">APK / TV Box / Android</div><input class="search" id="android-search" placeholder="⌕ Buscar aplicaciones…"><button id="android-reports-toggle" class="secondary hidden" type="button" aria-expanded="false">✉ Buzón <span id="android-reports-count" class="android-report-count">0</span></button><button id="manage-android-categories" class="secondary hidden" type="button">Apartados</button><button id="add-android-app" class="add-btn hidden" type="button">＋ Agregar APK</button></div><section class="android-inbox hidden" id="android-inbox"><div class="android-inbox-head"><div><h3>Mensajes de usuarios</h3><p>Problemas, avisos de actualizaciones y aplicaciones que no funcionan</p></div><button id="android-reports-refresh" class="secondary" type="button">Actualizar</button></div><div id="android-reports-list" class="android-inbox-list"><div class="notice">Cargando mensajes…</div></div></section><div class="android-category-toolbar"><div class="android-category-list" id="android-category-list"></div></div><div class="android-catalog-grid" id="android-apps-list"></div><nav class="ps4-pagination" id="android-pagination" aria-label="Páginas de aplicaciones" hidden></nav></section><section class="content hidden" id="dm-panel"><div class="content-head"><div class="content-title">DM · Reportes de enlaces caídos</div><button class="secondary" id="refresh-reports" type="button">Actualizar</button></div><div id="dm-list" class="file-list"></div></section>
-      <section class="content hidden" id="tv-panel" aria-label="XuperTV web player"><div id="xupertv-root"></div></section>
+      <section class="content hidden" id="tv-panel" aria-label="ZenPlay web player"><div id="xupertv-root"></div></section>
       <section class="content hidden" id="accounts-panel" aria-labelledby="media-accounts-title">
         <div class="content-head">
           <div class="content-title" id="media-accounts-title">Cuentas compartidas</div>
           <button class="secondary" id="media-accounts-refresh" type="button">↻ Actualizar</button>
         </div>
-        <p class="media-accounts-intro">Administrá estos textos desde MediaChafa sin abrir Xuper TV. Se usan los mismos archivos TXT en los dos apartados: lo que guardes acá también aparecerá dentro de Xuper TV.</p>
+        <p class="media-accounts-intro">Administrá estos textos desde MediaChafa sin abrir ZenPlay. Se usan los mismos archivos TXT en los dos apartados: lo que guardes acá también aparecerá dentro de ZenPlay.</p>
         <div class="media-accounts-access" id="media-accounts-access">Comprobando permisos…</div>
         <div class="media-accounts-status" id="media-accounts-status" role="status" aria-live="polite">Cargando archivos compartidos…</div>
         <div class="media-accounts-grid" id="media-accounts-providers" aria-label="Servicios"></div>
@@ -422,7 +423,7 @@
             <span class="media-accounts-filetag">.TXT</span>
           </header>
           <textarea id="media-accounts-text" maxlength="15000" spellcheck="true" aria-label="Texto compartido de la plataforma" placeholder="Cargando texto…"></textarea>
-          <p class="media-accounts-permission" id="media-accounts-permission">Los textos se comparten con el apartado Cuentas de Xuper TV.</p>
+          <p class="media-accounts-permission" id="media-accounts-permission">Los textos se comparten con el apartado Cuentas de ZenPlay.</p>
           <div class="media-accounts-actions"><span id="media-accounts-save-hint">Los cambios se guardan en el mismo archivo compartido.</span><button class="add-btn" id="media-accounts-save" type="button">Guardar texto</button></div>
         </section>
         <section class="media-accounts-ai" aria-labelledby="media-accounts-ai-title">
@@ -1174,7 +1175,7 @@ async function loadGoogleDriveStatus() {
 
     $('#users-button').onclick = showUsers;
 
-    // Cuentas de MediaChafa: reutiliza el mismo endpoint y los mismos permisos que Xuper TV.
+    // Cuentas de MediaChafa: reutiliza el mismo endpoint y los mismos permisos que ZenPlay.
     const MEDIA_SHARED_ACCOUNTS_API = 'https://mediachafa-storage.nxmollpy.workers.dev/accounts';
     const MEDIA_SHARED_ACCOUNT_PROVIDERS = [
       {id:'crunchyroll',name:'Crunchyroll',file:'crunchyroll.txt',logo:'https://cdn.simpleicons.org/crunchyroll/F47521'},
@@ -1249,10 +1250,10 @@ async function loadGoogleDriveStatus() {
       }
       if(updated)updated.textContent=note.updatedAt?'Última actualización: '+new Date(note.updatedAt).toLocaleString('es-AR'):'Todavía no hay texto guardado.';
       if(access)access.textContent=mediaSharedAccounts.canEdit?'✎ EDICIÓN DE DUEÑO · Podés editar estos archivos con la cuenta dueña nxmollpy.':'▣ LECTURA COMPARTIDA · Solamente la cuenta dueña nxmollpy puede editar.';
-      if(permission)permission.textContent=mediaSharedAccounts.canEdit?'Lo que guardes acá se verá también en Cuentas dentro de Xuper TV y en MediaChafa para los demás usuarios.':'Modo de lectura: podés ver y copiar el texto guardado; solo la cuenta dueña puede modificarlo.';
+      if(permission)permission.textContent=mediaSharedAccounts.canEdit?'Lo que guardes acá se verá también en Cuentas dentro de ZenPlay y en MediaChafa para los demás usuarios.':'Modo de lectura: podés ver y copiar el texto guardado; solo la cuenta dueña puede modificarlo.';
       if(status){status.textContent=mediaSharedAccounts.status;status.classList.toggle('error',mediaSharedAccounts.error);}
       const hint=$('#media-accounts-save-hint');
-      if(hint)hint.textContent=mediaSharedAccounts.canEdit?'Los cambios se guardan en el mismo archivo compartido que usa Xuper TV.':'Los textos se comparten con el apartado Cuentas de Xuper TV.';
+      if(hint)hint.textContent=mediaSharedAccounts.canEdit?'Los cambios se guardan en el mismo archivo compartido que usa ZenPlay.':'Los textos se comparten con el apartado Cuentas de ZenPlay.';
       const file=$('#media-accounts-file');
       if(file)file.textContent=selected.file;
       const nftokenActive=mediaSharedAccounts.activeView==='nftoken'&&mediaSharedAccounts.canEdit;
@@ -1279,7 +1280,7 @@ async function loadGoogleDriveStatus() {
         MEDIA_SHARED_ACCOUNT_PROVIDERS.forEach(provider=>{
           if(!mediaSharedAccounts.dirty[provider.id])mediaSharedAccounts.drafts[provider.id]=String(mediaSharedAccounts.notes[provider.id]?.text||'');
         });
-        mediaSharedAccounts.status='Archivos sincronizados. Los cambios se comparten con Xuper TV.';
+        mediaSharedAccounts.status='Archivos sincronizados. Los cambios se comparten con ZenPlay.';
       }catch(error){
         if(requestId!==mediaSharedAccounts.requestId)return;
         mediaSharedAccounts.status=error&&error.message?error.message:'No se pudieron sincronizar los archivos.';
@@ -1310,7 +1311,7 @@ async function loadGoogleDriveStatus() {
         mediaSharedAccounts.notes[provider.id]=data.note||{text,updatedAt:new Date().toISOString()};
         mediaSharedAccounts.drafts[provider.id]=text;
         mediaSharedAccounts.dirty[provider.id]=false;
-        mediaSharedAccounts.status='Se guardó '+provider.file+'. Ya está disponible también dentro de Xuper TV.';
+        mediaSharedAccounts.status='Se guardó '+provider.file+'. Ya está disponible también dentro de ZenPlay.';
       }catch(error){
         mediaSharedAccounts.status=error&&error.message?error.message:'No se pudo guardar el archivo.';
         mediaSharedAccounts.error=true;
@@ -1377,7 +1378,7 @@ async function loadGoogleDriveStatus() {
         if(data.removedProvider){
           const provider=MEDIA_SHARED_ACCOUNT_PROVIDERS.find(item=>item.id===data.removedProvider);
           await loadMediaSharedAccounts();
-          mediaSharedAccounts.status='Gemini retiró una cuenta de '+(provider?.name||'la lista')+'. El TXT compartido se actualizó también en Xuper TV.';
+          mediaSharedAccounts.status='Gemini retiró una cuenta de '+(provider?.name||'la lista')+'. El TXT compartido se actualizó también en ZenPlay.';
           mediaSharedAccounts.error=false;
           renderMediaSharedAccounts();
         }

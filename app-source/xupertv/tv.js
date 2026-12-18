@@ -21,12 +21,11 @@
     const intro=document.createElement("div");
     intro.className="xuper-intro-screen";
     intro.setAttribute("role","img");
-    intro.setAttribute("aria-label","Xuper TV v5.2.0");
-    const logo=document.createElement("img");
-    logo.src="/app-source/xupertv/xuper-intro.jpg?v=1";
-    logo.alt="Xuper TV v5.2.0";
-    logo.decoding="async";
-    intro.appendChild(logo);
+    intro.setAttribute("aria-label","ZenPlay");
+    const mark=document.createElement("div");
+    mark.className="zenplay-intro-mark";
+    mark.innerHTML='<span class="zenplay-intro-symbol" aria-hidden="true">▶</span><span>ZENPLAY</span><small>MEDIA CHAFA</small>';
+    intro.appendChild(mark);
     host.appendChild(intro);
     if(xuperIntroTimer)window.clearTimeout(xuperIntroTimer);
     xuperIntroTimer=window.setTimeout(()=>{
@@ -640,7 +639,7 @@
     if (!channel) return;
     const video = ensureVideoElement();
     if(!video){
-      status("No se encontró el área de video de Xuper TV.", "error");
+      status("No se encontró el área de video de ZenPlay.", "error");
       return;
     }
     state.current = channel;
@@ -711,7 +710,7 @@
           // En Safari preferimos la URL original: el reproductor nativo maneja HLS.
           video.src = safeUrl(channel.fallbackUrl) || channel.url;
         } else {
-          throw new Error("Este navegador no ofrece soporte HLS compatible. Probá abrir Xuper TV en Safari o Chrome actualizado.");
+          throw new Error("Este navegador no ofrece soporte HLS compatible. Probá abrir ZenPlay en Safari o Chrome actualizado.");
         }
       } else if (kind === "mpegts" || kind === "flv") {
         const Mpegts = await loadScript([
@@ -830,7 +829,7 @@
     const root = $("xupertv-root");
     if (!root) return;
     root.innerHTML = [
-      '<div class="xt-hero"><div><div class="xt-kicker">MEDIA CHAFA · REPRODUCTOR WEB</div><h2 id="xt-title">XuperTV</h2><p>Televisión en vivo desde tus propias listas y fuentes autorizadas.</p></div><div class="xt-hero-mark" aria-hidden="true">XT</div></div>',
+      '<div class="xt-hero"><div><div class="xt-kicker">MEDIA CHAFA · REPRODUCTOR WEB</div><h2 id="xt-title">ZenPlay</h2><p>Televisión en vivo desde tus propias listas y fuentes autorizadas.</p></div><div class="xt-hero-mark" aria-hidden="true">XT</div></div>',
       '<div class="xt-toolbar"><button class="xt-button xt-button-primary" id="xt-show-url" type="button">＋ Agregar lista M3U</button><label class="xt-button xt-file-button" for="xt-file">↑ Importar archivo</label><input class="xt-hidden-input" id="xt-file" type="file" accept=".m3u,.m3u8,.txt,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain"><button class="xt-button" id="xt-low-resource" type="button" aria-pressed="false">Modo ligero: desactivado</button><button class="xt-button xt-button-muted" id="xt-stop" type="button">Detener</button></div>',
       '<form class="xt-url-form xt-hidden" id="xt-url-form"><label for="xt-url">Dirección de tu lista M3U/M3U8</label><div class="xt-url-row"><input id="xt-url" type="url" inputmode="url" autocomplete="off" placeholder="https://tu-proveedor/lista.m3u"><button class="xt-button xt-button-primary" id="xt-connect" type="submit">Cargar lista</button></div><small>La dirección se usa solo en esta pestaña; no se guarda en MediaChafa ni se envía a nuestros servidores. El proveedor debe permitir acceso desde el navegador (CORS).</small></form>',
       '<div class="xt-status" id="xt-status" role="status" aria-live="polite">Cargá una lista M3U o M3U8 para empezar.</div>',
@@ -839,7 +838,7 @@
       '<div class="xt-now-playing"><div><span class="xt-now-kicker">REPRODUCIENDO</span><h3 id="xt-now-title">Elegí un canal</h3><p id="xt-now-subtitle">Todavía no hay ninguna fuente cargada.</p></div><span class="xt-live-pill"><i></i> EN VIVO</span></div>',
       '<div class="xt-info-grid"><div><span>Lista activa</span><strong id="xt-source-name">Ninguna</strong></div><div><span>Compatibilidad</span><strong>HLS · DASH · MP4</strong></div><div><span>Preferencias</span><strong id="xt-mode-label">Modo normal</strong></div></div>',
       '<div class="xt-notes"><strong>Sobre esta versión web</strong><p>Es una adaptación para navegador: no ejecuta Electron, FFmpeg, DLNA ni procesos locales de Windows. Algunas fuentes pueden fallar por CORS, códecs o restricciones del proveedor. No incluye canales ni listas preinstaladas.</p></div>',
-      '<div class="xt-credit">Adaptación web para MediaChafa · Proyecto original: <a href="https://github.com/Jeremy200045/XuperTV-webOS-Desktop" target="_blank" rel="noopener noreferrer">XuperTV / Super TV PC Edition</a> · <a href="/app-source/xupertv/LICENSE-MIT.txt" target="_blank" rel="noopener noreferrer">Licencia MIT</a></div></section></div>'
+      '<div class="xt-credit">Adaptación web para MediaChafa · Proyecto original: <a href="https://github.com/Jeremy200045/ZenPlay-webOS-Desktop" target="_blank" rel="noopener noreferrer">ZenPlay / Super TV PC Edition</a> · <a href="/app-source/xupertv/LICENSE-MIT.txt" target="_blank" rel="noopener noreferrer">Licencia MIT</a></div></section></div>'
     ].join("");
 
     $("xt-show-url").addEventListener("click", () => {
@@ -937,7 +936,7 @@
       selectQuality,
       onTracksChanged(handler) { state.trackHandler = typeof handler === "function" ? handler : null; notifyTracks(); }
     };
-    // HLS.js se descarga mientras se arma Xuper TV, no al tocar un canal.
+    // HLS.js se descarga mientras se arma ZenPlay, no al tocar un canal.
     // Esto evita perder la activación del usuario durante la carga del reproductor.
     void loadScript([
       "https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js",
