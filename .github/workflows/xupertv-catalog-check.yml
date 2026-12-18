@@ -27,6 +27,7 @@ jobs:
         run: |
           node --check app-source/xupertv/tv.js
           node --check app-source/xupertv/catalog.js
+          node --check functions/api/xupertv/epg.js
 
   mobile-smoke:
     runs-on: ubuntu-latest
