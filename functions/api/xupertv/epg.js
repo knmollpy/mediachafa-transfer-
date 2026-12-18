@@ -3,7 +3,7 @@ const CACHE_SECONDS = 900;
 const MAX_GUIDE_BYTES = 25 * 1024 * 1024;
 const PAST_WINDOW_MS = 2 * 60 * 60 * 1000;
 const FUTURE_WINDOW_MS = 12 * 60 * 60 * 1000;
-const MAX_PROGRAMMES = 3000;
+const MAX_PROGRAMMES = 5000;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -94,10 +94,12 @@ function parseProgrammes(xml, now) {
     const description = safeText(tagText(match[2], "desc"), 1000);
     const categories = tagTexts(match[2], "category").slice(0, 8);
     programmes.push({ channelId, title, description, categories, startMs, stopMs });
-    if (programmes.length >= MAX_PROGRAMMES) break;
   }
+  // XMLTV feeds may group programmes by channel rather than by time. Parse
+  // the full window first, then cap the chronological response so later
+  // channel IDs are not silently starved by an early-loop limit.
   programmes.sort((a, b) => a.startMs - b.startMs);
-  return programmes;
+  return programmes.slice(0, MAX_PROGRAMMES);
 }
 
 export async function onRequestGet() {
