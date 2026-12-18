@@ -716,7 +716,7 @@
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     epgChannels:[],epgProgrammes:{},epgByName:{},epgReady:false,epgBusy:false,epgError:"",epgUpdatedAt:"",
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
-    savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
+    savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvManualBusy:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamSelectedIndex:-1,animeStreamAbortController:null,animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
@@ -1437,7 +1437,7 @@
         '<div class="xcat-iptv-import-row"><label class="xcat-iptv-upload" for="xcat-iptv-accounts-file">＋ Importar archivo TXT</label><input id="xcat-iptv-accounts-file" type="file" accept=".txt,text/plain" hidden></div>'
       : '<div class="xcat-account-readonly">El alta de cuentas IPTV está disponible solamente para la cuenta dueña de MediaChafa.</div>';
     const status = state.savedIptvStatus || "Todavía no hay cuentas IPTV agregadas.";
-    return '<section class="xcat-account-editor xcat-iptv-manager"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">CATÁLOGO PRIVADO</span><h3>Agregar una cuenta IPTV</h3><p>Solo usuario y contraseña. El servidor principal se completa automáticamente.</p></div><span class="xcat-account-filetag">XTREAM</span></header>' +
+    return '<section class="xcat-account-editor xcat-iptv-manager"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">CATÁLOGO PRIVADO</span><h3>Agregar una cuenta IPTV</h3><p>Solo usuario y contraseña. Servidor configurado: 31.43.191.125:8080. Atención: el proveedor usa HTTP, sin cifrado TLS.</p></div><span class="xcat-account-filetag">XTREAM</span></header>' +
       '<div class="xcat-iptv-manager-body">'+controls+'<p id="xcat-iptv-manager-status" class="xcat-iptv-manager-status" role="status" aria-live="polite">'+esc(status)+'</p></div></section>';
   }
   async function saveManualIptvAccount(form) {
