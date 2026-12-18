@@ -145,3 +145,22 @@ test("ZenPlay muestra títulos de fuentes reales y no inventa disponibilidad des
   await pflixCard.click();
   await expect(page.locator("#xcat-detail")).toContainText("Película recuperada de PeliculasFlix");
 });
+
+test("ZenPlay muestra el importador TXT cuando la sesión dueña termina de iniciar", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("**/xupertv/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: [] })
+  }));
+  await openZenPlay(page);
+  await page.evaluate(() => {
+    window.mediaChafaBetaAuth = async () => ({
+      token: "e2e-owner-token",
+      owner: true,
+      anonymous: false
+    });
+    window.dispatchEvent(new Event("mediaChafa:session-ready"));
+  });
+  await expect(page.locator(".xcat-private-iptv-action")).toBeVisible();
+  await expect(page.locator("#xcat-saved-iptv-file-header")).toHaveAttribute("accept", /\.txt/);
+});
