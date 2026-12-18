@@ -1024,8 +1024,10 @@
     const item=getItems("featured")[0]||FREE_CATALOG[0]||mergeItems("series")[0];
     if(!item)return '<section class="xcat-hero xcat-hero-empty"><div><span class="xcat-kicker">TU CINE EN MEDIA CHAFA</span><h2>Películas y series</h2><p>Explorá el catálogo y conectá tu fuente para reproducir tus títulos.</p><button class="xcat-primary" type="button" data-open-source>Conectar mi servidor</button></div></section>';
     const bg=item.backdrop||item.poster;
+    const heroSource=item.freeVideoId?"GRATIS · REPRODUCCIÓN INTEGRADA":
+      (item.pelisflixSlug?"PELÍCULASFLIX · CATÁLOGO":(hasPlayableSource(item)?"DISPONIBLE EN TU FUENTE":"FICHA DE CATÁLOGO"));
     return '<section class="xcat-hero">'+(bg?'<img class="xcat-hero-image" src="'+esc(bg)+'" alt="" referrerpolicy="no-referrer">':"")+
-      '<div class="xcat-hero-scrim"></div><div class="xcat-hero-content"><span class="xcat-kicker">'+(item.freeVideoId?"GRATIS · REPRODUCCIÓN INTEGRADA":"DISPONIBLE EN TU FUENTE")+'</span><h2>'+esc(item.title)+'</h2>'+
+      '<div class="xcat-hero-scrim"></div><div class="xcat-hero-content"><span class="xcat-kicker">'+heroSource+'</span><h2>'+esc(item.title)+'</h2>'+
       '<div class="xcat-hero-meta">'+(item.year?'<span>'+esc(item.year)+'</span>':"")+(item.rating?'<span>★ '+esc(item.rating)+'</span>':"")+
       (item.genres&&item.genres.length?'<span>'+esc(item.genres.slice(0,2).join(" · "))+'</span>':"")+'</div><p>'+esc((item.synopsis||"Consultá la ficha para conocer más detalles.").slice(0,190))+'</p>'+
       '<div class="xcat-hero-actions"><button class="xcat-primary" type="button" data-open-item="'+esc(itemKey(item))+'">Ver información</button>'+favButton(item)+'</div></div></section>';
@@ -1564,11 +1566,11 @@
     const instant=Number(now||Date.now());
     const candidates=[];
     for(const id of channelEpgIds(channel))candidates.push(...(state.epgProgrammes[id]||[]));
-    if(!candidates.length){
-      const names=[channel.title,channel.name].map(value=>canonicalChannelName(value)).filter(Boolean);
-      const ids=names.flatMap(name=>state.epgByName[name]||[]);
-      for(const id of Array.from(new Set(ids)))candidates.push(...(state.epgProgrammes[id]||[]));
-    }
+    const activeById=candidates.find(program=>Number(program.startMs)<=instant&&Number(program.stopMs)>instant);
+    if(activeById)return activeById;
+    const names=[channel.title,channel.name].map(value=>canonicalChannelName(value)).filter(Boolean);
+    const ids=names.flatMap(name=>state.epgByName[name]||[]);
+    for(const id of Array.from(new Set(ids)))candidates.push(...(state.epgProgrammes[id]||[]));
     return candidates.find(program=>Number(program.startMs)<=instant&&Number(program.stopMs)>instant)||null;
   }
   function classifyLiveCategory(channel, program) {
@@ -1991,6 +1993,7 @@
       if(!nextChannels.length)throw new Error("Esta lista no tiene señales HLS compatibles con el reproductor web. Se conservó la lista anterior.");
       state.m3uLive=nextChannels;
       updateChannelRail();
+      renderContentOnly();
       const skipped=parsedChannels.length-nextChannels.length;
       setStatus("Lista "+playlist.label+": "+nextChannels.length+" señales HLS compatibles."+
         (skipped?" Se omitieron "+skipped+" enlaces que el navegador no puede reproducir.":"")+
