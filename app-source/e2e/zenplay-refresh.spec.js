@@ -125,7 +125,7 @@ test("ZenPlay quita categorías vacías y clasifica la emisión según la guía 
   })).toBeVisible();
 });
 
-test("ZenPlay vuelve a mostrar el catálogo de películas y las fichas de PeliculasFlix", async ({ page }) => {
+test("ZenPlay muestra títulos de fuentes reales y no inventa disponibilidad desde Cinemeta", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openZenPlay(page);
 
@@ -139,10 +139,9 @@ test("ZenPlay vuelve a mostrar el catálogo de películas y las fichas de Pelicu
     hasText: "Película recuperada de PeliculasFlix"
   });
 
-  await expect(cinemetaCard).toBeVisible();
+  await expect(cinemetaCard).toHaveCount(0);
   await expect(pflixCard).toBeVisible();
 
-  await cinemetaCard.click();
-  await expect(page.locator("#xcat-detail")).toContainText("Película recuperada desde Cinemeta");
-  await expect(page.locator("#xcat-detail [data-open-source]")).toBeVisible();
+  await pflixCard.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Película recuperada de PeliculasFlix");
 });
