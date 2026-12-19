@@ -218,6 +218,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
     "https://media.example.test/live/1.ts"
   ].join("\n");
   const requestedActions = [];
+  const requestedMediaPaths = [];
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
     if (url.hostname === "supabase.example.test") {
@@ -246,7 +247,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
       if (action === "get_series_info") {
         return Response.json({
           info: { name: "Serie Xtream", plot: "Ficha de prueba" },
-          episodes: { "1": [{ id: 88, title: "Episodio uno", episode_num: 1, container_extension: "mkv" }] }
+          episodes: { "1": [{ id: 88, title: "Episodio uno", episode_num: 1, container_extension: "mkv", direct_source: "https://media.example.test/direct-episode.mkv" }] }
         });
       }
     }
