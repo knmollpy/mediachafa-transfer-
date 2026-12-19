@@ -28,6 +28,32 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
         body: JSON.stringify(payload)
       });
     }
+    if (path === "/catalog/xtream/page" && options.xtreamPages) {
+      const kind = requestUrl.searchParams.get("kind") || "movie";
+      const offset = requestUrl.searchParams.get("offset") || "0";
+      const payload = options.xtreamPages[kind + ":" + offset];
+      if (!payload) return route.fulfill({
+        status: 404, contentType: "application/json",
+        body: JSON.stringify({ error: "Página Xtream de prueba no encontrada." })
+      });
+      options.onXtreamPage?.({ kind, offset: Number(offset) });
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify(payload)
+      });
+    }
+    if (path === "/catalog/xtream/detail" && options.xtreamDetails) {
+      const seriesId = requestUrl.searchParams.get("seriesId") || "";
+      const payload = options.xtreamDetails[seriesId];
+      if (!payload) return route.fulfill({
+        status: 404, contentType: "application/json",
+        body: JSON.stringify({ error: "Detalle Xtream de prueba no encontrado." })
+      });
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify(payload)
+      });
+    }
     if (path !== "/catalog") return route.fallback();
     const payload = typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog;
     if (Array.isArray(payload.items)) {
@@ -203,6 +229,72 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
   await expect(page.locator("#xcat-detail")).toContainText("Capítulo dos");
   await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toHaveCount(1);
   expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }, { offset: 250, index: 2 }]);
+});
+
+test("ZenPlay importa películas y series desde player_api de una M3U Xtream", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const loaded = [];
+  await openZenPlay(page, {
+    paginated: true,
+    updatedAt: "2026-12-19T20:00:00.000Z",
+    sources: [{
+      id: "xtream-source", label: "Xtream compartido",
+      updatedAt: "2026-12-19T20:00:00.000Z",
+      xtream: { available: true, endpoint: true }
+    }],
+    totalCount: 0, counts: { movie: 0, series: 0, live: 0 },
+    sourceStats: [], items: [], errors: []
+  }, {
+    catalogPages: {
+      "0": {
+        items: [], nextOffset: 0, nextIndex: 0, done: true,
+        scannedLines: 0, totalEntries: 0, streamLines: 0, skipped: 0,
+        invalidExamples: [], counts: { movie: 0, series: 0, live: 0 }, usableCount: 0
+      }
+    },
+    xtreamPages: {
+      "movie:0": {
+        items: [{
+          id: "xtream-source:xtream:movie:55", sourceId: "xtream-source",
+          sourceLabel: "Xtream compartido", title: "Película del servidor",
+          group: "Acción", logo: "", type: "movie", providerType: "global-xtream-movie",
+          streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=movie-token"
+        }],
+        offset: 0, nextOffset: 1, totalCount: 1, done: true
+      },
+      "series:0": {
+        items: [{
+          id: "xtream-source:xtream:series:77", sourceId: "xtream-source",
+          sourceLabel: "Xtream compartido", title: "Serie del servidor",
+          group: "Series", logo: "https://image.example.test/series.jpg",
+          type: "series", providerType: "global-xtream-series", seriesId: "77", streamUrl: ""
+        }],
+        offset: 0, nextOffset: 1, totalCount: 1, done: true
+      }
+    },
+    xtreamDetails: {
+      "77": {
+        info: { name: "Serie del servidor" },
+        episodes: {
+          "1": [{
+            id: "88", title: "Episodio de Xtream", episode_num: 1,
+            streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=episode-token"
+          }]
+        }
+      }
+    },
+    onXtreamPage: pageInfo => loaded.push(pageInfo)
+  });
+
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').first().click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película del servidor" })).toBeVisible();
+  await page.locator('.xcat-side-nav [data-go-screen="series"]').first().click();
+  const seriesCard = page.locator(".xcat-card-title").filter({ hasText: "Serie del servidor" });
+  await expect(seriesCard).toBeVisible();
+  await seriesCard.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Episodio de Xtream");
+  await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toHaveCount(1);
+  expect(loaded).toEqual([{ kind: "movie", offset: 0 }, { kind: "series", offset: 0 }]);
 });
 
 test("ZenPlay quita categorías vacías y clasifica la emisión según la guía EPG", async ({ page }) => {
