@@ -208,6 +208,62 @@ test("ZenPlay permite que solo el propietario añada listas M3U ilimitadas", asy
   await expect(page.locator(".xcat-m3u-source-list")).toContainText("Servidor secundario");
 });
 
+test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallidos", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const catalog = {
+    updatedAt: "2026-12-19T14:00:00.000Z",
+    fetchedAt: "2026-12-19T14:02:00.000Z",
+    totalCount: 3,
+    counts: { movie: 1, series: 1, live: 1 },
+    sources: [
+      { id: "main", label: "Servidor principal", updatedAt: "2026-12-19T14:00:00.000Z" },
+      { id: "backup", label: "Servidor respaldo", updatedAt: "2026-12-19T14:00:00.000Z" }
+    ],
+    sourceStats: [
+      {
+        sourceId: "main", sourceLabel: "Servidor principal", status: "ok",
+        entryCount: 2, streamLines: 2, usableCount: 2, skippedCount: 0,
+        counts: { movie: 1, series: 1, live: 0 }, warning: "", error: "", durationMs: 120
+      },
+      {
+        sourceId: "backup", sourceLabel: "Servidor respaldo", status: "error",
+        entryCount: 0, streamLines: 0, usableCount: 0, skippedCount: 0,
+        counts: { movie: 0, series: 0, live: 0 }, warning: "",
+        error: "El proveedor respondió HTTP 403.", durationMs: 80
+      }
+    ],
+    items: [
+      {
+        id: "main:0", sourceId: "main", sourceLabel: "Servidor principal",
+        title: "Película M3U de prueba", group: "Películas", type: "movie",
+        logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=test-movie"
+      },
+      {
+        id: "main:1", sourceId: "main", sourceLabel: "Servidor principal",
+        title: "Serie M3U de prueba", group: "Series", type: "series",
+        logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=test-series"
+      },
+      {
+        id: "main:2", sourceId: "main", sourceLabel: "Servidor principal",
+        title: "Canal M3U de prueba", group: "Noticias", type: "live",
+        logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=test-live"
+      }
+    ],
+    errors: [{ sourceId: "backup", sourceLabel: "Servidor respaldo", message: "El proveedor respondió HTTP 403." }]
+  };
+  await openZenPlay(page, catalog);
+
+  const dashboard = page.locator(".xcat-m3u-catalog-panel");
+  await expect(dashboard).toBeVisible();
+  await expect(dashboard).toContainText("CARGA PARCIAL");
+  await expect(dashboard).toContainText("3");
+  await expect(dashboard).toContainText("Contenidos totales");
+  await expect(dashboard).toContainText("Película M3U de prueba");
+  await expect(dashboard).toContainText("Servidor principal");
+  await expect(dashboard).toContainText("Servidor respaldo");
+  await expect(dashboard).toContainText("HTTP 403");
+});
+
 test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
