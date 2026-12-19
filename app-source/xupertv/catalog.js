@@ -1589,7 +1589,13 @@
     try{
       const data=await globalM3URequest("/catalog");
       const entries=Array.isArray(data.items)?data.items:[];
-      state.globalM3USources=Array.isArray(data.sources)?data.sources:state.globalM3USources;
+      if(Array.isArray(data.sources)){
+        if(!state.accountsCanEdit)state.globalM3USources=data.sources;
+        else{
+          const privateSources=new Map((state.globalM3USources||[]).map(source=>[String(source.id),source]));
+          state.globalM3USources=data.sources.map(source=>Object.assign({},source,privateSources.get(String(source.id))||{}));
+        }
+      }
       state.globalM3UUpdatedAt=data.updatedAt||new Date().toISOString();
       state.globalM3UConfigured=state.globalM3USources.length>0;
       const movies=[],series=[],live=[],liveByName=new Map();
