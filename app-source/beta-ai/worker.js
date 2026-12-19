@@ -2437,7 +2437,7 @@ export default {
       const headers = new Headers(corsHeaders(origin));
       headers.set("Content-Type", "video/mp4");
       headers.set("Content-Length", String(object.size));
-      headers.set("Content-Disposition", "inline; filename=\"cinetic-render.mp4\"");
+      headers.set("Content-Disposition", (url.searchParams.get("download") === "1" ? "attachment" : "inline") + "; filename=\"cinetic-render.mp4\"");
       headers.set("Cache-Control", "private, no-store");
       headers.set("Accept-Ranges", "none");
       return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
