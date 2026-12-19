@@ -202,3 +202,115 @@ test("combines multiple shared M3U sources and keeps alternate servers for the s
   const persisted = JSON.parse(store.get("zenplay-global-m3u:v1"));
   assert.equal(persisted.sources.length, 2);
 });
+
+test("retries a transient HTTP 503 and imports the M3U once the provider recovers", async t => {
+  const originalFetch = globalThis.fetch;
+  let providerAttempts = 0;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película recuperada',
+    "https://media.example.test/recovered.mp4"
+  ].join("\n");
+
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      providerAttempts++;
+      if (providerAttempts < 3) {
+        return new Response("temporarily unavailable", {
+          status: 503, headers: { "Retry-After": "0" }
+        });
+      }
+      return new Response(playlist, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const response = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Proveedor recuperado", url: SOURCE_URL })
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.pending, false);
+  assert.equal(result.validation.usableCount, 1);
+  assert.equal(providerAttempts, 3);
+});
+
+test("keeps a source pending after persistent HTTP 503 and continues loading healthy sources", async t => {
+  const originalFetch = globalThis.fetch;
+  let failingAttempts = 0;
+  const healthyPlaylist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Series",Serie disponible',
+    "https://media.example.test/episode.mp4"
+  ].join("\n");
+
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "flaky.provider.example.test") {
+      failingAttempts++;
+      return new Response("service unavailable", {
+        status: 503, headers: { "Retry-After": "0" }
+      });
+    }
+    if (url.hostname === "healthy.provider.example.test") {
+      return new Response(healthyPlaylist, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env, store } = makeEnv();
+  const pending = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({
+      label: "Proveedor temporal",
+      url: "https://flaky.provider.example.test/list.m3u"
+    })
+  });
+  assert.equal(pending.status, 202);
+  const pendingData = await pending.json();
+  assert.equal(pendingData.pending, true);
+  assert.match(pendingData.validation.error, /HTTP 503/);
+  assert.equal(JSON.parse(store.get("zenplay-global-m3u:v1")).sources.length, 1);
+
+  const healthy = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({
+      label: "Proveedor disponible",
+      url: "https://healthy.provider.example.test/list.m3u"
+    })
+  });
+  assert.equal(healthy.status, 200);
+
+  const catalogResponse = await call(env, "/catalog");
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.equal(catalog.sources.length, 2);
+  assert.equal(catalog.totalCount, 1);
+  assert.equal(catalog.items[0].title, "Serie disponible");
+  const failedSource = catalog.sourceStats.find(item => item.sourceLabel === "Proveedor temporal");
+  const healthySource = catalog.sourceStats.find(item => item.sourceLabel === "Proveedor disponible");
+  assert.equal(failedSource.status, "retry");
+  assert.equal(failedSource.errorCode, 503);
+  assert.equal(failedSource.retryable, true);
+  assert.match(failedSource.error, /reintentó 3 veces/);
+  assert.equal(healthySource.status, "ok");
+  assert.equal(failingAttempts, 6);
+});
