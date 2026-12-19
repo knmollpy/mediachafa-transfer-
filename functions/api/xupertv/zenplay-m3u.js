@@ -12,10 +12,16 @@ function json(data, status = 200) {
   });
 }
 
-function localStreamUrl(token, origin) {
+function localStreamUrl(token, origin, sourceParams) {
   const url = new URL(ROUTE, origin);
   url.searchParams.set("path", "/stream");
   url.searchParams.set("token", token);
+  for (const key of ["i", "h"]) {
+    const value = sourceParams && sourceParams.get(key);
+    if (value !== null && value !== undefined && value !== "") {
+      url.searchParams.set(key, value);
+    }
+  }
   return url.href;
 }
 
@@ -24,7 +30,7 @@ function rewriteStreamUrl(value, origin) {
     const parsed = new URL(String(value || ""));
     if (parsed.origin !== UPSTREAM_ORIGIN || parsed.pathname !== "/stream") return value;
     const token = parsed.searchParams.get("token");
-    return token ? localStreamUrl(token, origin) : value;
+    return token ? localStreamUrl(token, origin, parsed.searchParams) : value;
   } catch {
     return value;
   }
@@ -33,6 +39,55 @@ function rewriteStreamUrl(value, origin) {
 function rewritePlaylist(body, origin) {
   const workerStream = /https:\/\/zenplay-global-m3u\.nxmollpy\.workers\.dev\/stream\?token=([^\s"'<>]+)/g;
   return String(body || "").replace(workerStream, match => rewriteStreamUrl(match, origin));
+}
+
+const CATALOG_STREAM_URL =
+  /https:\/\/zenplay-global-m3u\.nxmollpy\.workers\.dev\/stream\?token=([A-Za-z0-9_-]+)(?:&i=(\d+))?(?:&h=([A-Za-z0-9]+))?/g;
+
+function rewriteCatalogChunk(chunk, origin) {
+  const localPrefix = origin + ROUTE + "?path=%2Fstream&token=";
+  return chunk.replace(CATALOG_STREAM_URL, (_match, token, index, fingerprint) =>
+    localPrefix + token +
+    (index !== undefined ? "&i=" + index : "") +
+    (fingerprint ? "&h=" + fingerprint : "")
+  );
+}
+
+// Reescribe el JSON mientras viaja, sin convertir las 80.000+ entradas en
+// objetos ni crear una segunda copia completa al serializarlo.
+function rewriteCatalogStream(body, origin) {
+  if (!body) return null;
+
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  const marker = "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=";
+  const keepTail = 2048;
+  let carry = "";
+
+  const transform = new TransformStream({
+    transform(chunk, controller) {
+      const text = carry + decoder.decode(chunk, { stream: true });
+      const cut = Math.max(0, text.length - keepTail);
+      if (cut === 0) {
+        carry = text;
+        return;
+      }
+
+      // If a provider URL begins in the retained suffix, keep the whole URL
+      // for the next chunk instead of rewriting only part of it.
+      const markerAt = text.lastIndexOf(marker);
+      const safeEnd = markerAt >= cut ? markerAt : cut;
+      const safeText = text.slice(0, safeEnd);
+      carry = text.slice(safeEnd);
+      if (safeText) controller.enqueue(encoder.encode(rewriteCatalogChunk(safeText, origin)));
+    },
+    flush(controller) {
+      carry += decoder.decode();
+      if (carry) controller.enqueue(encoder.encode(rewriteCatalogChunk(carry, origin)));
+    }
+  });
+
+  return body.pipeThrough(transform);
 }
 
 function isAllowedPath(path) {
@@ -102,14 +157,8 @@ export async function onRequest({ request }) {
     }
 
     if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("json")) {
-      const data = await upstream.json();
-      if (Array.isArray(data.items)) {
-        data.items = data.items.map(item => ({
-          ...item,
-          streamUrl: rewriteStreamUrl(item.streamUrl, current.origin)
-        }));
-      }
-      return new Response(JSON.stringify(data), { status: upstream.status, headers: responseHeaders });
+      const body = rewriteCatalogStream(upstream.body, current.origin);
+      return new Response(body || "", { status: upstream.status, headers: responseHeaders });
     }
 
     if ((path === "/stream" || path === "/playlist") && upstream.ok &&
