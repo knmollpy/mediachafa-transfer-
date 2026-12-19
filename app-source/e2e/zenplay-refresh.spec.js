@@ -1,11 +1,37 @@
 import { test, expect } from "@playwright/test";
 
 async function openZenPlay(page, sharedCatalog = { sources: [], items: [], errors: [] }) {
-  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/catalog", route => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    body: JSON.stringify(typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog)
-  }));
+  await page.route("**/api/xupertv/zenplay-m3u**", async route => {
+    const requestUrl = new URL(route.request().url());
+    const path = requestUrl.searchParams.get("path");
+    if (path === "/sources") {
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ sources: [], updatedAt: null, canEdit: false })
+      });
+    }
+    if (path !== "/catalog") return route.fallback();
+    const payload = typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog;
+    if (Array.isArray(payload.items)) {
+      payload.items = payload.items.map(item => {
+        try {
+          const stream = new URL(item.streamUrl);
+          if (stream.hostname === "zenplay-global-m3u.nxmollpy.workers.dev" && stream.pathname === "/stream") {
+            const local = new URL("/api/xupertv/zenplay-m3u", requestUrl.origin);
+            local.searchParams.set("path", "/stream");
+            local.searchParams.set("token", stream.searchParams.get("token") || "");
+            return { ...item, streamUrl: local.href };
+          }
+        } catch {}
+        return item;
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(payload)
+    });
+  });
 
   await page.route("**/api/xupertv/epg", route => route.fulfill({
     contentType: "application/json",
@@ -169,7 +195,8 @@ test("ZenPlay permite que solo el propietario añada listas M3U ilimitadas", asy
     contentType: "application/json",
     body: JSON.stringify({ accounts: [] })
   }));
-  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/sources", async route => {
+  await page.route("**/api/xupertv/zenplay-m3u**", async route => {
+    if (new URL(route.request().url()).searchParams.get("path") !== "/sources") return route.fallback();
     if (route.request().method() === "POST") {
       createdSource = route.request().postDataJSON();
       sources.push({
@@ -267,7 +294,15 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
 
   await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
   await expect(dashboard).toHaveCount(0);
-  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" })).toBeVisible();
+  const m3uMovie = page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" });
+  await expect(m3uMovie).toBeVisible();
+  await m3uMovie.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Película M3U de prueba");
+  await page.locator("#xcat-detail [data-play-detail]").click();
+  const singleServerPicker = page.locator("#xcat-m3u-server-modal");
+  await expect(singleServerPicker).toBeVisible();
+  await expect(singleServerPicker).toContainText("Servidor principal");
+  await expect(singleServerPicker.locator("[data-m3u-server-select]")).toHaveCount(1);
 });
 
 test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {
@@ -310,7 +345,8 @@ test("ZenPlay recupera la M3U local anterior y la publica al iniciar como propie
     contentType: "application/json",
     body: JSON.stringify({ accounts: [] })
   }));
-  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/sources", async route => {
+  await page.route("**/api/xupertv/zenplay-m3u**", async route => {
+    if (new URL(route.request().url()).searchParams.get("path") !== "/sources") return route.fallback();
     if (route.request().method() === "POST") {
       createdSource = route.request().postDataJSON();
       publicCatalog = {
