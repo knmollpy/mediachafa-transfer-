@@ -165,7 +165,7 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v2/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
@@ -267,7 +267,7 @@ export default {
     };
     const xtreamJson=async(source,action,extra={})=>{
       const {url}=xtreamApiUrl(source,action,extra);
-      const cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__xtream_cache/"+
+      const cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__xtream_cache_v2/"+
         encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||"")+"/"+encodeURIComponent(action)+
         "/"+encodeURIComponent(JSON.stringify(extra)));
       try{
@@ -411,7 +411,7 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v2/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
