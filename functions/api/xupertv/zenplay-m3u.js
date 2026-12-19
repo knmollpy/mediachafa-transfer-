@@ -76,7 +76,13 @@ function rewriteCatalogStream(body, origin) {
       // If a provider URL begins in the retained suffix, keep the whole URL
       // for the next chunk instead of rewriting only part of it.
       const markerAt = text.lastIndexOf(marker);
-      const safeEnd = markerAt >= cut ? markerAt : cut;
+      let safeEnd = cut;
+      if (markerAt >= cut) {
+        safeEnd = markerAt;
+      } else if (markerAt >= 0) {
+        const endFromMarker = text.slice(markerAt).search(/["\\s<>]/);
+        if (endFromMarker < 0 || markerAt + endFromMarker >= cut) safeEnd = markerAt;
+      }
       const safeText = text.slice(0, safeEnd);
       carry = text.slice(safeEnd);
       if (safeText) controller.enqueue(encoder.encode(rewriteCatalogChunk(safeText, origin)));
