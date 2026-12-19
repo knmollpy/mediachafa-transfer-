@@ -864,7 +864,7 @@ export default {
         }catch{}
         const selected=data.slice(offset,offset+limit),items=[];
         for(const entry of selected){
-          const id=String(kind==="movie"?(entry.stream_id||entry.id||""):(entry.series_id||entry.id||""));
+          const id=String(kind==="series"?(entry.series_id||entry.id||""):(entry.stream_id||entry.id||""));
           const title=String(entry.name||entry.title||"").trim();
           if(!id||!title)continue;
           const group=String(entry.category_name||entry.category||categoryMap.get(String(entry.category_id||""))|| (kind==="movie"?"Películas":"Series")).slice(0,120);
