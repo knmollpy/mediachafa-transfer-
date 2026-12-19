@@ -170,11 +170,22 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
       "1": {
         items: [{
           id: "paged-source:1", sourceId: "paged-source", sourceLabel: "Servidor por bloques",
-          title: "Serie cargada en página dos", group: "Series", type: "series",
+          title: "Serie cargada S01E01 - Capítulo uno", group: "Series", type: "series",
           tvgId: "", logo: "",
           streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=page-test&i=1&h=series&o=120"
         }],
-        nextOffset: 250, nextIndex: 2, done: true, scannedLines: 3,
+        nextOffset: 250, nextIndex: 2, done: false, scannedLines: 3,
+        totalEntries: 1, streamLines: 1, skipped: 0, invalidExamples: [],
+        counts: { movie: 0, series: 1, live: 0 }, usableCount: 1
+      },
+      "2": {
+        items: [{
+          id: "paged-source:2", sourceId: "paged-source", sourceLabel: "Servidor por bloques",
+          title: "Serie cargada S01E02 - Capítulo dos", group: "Series", type: "series",
+          tvgId: "", logo: "",
+          streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=page-test&i=2&h=series&o=250"
+        }],
+        nextOffset: 400, nextIndex: 3, done: true, scannedLines: 3,
         totalEntries: 1, streamLines: 1, skipped: 0, invalidExamples: [],
         counts: { movie: 0, series: 1, live: 0 }, usableCount: 1
       }
@@ -185,8 +196,13 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
   await page.locator('.xcat-side-nav [data-go-screen="movies"]').first().click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película cargada en página uno" })).toBeVisible();
   await page.locator('.xcat-side-nav [data-go-screen="series"]').first().click();
-  await expect(page.locator(".xcat-card-title").filter({ hasText: "Serie cargada en página dos" })).toBeVisible();
-  expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }]);
+  const seriesCard = page.locator(".xcat-card-title").filter({ hasText: "Serie cargada" });
+  await expect(seriesCard).toBeVisible();
+  await seriesCard.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Capítulo uno");
+  await expect(page.locator("#xcat-detail")).toContainText("Capítulo dos");
+  await expect(page.locator("#xcat-detail [data-play-episode]")).toHaveCount(2);
+  expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }, { offset: 250, index: 2 }]);
 });
 
 test("ZenPlay quita categorías vacías y clasifica la emisión según la guía EPG", async ({ page }) => {
