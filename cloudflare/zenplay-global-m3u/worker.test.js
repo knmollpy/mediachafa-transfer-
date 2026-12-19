@@ -210,6 +210,86 @@ test("classifies Xtream movie, series and live paths even when group-title is ge
   assert.equal(catalog.items.find(item => item.title === "Canal de cine en vivo").type, "live");
 });
 
+test("imports Xtream VOD and series from M3U credentials and proxies a selected episode", async t => {
+  const originalFetch = globalThis.fetch;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Canales",Canal de prueba',
+    "https://media.example.test/live/1.ts"
+  ].join("\n");
+  const requestedActions = [];
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/get.php")) {
+      return new Response(playlist, { status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" } });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/player_api.php")) {
+      const action = url.searchParams.get("action");
+      requestedActions.push(action);
+      assert.equal(url.searchParams.get("username"), "testuser");
+      assert.equal(url.searchParams.get("password"), "testpass");
+      if (action === "get_vod_streams") {
+        return Response.json([{ stream_id: 55, name: "Película Xtream", container_extension: "mp4", category_name: "Acción" }]);
+      }
+      if (action === "get_series") {
+        return Response.json([{ series_id: 77, name: "Serie Xtream", cover: "https://image.example.test/serie.jpg", category_name: "Series" }]);
+      }
+      if (action === "get_series_info") {
+        return Response.json({
+          info: { name: "Serie Xtream", plot: "Ficha de prueba" },
+          episodes: { "1": [{ id: 88, title: "Episodio uno", episode_num: 1, container_extension: "mkv" }] }
+        });
+      }
+    }
+    if (url.hostname === "media.example.test") {
+      return new Response("episode bytes", { status: 200, headers: { "Content-Type": "video/x-matroska" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST", headers: ownerHeaders(),
+    body: JSON.stringify({
+      label: "Xtream completo",
+      url: "https://provider.example.test/get.php?username=testuser&password=testpass&type=m3u_plus&output=ts"
+    })
+  });
+  assert.equal(saved.status, 200);
+  const sourceId = (await saved.json()).source.id;
+
+  const moviesResponse = await call(env, "/catalog/xtream/page?sourceId=" + sourceId + "&kind=movie&offset=0&limit=10");
+  assert.equal(moviesResponse.status, 200);
+  const movies = await moviesResponse.json();
+  assert.equal(movies.items[0].title, "Película Xtream");
+  assert.equal(movies.items[0].type, "movie");
+  assert.ok(movies.items[0].streamUrl.includes("/stream?token="));
+  assert.equal(movies.items[0].streamUrl.includes("testpass"), false);
+
+  const seriesResponse = await call(env, "/catalog/xtream/page?sourceId=" + sourceId + "&kind=series&offset=0&limit=10");
+  assert.equal(seriesResponse.status, 200);
+  const series = await seriesResponse.json();
+  assert.equal(series.items[0].providerType, "global-xtream-series");
+  assert.equal(series.items[0].seriesId, "77");
+
+  const detailResponse = await call(env, "/catalog/xtream/detail?sourceId=" + sourceId + "&seriesId=77");
+  assert.equal(detailResponse.status, 200);
+  const detail = await detailResponse.json();
+  const episode = detail.episodes["1"][0];
+  assert.equal(episode.title, "Episodio uno");
+  assert.ok(episode.streamUrl.includes("/stream?token="));
+
+  const streamUrl = new URL(episode.streamUrl);
+  const playback = await call(env, streamUrl.pathname + streamUrl.search);
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "episode bytes");
+  assert.deepEqual(requestedActions, ["get_vod_streams", "get_series", "get_series_info"]);
+});
+
 test("does not save a playlist that contains no usable stream links", async t => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async input => {
