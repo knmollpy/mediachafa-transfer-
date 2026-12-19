@@ -234,6 +234,66 @@ test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", a
   await expect(page.locator(".xcat-global-m3u-readonly")).toContainText("SOLO LECTURA");
 });
 
+test("ZenPlay recupera la M3U local anterior y la publica al iniciar como propietario", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const legacyUrl = "https://provider.example.test/legacy.m3u?user=old&pass=sample";
+  let createdSource = null;
+  let publicCatalog = { updatedAt: null, sources: [], items: [], errors: [] };
+
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: {}, canEdit: false })
+  }));
+  await page.route("**/xupertv/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: [] })
+  }));
+  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/sources", async route => {
+    if (route.request().method() === "POST") {
+      createdSource = route.request().postDataJSON();
+      publicCatalog = {
+        updatedAt: "2026-12-19T13:00:00.000Z",
+        sources: [{ id: "legacy-migrated", label: createdSource.label, updatedAt: "2026-12-19T13:00:00.000Z" }],
+        items: [{
+          id: "legacy-migrated:0", sourceId: "legacy-migrated", sourceLabel: createdSource.label,
+          title: "Canal recuperado de la M3U anterior", type: "live", group: "Noticias",
+          logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=legacy"
+        }],
+        errors: []
+      };
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, source: { id: "legacy-migrated", label: createdSource.label }, total: 1 })
+      });
+    }
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ sources: [], updatedAt: null, canEdit: true })
+    });
+  });
+  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/catalog", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify(publicCatalog)
+  }));
+
+  await openZenPlay(page);
+  await page.evaluate(url => {
+    localStorage.setItem("mediachafa-zenplay-m3u-source", url);
+    window.mediaChafaBetaAuth = async () => ({
+      token: "e2e-owner-token",
+      owner: true,
+      anonymous: false
+    });
+  }, legacyUrl);
+  await page.locator('[data-go-screen="accounts"]').first().click();
+
+  await expect.poll(() => createdSource && createdSource.url).toBe(legacyUrl);
+  await expect(page.locator(".xcat-global-m3u-manager")).toBeVisible();
+  await expect(page.locator(".xcat-m3u-source-row")).toHaveCount(1);
+  await expect(page.locator(".xcat-global-m3u-manager")).toContainText("Lista M3U principal");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mediachafa-zenplay-m3u-source"))).toBeNull();
+});
+
 test("ZenPlay muestra al reproducir solo los servidores que contienen el título", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await openZenPlay(page, {
