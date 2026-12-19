@@ -314,8 +314,23 @@ export default {
         if(!r.ok&&r.status!==206)return json({error:"El proveedor respondió HTTP "+r.status+"."},r.status);
         const ct=r.headers.get("Content-Type")||"";
         if(request.method!=="HEAD"&&(/mpegurl/i.test(ct)||/\.m3u8?$/i.test(new URL(finalUrl).pathname))){
-          const body=await r.text();if(body.length>4194304)return json({error:"La lista HLS supera 4 MB."},502);
-          if(/^\s*#EXTM3U/i.test(body))return new Response(await rewriteHls(body,finalUrl,source,k,p.exp,reqUrl.origin,p.headers||{}),{status:r.status,headers:{...cors,"Content-Type":"application/vnd.apple.mpegurl; charset=utf-8","Cache-Control":"no-store"}});
+          const bytes=new Uint8Array(await r.arrayBuffer());
+          const prefix=new TextDecoder().decode(bytes.slice(0,64)).replace(/^\uFEFF/,"");
+          if(/^\s*#EXTM3U/i.test(prefix)){
+            if(bytes.byteLength>4194304)return json({error:"La lista HLS supera 4 MB."},502);
+            const body=new TextDecoder().decode(bytes);
+            return new Response(await rewriteHls(body,finalUrl,source,k,p.exp,reqUrl.origin,p.headers||{}),{status:r.status,headers:{...cors,"Content-Type":"application/vnd.apple.mpegurl; charset=utf-8","Cache-Control":"no-store"}});
+          }
+          // Some providers return media bytes even when the URL ends in .m3u8.
+          // Preserve the original bytes instead of consuming the response and
+          // trying to reuse r.body (which would now fail with a disturbed stream).
+          const fallbackHeaders=new Headers(cors);
+          for(const n of ["Content-Type","Content-Range","Accept-Ranges","Last-Modified","ETag"]){
+            const v=r.headers.get(n);if(v)fallbackHeaders.set(n,v);
+          }
+          fallbackHeaders.set("Content-Length",String(bytes.byteLength));
+          fallbackHeaders.set("Cache-Control","no-store");
+          return new Response(bytes,{status:r.status,headers:fallbackHeaders});
         }
         const h=new Headers(cors);for(const n of ["Content-Type","Content-Length","Content-Range","Accept-Ranges","Last-Modified","ETag"]){const v=r.headers.get(n);if(v)h.set(n,v);}h.set("Cache-Control","no-store");
         return new Response(request.method==="HEAD"?null:r.body,{status:r.status,headers:h});
