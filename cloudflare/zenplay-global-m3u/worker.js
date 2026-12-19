@@ -755,12 +755,12 @@ export default {
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
           const headers=new Headers({"User-Agent":userAgents[agentIndex]});
-          if(streamHeaders.referrer)headers.set("Referer",streamHeaders.referrer);
-          else if(agentIndex>0)headers.set("Referer",current.origin+"/");
-          if(agentIndex>0){
-            let origin=current.origin;
-            if(streamHeaders.referrer){try{origin=new URL(streamHeaders.referrer).origin;}catch{}}
-            headers.set("Origin",origin);
+          if(streamHeaders.referrer){
+            headers.set("Referer",streamHeaders.referrer);
+            try{headers.set("Origin",new URL(streamHeaders.referrer).origin);}catch{}
+          }else if(agentIndex>0){
+            headers.set("Referer",current.origin+"/");
+            headers.set("Origin",current.origin);
           }
           const range=incoming.headers.get("Range");if(range)headers.set("Range",range);
           const accept=incoming.headers.get("Accept");if(accept)headers.set("Accept",accept);
