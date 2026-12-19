@@ -1478,9 +1478,12 @@
       '<p class="xcat-global-m3u-note">'+esc(permissionText)+' Al reproducir, solo aparecen las fuentes que contienen ese contenido.</p></section>';
   }
 
+  function countUniqueM3UTitles(items) {
+    return new Set((items||[]).map(item=>norm(item&&item.title)).filter(Boolean)).size;
+  }
+
   function renderGlobalM3UCatalogPanel() {
-    const uniqueCount=items=>new Set((items||[]).map(item=>norm(item&&item.title)).filter(Boolean)).size;
-    const movieCount=uniqueCount(state.m3uMovies),seriesCount=uniqueCount(state.m3uSeries),liveCount=uniqueCount(state.m3uLive);
+    const movieCount=countUniqueM3UTitles(state.m3uMovies),seriesCount=countUniqueM3UTitles(state.m3uSeries),liveCount=countUniqueM3UTitles(state.m3uLive);
     const total=movieCount+seriesCount+liveCount;
     const fmt=value=>Number(value||0).toLocaleString("es-AR");
     const labels={idle:"SIN ACTUALIZAR",loading:"CARGANDO",ready:"ACTUALIZADO",partial:"CARGA PARCIAL",empty:"SIN CONTENIDO",error:"ERROR DE CARGA"};
@@ -1742,7 +1745,7 @@
       const total=movies.length+series.length+live.length;
       state.globalM3UStatus=failed.length?(total?"partial":"error"):(total?"ready":"empty");
       state.globalM3UStatusMessage=total
-        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+fmtM3UTotal(uniqueCount(movies))+" películas, "+fmtM3UTotal(uniqueCount(series))+" series y "+fmtM3UTotal(uniqueCount(live))+" canales.")
+        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+fmtM3UTotal(countUniqueM3UTitles(movies))+" películas, "+fmtM3UTotal(countUniqueM3UTitles(series))+" series y "+fmtM3UTotal(countUniqueM3UTitles(live))+" canales.")
         :(state.globalM3USources.length?"La lista se pudo consultar, pero no se encontró ningún contenido válido. Revisá el detalle por servidor.":"No hay servidores M3U guardados todavía.");
       if(partial&&state.globalM3UStatus==="ready")state.globalM3UStatus="partial";
       updateChannelRail();renderContentOnly();
