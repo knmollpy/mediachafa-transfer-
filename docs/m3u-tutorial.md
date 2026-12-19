@@ -49,7 +49,7 @@ El catálogo de ZenPlay muestra un panel compartido en sus pantallas con:
 
 El Worker devuelve `sourceStats`, `totalCount`, `counts`, `fetchedAt` y `errors` desde `GET /catalog`. Una lista que responda como M3U pero no contenga entradas `#EXTINF`, o cuyos enlaces no se puedan procesar, ya no se muestra como un catálogo vacío sin explicación. El importador registra el motivo para que se pueda corregir el formato o el proveedor.
 
-El panel tiene un botón **Actualizar catálogo** desde las pantallas de ZenPlay. Durante la consulta se muestra un indicador de carga; al terminar, los recuentos distinguen contenidos únicos de entradas repetidas en varios servidores.
+El panel tiene un botón **Actualizar catálogo** desde las pantallas de ZenPlay. Durante la consulta se muestra un indicador de carga; al terminar, los recuentos distinguen contenidos únicos de entradas repetidas en varios servidores. El total de películas, series/anime y canales cuenta títulos únicos por categoría; la cifra **Entradas de listas** conserva el número de entradas procesadas antes de quitar duplicados.
 
 ## API del Worker
 
