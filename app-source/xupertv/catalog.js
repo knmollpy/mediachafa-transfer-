@@ -1496,7 +1496,7 @@
     ).join("");
     const sourceRows=stats.map(item=>{
       const counts=item.counts||{};
-      const rowStatus=item.status==="ok"?"OK":item.status==="partial"?"PARCIAL":item.status==="empty"?"VACÍO":"ERROR";
+      const rowStatus=item.status==="ok"?"OK":item.status==="partial"?"PARCIAL":item.status==="empty"?"VACÍO":item.status==="retry"?"TEMPORAL":"ERROR";
       const detail=item.error||item.warning||((item.entryCount||0)+" entradas detectadas · "+(item.usableCount||0)+" válidas");
       return '<div class="xcat-m3u-diagnostic-row"><div><strong>'+esc(item.sourceLabel||"Servidor M3U")+'</strong><small>'+esc(rowStatus)+' · '+fmt(item.usableCount)+' contenidos</small></div>'+
         '<span>'+fmt(counts.movie)+' pelis · '+fmt(counts.series)+' series · '+fmt(counts.live)+' TV</span>'+
@@ -1613,10 +1613,14 @@
       const data=await globalM3URequest("/sources",{method:"POST",body:JSON.stringify({label,url})},true);
       const validation=data.validation||{},counts=validation.counts||{};
       const parsed=Number(validation.usableCount||0);
-      setStatus("M3U guardada: "+data.source.label+" · "+parsed.toLocaleString("es-AR")+" enlaces válidos ("+
-        Number(counts.movie||0).toLocaleString("es-AR")+" películas, "+
-        Number(counts.series||0).toLocaleString("es-AR")+" series y "+
-        Number(counts.live||0).toLocaleString("es-AR")+" canales).");
+      if(data.pending){
+        setStatus("Servidor guardado en estado pendiente: "+data.source.label+". "+String(validation.error||"El proveedor está temporalmente no disponible.")+" ZenPlay lo volverá a consultar al actualizar el catálogo.");
+      }else{
+        setStatus("M3U guardada: "+data.source.label+" · "+parsed.toLocaleString("es-AR")+" enlaces válidos ("+
+          Number(counts.movie||0).toLocaleString("es-AR")+" películas, "+
+          Number(counts.series||0).toLocaleString("es-AR")+" series y "+
+          Number(counts.live||0).toLocaleString("es-AR")+" canales).");
+      }
       await loadGlobalM3USettings(true);await loadGlobalM3UPlaylist(true);
       return true;
     }catch(error){
