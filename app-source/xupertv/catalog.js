@@ -2885,6 +2885,8 @@
         const data=await fetchJson(url.href);
         if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
+      } else if(item.providerData&&item.providerData.providerType==="global-m3u-series") {
+        state.seriesInfo={episodes:item.m3uEpisodes||{}};
       } else if(item.providerData&&item.providerData.providerType==="saved-xtream") {
         const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
         if(item.type==="series"){
@@ -2935,9 +2937,11 @@
         '</select></div><div class="xcat-episode-list">'+list.map(ep=>'<article class="xcat-episode"><div><strong>'+esc(ep.title||ep.name||("Episodio "+(ep.episode_num||"")))+'</strong><small>'+esc(ep.info&&(ep.info.plot||ep.info.duration)||"")+'</small></div>'+
         '<button type="button" class="xcat-primary" data-play-episode="'+esc(ep.id)+'">▶ Ver</button></article>').join("")+'</div></section>';
     }
-    const play=available
+    const play=item.providerData&&item.providerData.providerType==="global-m3u-series"
+      ? '<button class="xcat-primary" type="button" disabled>Elegí un episodio</button>'
+      : (available
       ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
-      : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>');
+      : (item.pelisflixSlug?'<button class="xcat-secondary" type="button" disabled>Servidor no compatible en web</button>':'<button class="xcat-primary" type="button" data-open-source>＋ Conectar fuente</button>'));
     const kicker=item.pelisflixSlug?"PELÍCULA · PELICULASFLIX":(item.type==="series"?"SERIE":"PELÍCULA")+(item.freeVideoId?" · GRATIS EN CANAL OFICIAL":(item.providerData?" · DISPONIBLE EN TU FUENTE":" · CATÁLOGO"));
     const note=item.pelisflixSlug
       ? (pelisflixDirect?"PeliculasFlix · enlace directo compatible con knmollpy.":"PeliculasFlix · este título usa servidores de terceros que requieren Kino Resolver en la app nativa.")
@@ -3197,6 +3201,7 @@ async function activateVideoFullscreen() {
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
     state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
+    if(item.providerData.providerType==="global-m3u-series")return setStatus("Elegí una temporada y un episodio para reproducir esta serie.");
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="saved-xtream") {
       const info=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:"movie",id:item.providerData.providerId});
@@ -3220,6 +3225,12 @@ async function activateVideoFullscreen() {
   }
   async function playEpisode(series,episode) {
     if(!episode||!episode.id)return;
+    if(series&&series.providerData&&series.providerData.providerType==="global-m3u-series"){
+      const url=safeHttp(episode.streamUrl);
+      if(!url)return setStatus("Este episodio no tiene un enlace M3U reproducible.");
+      state.livePlaying=null;state.sourceLabel=episode.sourceLabel||series.sourceLabel||"Servidor M3U";
+      return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie · "+state.sourceLabel);
+    }
     if(series&&series.providerData&&series.providerData.providerType==="saved-xtream"){
       const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
       const ticket=await savedIptvRequest("/ticket",{account:series.providerData.accountId,type:"series",id:episode.id,ext});
