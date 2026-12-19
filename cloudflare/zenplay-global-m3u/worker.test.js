@@ -1,0 +1,135 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.js";
+
+const SECRET = "0123456789abcdef".repeat(4);
+const ORIGIN = "https://zenplay-global-m3u.nxmollpy.workers.dev";
+const SOURCE_URL = "https://provider.example.test/start.m3u";
+
+function makeEnv(initial = null) {
+  const store = new Map();
+  if (initial) store.set("zenplay-global-m3u:v1", JSON.stringify(initial));
+  return {
+    store,
+    env: {
+      GLOBAL_CONFIG: {
+        async get(key, type) {
+          const raw = store.get(key);
+          if (raw == null) return null;
+          return type === "json" ? JSON.parse(raw) : raw;
+        },
+        async put(key, value) { store.set(key, String(value)); }
+      },
+      OWNER_USER_ID: "owner-test",
+      SUPABASE_URL: "https://supabase.example.test",
+      SUPABASE_PUBLISHABLE_KEY: "publishable-test",
+      M3U_STREAM_SECRET: SECRET
+    }
+  };
+}
+
+async function call(env, path, options = {}) {
+  return worker.fetch(new Request(ORIGIN + path, options), env);
+}
+
+function ownerHeaders() {
+  return { Authorization: "Bearer owner-session", "Content-Type": "application/json" };
+}
+
+test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, then serves catalog", async t => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas" tvg-name="Película Uno",Película Uno',
+    "https://media.example.test/movie.mp4",
+    '#EXTINF:-1 group-title="Series",Serie Uno',
+    "#EXTVLCOPT:http-user-agent=ZenPlay-Test-Agent",
+    "#EXTVLCOPT:http-referrer=https://player.example.test/",
+    "https://media.example.test/episode.m3u8",
+    "#EXTGRP:Deportes",
+    "https://media.example.test/live.m3u8"
+  ].join("\n");
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    requests.push({ url: url.href, headers: new Headers(init.headers || {}) });
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response(null, { status: 302, headers: { Location: "https://cdn.example.test/playlist.m3u" } });
+    }
+    if (url.hostname === "cdn.example.test") {
+      return new Response(playlist, { status: 200, headers: { "Content-Type": "audio/x-mpegurl" } });
+    }
+    if (url.hostname === "media.example.test") {
+      return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Lista de prueba", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+  const savedData = await saved.json();
+  assert.equal(savedData.ok, true);
+  assert.equal(savedData.validation.usableCount, 3);
+  assert.deepEqual(savedData.validation.counts, { movie: 1, series: 1, live: 1 });
+  assert.equal(savedData.validation.finalHost, "cdn.example.test");
+
+  const catalogResponse = await call(env, "/catalog");
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.equal(catalog.totalCount, 3);
+  assert.equal(catalog.sources.length, 1);
+  assert.equal(catalog.sourceStats[0].status, "ok");
+  assert.equal(catalog.sourceStats[0].usableCount, 3);
+  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 1 });
+
+  const series = catalog.items.find(item => item.title === "Serie Uno");
+  assert.ok(series);
+  const token = new URL(series.streamUrl).searchParams.get("token");
+  assert.ok(token);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(token));
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "video bytes");
+
+  const mediaRequest = requests.find(item => item.url === "https://media.example.test/episode.m3u8");
+  assert.ok(mediaRequest);
+  assert.equal(mediaRequest.headers.get("User-Agent"), "ZenPlay-Test-Agent");
+  assert.equal(mediaRequest.headers.get("Referer"), "https://player.example.test/");
+});
+
+test("does not save a playlist that contains no usable stream links", async t => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response("#EXTM3U\n#EXTINF:-1,Entry without a stream\n", {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env, store } = makeEnv();
+  const response = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Lista vacía", url: SOURCE_URL })
+  });
+  assert.equal(response.status, 400);
+  const data = await response.json();
+  assert.match(data.error, /no contiene enlaces/i);
+  assert.equal(store.has("zenplay-global-m3u:v1"), false);
+});
