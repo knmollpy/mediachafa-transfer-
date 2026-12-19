@@ -5,6 +5,8 @@ on:
     branches: [main, backup/m3u-tutorial]
     paths:
       - "cloudflare/zenplay-global-m3u/**"
+      - "functions/api/xupertv/zenplay-m3u.js"
+      - "functions/api/xupertv/zenplay-m3u.test.js"
       - "app-source/xupertv/catalog.js"
       - "index.html"
       - "sw.js"
@@ -13,6 +15,8 @@ on:
   pull_request:
     paths:
       - "cloudflare/zenplay-global-m3u/**"
+      - "functions/api/xupertv/zenplay-m3u.js"
+      - "functions/api/xupertv/zenplay-m3u.test.js"
       - "package.json"
       - ".github/workflows/zenplay-m3u-worker.yml"
 
@@ -32,5 +36,11 @@ jobs:
         run: node --check cloudflare/zenplay-global-m3u/worker.test.js
       - name: Check ZenPlay catalog syntax
         run: node --check app-source/xupertv/catalog.js
+      - name: Check Pages M3U proxy syntax
+        run: node --check functions/api/xupertv/zenplay-m3u.js
+      - name: Check Pages M3U proxy regression test syntax
+        run: node --check functions/api/xupertv/zenplay-m3u.test.js
       - name: Run M3U Worker regression tests
         run: node --test cloudflare/zenplay-global-m3u/worker.test.js
+      - name: Run Pages proxy regression tests
+        run: node --test functions/api/xupertv/zenplay-m3u.test.js
