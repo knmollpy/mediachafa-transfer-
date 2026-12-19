@@ -75,6 +75,26 @@ test("catalog streams all 84652 entries unchanged and preserves encrypted playba
   assert.equal(last.searchParams.get("i"), String(count - 1));
 });
 
+test("Pages proxy forwards Xtream VOD pages and series details", async t => {
+  const seen = [];
+  withFetch(t, async input => {
+    const url = new URL(String(input));
+    seen.push({ pathname: url.pathname, kind: url.searchParams.get("kind"), offset: url.searchParams.get("offset"), seriesId: url.searchParams.get("seriesId") });
+    return Response.json({ ok: true });
+  });
+
+  const page = await onRequest({ request: makeRequest("/catalog/xtream/page?sourceId=source-1&kind=movie&offset=300&limit=300") });
+  assert.equal(page.status, 200);
+  assert.equal((await page.json()).ok, true);
+  const detail = await onRequest({ request: makeRequest("/catalog/xtream/detail?sourceId=source-1&seriesId=77") });
+  assert.equal(detail.status, 200);
+  assert.equal((await detail.json()).ok, true);
+  assert.deepEqual(seen, [
+    { pathname: "/catalog/xtream/page", kind: "movie", offset: "300", seriesId: null },
+    { pathname: "/catalog/xtream/detail", kind: null, offset: null, seriesId: "77" }
+  ]);
+});
+
 test("stream proxy forwards token, item index and fingerprint to the Worker", async t => {
   const params = new URLSearchParams({
     path: "/stream",
