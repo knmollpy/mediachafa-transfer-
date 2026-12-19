@@ -1779,10 +1779,13 @@
       const failed=Array.isArray(data.errors)?data.errors:[];
       const partial=failed.length||state.globalM3USourceStats.some(item=>item&&item.status==="partial");
       const total=movies.length+series.length+live.length;
+      const temporaryCount=state.globalM3USourceStats.filter(item=>item&&item.status==="retry").length;
       state.globalM3UStatus=failed.length?(total?"partial":"error"):(total?"ready":"empty");
       state.globalM3UStatusMessage=total
-        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+fmtM3UTotal(countUniqueM3UTitles(movies))+" películas, "+fmtM3UTotal(countUniqueM3UTitles(series))+" series y "+fmtM3UTotal(countUniqueM3UTitles(live))+" canales.")
-        :(state.globalM3USources.length?"La lista se pudo consultar, pero no se encontró ningún contenido válido. Revisá el detalle por servidor.":"No hay servidores M3U guardados todavía.");
+        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+fmtM3UTotal(countUniqueM3UTitles(movies))+" películas, "+fmtM3UTotal(countUniqueM3UTitles(series))+" series y "+fmtM3UTotal(countUniqueM3UTitles(live))+" canales."+(temporaryCount?" "+temporaryCount+" servidor(es) temporalmente no disponibles; se conservaron para reintento.":""))
+        :(temporaryCount
+          ?temporaryCount+" servidor(es) temporalmente no disponibles (por ejemplo HTTP 503). Las listas se conservaron y se pueden volver a consultar con «Actualizar catálogo»."
+          :(failed.length?"No se pudieron leer una o más listas. Revisá el diagnóstico de cada servidor.":(state.globalM3USources.length?"Las listas respondieron, pero no se encontró contenido reproducible. Revisá el formato de cada servidor.":"No hay servidores M3U guardados todavía.")));
       if(partial&&state.globalM3UStatus==="ready")state.globalM3UStatus="partial";
       updateChannelRail();renderContentOnly();
       setStatus(state.globalM3UStatusMessage+(failed.length?" Se detectaron "+failed.length+" servidor(es) con error.":""));
