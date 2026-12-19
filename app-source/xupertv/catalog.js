@@ -9,6 +9,7 @@
   const CINEMETA = "https://v3-cinemeta.strem.io";
   const ACCOUNT_NOTES_API = "https://mediachafa-storage.nxmollpy.workers.dev/accounts";
   const XUPER_IPTV_API = "https://mediachafa-storage.nxmollpy.workers.dev/xupertv";
+  const M3U_SOURCE_STORAGE_KEY = "mediachafa-zenplay-m3u-source";
   // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de ZenPlay.
   const ARGENTINA_CHANNELS = [
     {id:"tv-publica",title:"Televisión Pública",group:"Aire · YouTube oficial",channelId:"UCs231K71Bnu5295_x0MB5Pg",poster:"https://www.google.com/s2/favicons?domain=tvpublica.com.ar&sz=128",code:"TVP"},
@@ -1005,7 +1006,7 @@
       if(!state.cloudStreamReady)void loadCloudStreamPage(true);
       void loadCloudStreamProviders();
     }
-    if(screen==="accounts"){void loadAccountNotes();if(state.savedIptvOwner)void loadSavedIptvAccounts();}
+    if(screen==="accounts")void loadAccountNotes();
     if(screen==="anime"&&!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
   }
   function favButton(item) {
@@ -1427,72 +1428,6 @@
     if(!session||!session.token||session.anonymous)throw new Error("Iniciá sesión con tu cuenta de MediaChafa para ver Cuentas.");
     return session.token;
   }
-  function renderSavedIptvManager() {
-    const controls = (state.savedIptvOwner || state.accountsCanEdit)
-      ? '<form class="xcat-iptv-manual-form" id="xcat-manual-iptv-form">' +
-          '<label>Servidor o enlace Xtream<input id="xcat-manual-iptv-server" name="server" type="text" maxlength="2000" autocomplete="url" required placeholder="http://servidor:puerto o enlace get.php"></label>' +
-          '<label>Usuario<input id="xcat-manual-iptv-username" name="username" type="text" maxlength="200" autocomplete="username" required placeholder="Tu username"></label>' +
-          '<label>Contraseña<input id="xcat-manual-iptv-password" name="password" type="password" maxlength="300" autocomplete="current-password" required placeholder="Tu password"></label>' +
-          '<button class="xcat-account-save" type="submit" '+(state.savedIptvManualBusy?"disabled":"")+'>'+(state.savedIptvManualBusy?"Verificando…":"Guardar cuenta y cargar catálogo")+'</button>' +
-        '</form>' +
-        '<div class="xcat-iptv-import-row"><label class="xcat-iptv-upload" for="xcat-iptv-accounts-file">＋ Importar archivo TXT</label><input id="xcat-iptv-accounts-file" type="file" accept=".txt,text/plain" hidden></div>'
-      : '<div class="xcat-account-readonly">El alta de cuentas IPTV está disponible solamente para la cuenta dueña de MediaChafa.</div>';
-    const status = state.savedIptvStatus || "Todavía no hay cuentas IPTV agregadas.";
-    return '<section class="xcat-account-editor xcat-iptv-manager"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">CATÁLOGO PRIVADO</span><h3>Agregar una cuenta IPTV</h3><p>Ingresá el servidor que corresponde a esa cuenta. Podés pegar la URL base o el enlace completo get.php de tu lista; la dirección se normaliza y los datos de acceso se guardan cifrados.</p></div><span class="xcat-account-filetag">XTREAM</span></header>' +
-      '<div class="xcat-iptv-manager-body">'+controls+'<p id="xcat-iptv-manager-status" class="xcat-iptv-manager-status" role="status" aria-live="polite">'+esc(status)+'</p></div></section>';
-  }
-  async function saveManualIptvAccount(form) {
-    if (state.savedIptvManualBusy) return;
-    const server = String(form.querySelector("#xcat-manual-iptv-server")?.value || "").trim();
-    const username = String(form.querySelector("#xcat-manual-iptv-username")?.value || "").trim();
-    const password = String(form.querySelector("#xcat-manual-iptv-password")?.value || "");
-    if (!server || !username || !password) {
-      state.savedIptvStatus = "Ingresá el servidor, el usuario y la contraseña.";
-      const status = $("xcat-iptv-manager-status");
-      if (status) status.textContent = state.savedIptvStatus;
-      return;
-    }
-    state.savedIptvManualBusy = true;
-    state.savedIptvStatus = "Verificando esta cuenta en su propio servidor y guardándola cifrada…";
-    const status = $("xcat-iptv-manager-status");
-    if (status) status.textContent = state.savedIptvStatus;
-    const submit = form.querySelector('button[type="submit"]');
-    if (submit) { submit.disabled = true; submit.textContent = "Verificando…"; }
-    try {
-      if (!state.savedIptvOwner) await refreshSavedIptvOwner();
-      if (!state.savedIptvOwner) throw new Error("Iniciá sesión con la cuenta dueña para agregar una cuenta IPTV.");
-      const token = await accountAuthToken();
-      const response = await fetch(XUPER_IPTV_API + "/manual", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
-        credentials: "omit",
-        cache: "no-store",
-        body: JSON.stringify({ server, username, password })
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "No se pudo verificar ni guardar la cuenta.");
-      state.savedIptvAccounts = Array.isArray(data.accounts) ? data.accounts : state.savedIptvAccounts;
-      state.savedIptvVisible = state.savedIptvAccounts.length > 0;
-      state.savedIptvCatalogReady = false;
-      state.savedIptvSelected = "";
-      state.savedIptvSelectedLabel = "";
-      state.savedIptvGroup = "all";
-      state.savedIptvStatus = data.duplicate
-        ? "Esta cuenta ya estaba guardada. Actualizando su catálogo…"
-        : "Cuenta verificada y guardada de forma cifrada. Cargando su catálogo…";
-      form.reset();
-      if (state.screen === "accounts") renderContentOnly();
-      await loadSavedXtreamCatalog(true);
-    } catch (error) {
-      state.savedIptvStatus = "No se pudo agregar la cuenta: " + (error && error.message ? error.message : "error de conexión.");
-      setStatus(state.savedIptvStatus);
-    } finally {
-      state.savedIptvManualBusy = false;
-      if (state.screen === "accounts") renderContentOnly();
-      updateChannelRail();
-    }
-  }
-
   function renderAccountsPage() {
     const selected=XUPER_ACCOUNT_PROVIDERS.find(item=>item.id===state.accountSelectedProvider)||XUPER_ACCOUNT_PROVIDERS[0];
     const note=state.accountNotes[selected.id]||{text:"",updatedAt:null};
@@ -1510,7 +1445,6 @@
       '<header class="xcat-accounts-heading"><div><span class="xcat-kicker">BIBLIOTECA COMPARTIDA</span><h2>Cuentas</h2><p>Notas compartidas de los servicios. Elegí un logo para abrir su archivo TXT.</p></div>'+
       '<button type="button" class="xcat-secondary xcat-account-refresh" data-account-refresh>↻ Actualizar</button></header>'+
       '<div class="xcat-account-access">'+(state.accountsCanEdit?"✎ EDICIÓN DE DUEÑO":"▣ LECTURA COMPARTIDA")+' · '+esc(accessText)+'</div>'+
-      renderSavedIptvManager()+
       (state.accountsError?'<div class="xcat-account-error" role="alert">'+esc(state.accountsError)+'</div>':"")+
       (state.accountsBusy?'<div class="xcat-account-loading"><span class="xcat-spinner"></span>Sincronizando los archivos…</div>':"")+
       '<div class="xcat-account-grid">'+cards+'</div>'+
@@ -2290,15 +2224,15 @@
       '<input id="xt-search"><select id="xt-category"></select><div id="xt-channel-list"></div></div>';
   }
   function sourceForm() {
-    return '<div class="xcat-sheet-backdrop" data-close-source></div><div class="xcat-sheet-panel"><div class="xcat-sheet-head"><div><span class="xcat-kicker">TUS CONTENIDOS</span><h2>Conectar fuente</h2><p>Usá un servidor que tengas autorización para utilizar.</p></div><button type="button" class="xcat-icon-button" data-close-source>×</button></div>'+
-      '<form id="xcat-xtream-form"><label>URL del servidor</label><input id="xcat-server" type="url" placeholder="https://servidor:puerto" autocomplete="url" required>'+
-      '<label>Usuario</label><input id="xcat-user" type="text" autocomplete="username" required><label>Contraseña</label><input id="xcat-password" type="password" autocomplete="current-password" required>'+
-      '<button class="xcat-primary xcat-full" id="xcat-connect-submit" type="submit">Conectar y cargar catálogo</button>'+
-      '<p class="xcat-form-note">Las credenciales se mantienen solo en memoria durante esta sesión; no se guardan en MediaChafa. El servidor debe permitir solicitudes desde el navegador (CORS).</p>'+
-      '<div class="xcat-source-error" id="xcat-source-error" role="status"></div></form><div class="xcat-source-divider"><span>O importá tu lista</span></div>'+
-      '<div class="xcat-source-file"><label for="xcat-m3u-file">Importar archivo M3U / M3U8</label><input id="xcat-m3u-file" type="file" accept=".m3u,.m3u8,.txt"></div>'+
-      '<form id="xcat-m3u-url-form"><label>URL de lista M3U / M3U8</label><input id="xcat-m3u-url" type="url" placeholder="https://servidor/lista.m3u"><button class="xcat-secondary xcat-full" type="submit">Cargar lista</button></form>'+
-      (state.xtream?'<button class="xcat-disconnect" id="xcat-disconnect" type="button">Desconectar '+esc(state.sourceLabel)+'</button>':"")+'</div>';
+    let savedUrl="";
+    try{savedUrl=localStorage.getItem(M3U_SOURCE_STORAGE_KEY)||"";}catch(_error){}
+    return '<div class="xcat-sheet-backdrop" data-close-source></div><div class="xcat-sheet-panel xcat-m3u-sheet">'+
+      '<div class="xcat-sheet-head"><div><span class="xcat-kicker">TU CATÁLOGO</span><h2>Añadir lista M3U</h2><p>Pegá el enlace M3U de tu proveedor. No hacen falta usuario ni contraseña por separado.</p></div><button type="button" class="xcat-icon-button" data-close-source aria-label="Cerrar">×</button></div>'+
+      '<form id="xcat-m3u-url-form"><label for="xcat-m3u-url">Enlace de la lista M3U / M3U8</label>'+
+      '<input id="xcat-m3u-url" type="url" inputmode="url" autocomplete="url" required maxlength="4000" value="'+esc(savedUrl)+'" placeholder="https://servidor/lista.m3u">'+
+      '<button class="xcat-primary xcat-full" id="xcat-m3u-submit" type="submit">＋ Añadir al catálogo</button>'+
+      '<p class="xcat-form-note">La lista se ordena automáticamente en Películas, Series y En vivo. El enlace se guarda únicamente en este dispositivo para volver a cargarla al abrir ZenPlay. Mantenelo privado si incluye datos de acceso.</p>'+
+      '<div class="xcat-source-error" id="xcat-source-error" role="status" aria-live="polite"></div></form></div>';
   }
   function captureFocusedInput(container) {
     const active=document.activeElement;
@@ -2322,21 +2256,7 @@
   }
 
   function renderSavedIptvHeaderAction() {
-    if(!state.savedIptvOwner)return "";
-    const summary=String(state.savedIptvStatus||"");
-    const added=summary.match(/se añadieron\s+(\d+)\s+cuentas nuevas/i);
-    const isImportSuccess=/^Importación correcta:/i.test(summary);
-    const isDuplicateOnly=/^No se añadieron cuentas nuevas:/i.test(summary);
-    const isImportError=/^(?:No se pudo importar|No se importó|Error al consultar)/i.test(summary);
-    const result=(isImportSuccess||isDuplicateOnly)
-      ? '<span class="xcat-private-iptv-result" title="'+esc(summary)+'" aria-label="'+esc(summary)+'">'+
-          (added?"+ "+added[1]:"0")+'</span>'
-      : (isImportError
-          ? '<span class="xcat-private-iptv-result is-error" title="'+esc(summary)+'" aria-label="'+esc(summary)+'">!</span>'
-          : "");
-    return '<label class="xcat-private-iptv-action" for="xcat-saved-iptv-file-header" title="Importar catálogo privado desde TXT" aria-label="Importar catálogo privado desde TXT">TXT</label>'+
-      result+
-      '<input id="xcat-saved-iptv-file-header" type="file" accept=".txt,text/plain" '+(state.savedIptvBusy?"disabled":"")+' hidden>';
+    return '<button class="xcat-private-iptv-action" type="button" data-open-source title="Añadir una lista M3U" aria-label="Añadir una lista M3U">＋ AÑADIR M3U</button>';
   }
   function syncSavedIptvHeaderAction() {
     const slot=$("xcat-private-iptv-action");
@@ -2382,8 +2302,9 @@
         '<div class="xcat-topbar-title"><span class="xcat-kicker">CATÁLOGO MULTIMEDIA</span><strong>'+sectionTitle+'</strong></div>'+
         '<div class="xcat-fcz-tools">'+
           '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
+          '<span id="xcat-private-iptv-action">'+renderSavedIptvHeaderAction()+'</span>'+
           '<a class="xcat-netflix-link" href="https://www.netflix.com/unsupported?nftoken=Bgi%2FxOvcAxLCAfhlcFna84dBvCKS4BhcwwPZneJT2N980allKjs%2F03X%2BS4wtc7qMucTstjYO2k1RXHalDrG%2F4I9bgsDBgNgCyayceR75gE3y3STKzJY13FrAZqbZOQv5TD%2B3q49N0ClDw2Pux%2B1nDMN4VUP2WB1em3a%2B%2F9i8d7jY%2B2fxNrIufwQSg9Iy5jL4WukKAytmtvdT%2Fu2w%2F4Qx0sTAJ6pkGqTWrHHbG3ObGWF4RdTy4l6nkIU3zjQI2NLO8NmufWU%2BOpptp9KmGAYiDgoMTzBT24ermWSW2zFn" target="_blank" rel="noopener noreferrer" aria-label="Abrir Netflix en una pestaña nueva"><svg class="xcat-netflix-logo" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M3 1h5.1l7.8 19.2V1H21v26h-5.1L8.1 7.8V27H3z" fill="url(#xcat-netflix-gradient)"/><defs><linearGradient id="xcat-netflix-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6121d"/><stop offset="1" stop-color="#b1060e"/></linearGradient></defs></svg><span>NETFLIX</span></a>'+
-          '<a class="xcat-crunchyroll-link" href="https://www.crunchyroll.com/es" target="_blank" rel="noopener noreferrer" aria-label="Abrir Crunchyroll en una pestaña nueva"><span class="xcat-crunchyroll-mark" aria-hidden="true">C</span><span>CRUNCHYROLL</span></a>'+'<span class="xcat-owner-pill">knmollpy</span><span id="xcat-private-iptv-action"></span>'+systemStatusMarkup()+
+          '<a class="xcat-crunchyroll-link" href="https://www.crunchyroll.com/es" target="_blank" rel="noopener noreferrer" aria-label="Abrir Crunchyroll en una pestaña nueva"><span class="xcat-crunchyroll-mark" aria-hidden="true">C</span><span>CRUNCHYROLL</span></a>'+'<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
@@ -2392,6 +2313,7 @@
       renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
     syncChannelRailState();
+    syncSavedIptvHeaderAction();
     bindInputs();
     syncFullscreenButton();
     updateSystemStatus();
@@ -2417,77 +2339,64 @@
   }
   function showSource() {
     const sheet=$("xcat-source-sheet");
-    if(sheet){sheet.classList.remove("hidden");bindSourceForms();}
+    if(sheet)sheet.classList.remove("hidden");
+    const input=$("xcat-m3u-url");
+    if(input){input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(_error){}}
   }
-  function closeSource() { const sheet=$("xcat-source-sheet");if(sheet)sheet.classList.add("hidden"); }
+  function closeSource() {
+    const sheet=$("xcat-source-sheet");
+    if(sheet)sheet.classList.add("hidden");
+  }
   function sourceError(message) {
-    const node=$("xcat-source-error");if(node)node.textContent=message;setStatus(message);
+    const node=$("xcat-source-error");
+    if(node)node.textContent=message;
+    setStatus(message);
   }
-  function bindSourceForms() {
-    const xtForm=$("xcat-xtream-form");
-    if(xtForm&&!xtForm.dataset.bound){xtForm.dataset.bound="1";xtForm.addEventListener("submit",async e=>{e.preventDefault();await connectXtream();});}
-    const m3uForm=$("xcat-m3u-url-form");
-    if(m3uForm&&!m3uForm.dataset.bound){m3uForm.dataset.bound="1";m3uForm.addEventListener("submit",async e=>{
-      e.preventDefault();const url=safeHttp($("xcat-m3u-url").value.trim());if(!url)return sourceError("Ingresá una URL HTTP o HTTPS válida.");
-      try{const r=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});if(!r.ok)throw new Error("El servidor respondió HTTP "+r.status+".");
-        const text=await r.text();if(text.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
-        importM3U(text,new URL(url).hostname,url);closeSource();
-      }catch(error){sourceError((error.message||"No se pudo cargar la lista.")+" El servidor debe permitir CORS.");}
-    });}
-    const file=$("xcat-m3u-file");
-    if(file&&!file.dataset.bound){file.dataset.bound="1";file.addEventListener("change",async e=>{
-      const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
-      if(f.size>8*1024*1024)return sourceError("El archivo supera el límite de 8 MB.");
-      try{importM3U(await f.text(),f.name,null);closeSource();}catch(error){sourceError(error.message||"No se pudo leer la lista.");}
-    });}
-    const disconnect=$("xcat-disconnect");
-    if(disconnect&&!disconnect.dataset.bound){disconnect.dataset.bound="1";disconnect.addEventListener("click",()=>{
-      state.xtream=null;state.providerMovies=[];state.providerSeries=[];state.providerLive=[];state.sourceLabel="";closeSource();render();
-    });}
-    root.querySelectorAll("[data-close-source]").forEach(button=>{if(button.dataset.bound)return;button.dataset.bound="1";button.addEventListener("click",closeSource);});
-  }
-  function serverBase(value) {
-    let raw=String(value||"").trim();if(!raw)throw new Error("Ingresá la URL del servidor.");
-    if(!/^https?:\/\//i.test(raw))raw="https://"+raw;
-    const u=new URL(raw);if(u.protocol!=="http:"&&u.protocol!=="https:")throw new Error("Solo se admiten URL HTTP o HTTPS.");
-    u.search="";u.hash="";u.pathname=u.pathname.replace(/\/(player_api\.php|get\.php)$/i,"").replace(/\/+$/,"");
-    return u.origin+u.pathname;
-  }
-  function xtreamUrl(action,extra) {
-    if(!state.xtream)throw new Error("No hay un servidor conectado.");
-    const url=new URL("player_api.php",state.xtream.server.replace(/\/+$/,"")+"/");
-    url.searchParams.set("username",state.xtream.username);url.searchParams.set("password",state.xtream.password);
-    if(action)url.searchParams.set("action",action);
-    Object.entries(extra||{}).forEach(([k,v])=>{if(v!==null&&v!==undefined&&v!=="")url.searchParams.set(k,String(v));});
-    return url.href;
-  }
-  function xtreamGet(action,extra) { return fetchJson(xtreamUrl(action,extra)); }
-  async function connectXtream() {
-    const button=$("xcat-connect-submit");const box=$("xcat-source-error");if(box)box.textContent="";
-    try {
-      const server=serverBase($("xcat-server").value),username=$("xcat-user").value.trim(),password=$("xcat-password").value;
-      if(!username||!password)throw new Error("Completá el usuario y la contraseña.");
-      button.disabled=true;button.textContent="Verificando servidor…";
-      const url=new URL("player_api.php",server.replace(/\/+$/,"")+"/");url.searchParams.set("username",username);url.searchParams.set("password",password);
-      const auth=await fetchJson(url.href);
-      if(auth&&auth.user_info&&Number(auth.user_info.auth)===0)throw new Error("El servidor rechazó las credenciales.");
-      state.xtream={server,username,password};state.sourceLabel=new URL(server).hostname;
-      button.textContent="Cargando películas y series…";
-      await loadXtreamCatalog();closeSource();render();
-      setStatus("Fuente conectada: "+state.sourceLabel+".");
-    } catch(error) {
-      sourceError((error.message||"No se pudo conectar.")+" Si aparece un error de CORS, el proveedor debe habilitar acceso desde el navegador.");
-      state.xtream=null;button.disabled=false;button.textContent="Conectar y cargar catálogo";
+  async function addM3USource(value,options) {
+    const opts=options||{};
+    const url=safeHttp(String(value||"").trim());
+    if(!url){
+      sourceError("Pegá un enlace M3U válido que comience con http:// o https://.");
+      return false;
+    }
+    const submit=$("xcat-m3u-submit");
+    const input=$("xcat-m3u-url");
+    if(submit){submit.disabled=true;submit.textContent=opts.restore?"Restaurando catálogo…":"Leyendo lista…";}
+    if(input)input.disabled=true;
+    if(opts.restore)setStatus("Restaurando tu catálogo M3U guardado en este dispositivo…");
+    try{
+      const response=await fetch(url,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store"});
+      if(!response.ok)throw new Error("El proveedor respondió HTTP "+response.status+".");
+      let playlist=await response.text();
+      if(playlist.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
+      playlist=playlist.replace(/^\\uFEFF/,"");
+      if(!/^\\s*#EXTM3U/i.test(playlist))throw new Error("El enlace no devolvió una lista M3U válida (#EXTM3U).");
+      importM3U(playlist,new URL(url).hostname,url);
+      try{localStorage.setItem(M3U_SOURCE_STORAGE_KEY,url);}catch(_error){}
+      if(input)input.value=url;
+      setStatus("M3U cargada en ZenPlay: "+state.m3uMovies.length+" películas, "+state.m3uSeries.length+" series y "+state.m3uLive.length+" canales.");
+      closeSource();
+      if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
+      return true;
+    }catch(error){
+      const message=(error&&error.message?error.message:"No se pudo cargar la lista.")+
+        " El proveedor debe permitir acceso CORS desde el navegador.";
+      if(opts.restore)setStatus(message+" Se mantuvo disponible la TV pública de ZenPlay.");
+      else sourceError(message);
+      return false;
+    }finally{
+      if(submit){submit.disabled=false;submit.textContent="＋ Añadir al catálogo";}
+      if(input)input.disabled=false;
     }
   }
-  async function loadXtreamCatalog() {
-    const results=await Promise.all([xtreamGet("get_vod_streams"),xtreamGet("get_series"),xtreamGet("get_live_streams").catch(()=>[])]);
-    state.providerMovies=(Array.isArray(results[0])?results[0]:[]).slice(0,5000).map(x=>fromXtream(x,"movie")).filter(Boolean);
-    state.providerSeries=(Array.isArray(results[1])?results[1]:[]).slice(0,3000).map(x=>fromXtream(x,"series")).filter(Boolean);
-    state.providerLive=(Array.isArray(results[2])?results[2]:[]).slice(0,2000).map(item=>({
-      title:String(item.name||"Canal"),poster:safeHttp(item.stream_icon),group:String(item.category_name||"TV en vivo"),
-      providerData:item,sourceType:"xtream"
-    }));
+  async function restoreSavedM3USource() {
+    let savedUrl="";
+    try{savedUrl=localStorage.getItem(M3U_SOURCE_STORAGE_KEY)||"";}catch(_error){}
+    if(savedUrl){
+      const loaded=await addM3USource(savedUrl,{restore:true});
+      if(loaded)return;
+    }
+    if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
   }
   function importM3U(text,name,baseUrl) {
     if(!window.mediaChafaTV||!window.mediaChafaTV.loadPlaylist)throw new Error("El reproductor todavía no está listo.");
@@ -3073,7 +2982,7 @@ async function activateVideoFullscreen() {
   }
   function showSource() {
     const sheet=$("xcat-source-sheet");
-    if(sheet){sheet.classList.remove("hidden");bindSourceForms();}
+    if(sheet)sheet.classList.remove("hidden");
   }
   function closeSource() {const sheet=$("xcat-source-sheet");if(sheet)sheet.classList.add("hidden");}
   function sourceError(message) {const node=$("xcat-source-error");if(node)node.textContent=message;setStatus(message);}
@@ -3519,9 +3428,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     });
     root.addEventListener("submit",event=>{
       if(event.target.id==="xcat-user-media-form"){event.preventDefault();addUserMedia(event.target);return;}
-      if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
-      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
-      if(event.target.id==="xcat-manual-iptv-form"){event.preventDefault();void saveManualIptvAccount(event.target);return;}
+      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void addM3USource($("xcat-m3u-url")?$("xcat-m3u-url").value:"");return;}
       if(event.target.id==="xcat-cloudstream-search-form"){
         event.preventDefault();
         state.cloudStreamQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
@@ -3537,10 +3444,6 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(event.target.id==="xcat-quality-level"&&window.mediaChafaTV&&window.mediaChafaTV.selectQuality){window.mediaChafaTV.selectQuality(event.target.value);return;}
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
-      if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
-      if(event.target.id==="xcat-saved-iptv-file-header"||event.target.id==="xcat-iptv-accounts-file"){void importSavedIptvFile(event.target);return;}
-      if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;state.seriesEpisodeId="";renderDetail();return;}
       if(event.target.id==="xcat-series-episode"){state.seriesEpisodeId=event.target.value;return;}
       if(event.target.id==="xcat-anime-episode"){
@@ -3723,14 +3626,9 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     renderShell();
     startSystemStatus();
     bindRoot();
-    void refreshSavedIptvOwner();
-    // La sesión de MediaChafa puede terminar de establecerse después de montar ZenPlay.
-    // Revalidar el rol cuando el login emite session-ready evita ocultar el importador TXT.
-    window.addEventListener("mediaChafa:session-ready", () => { void refreshSavedIptvOwner(); });
     const tvTab = $("tv-tab");
     if (tvTab) {
       tvTab.addEventListener("click", () => {
-        void refreshSavedIptvOwner();
         if (!root.classList.contains("is-fullscreen") && document.fullscreenElement !== root) {
           void activateXuperFullscreen();
         }
@@ -3783,7 +3681,6 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       if(state.playerVisible)void stopPlaybackInPlace(true);
       state.immersiveHistoryGuard=false;
     });
-    bindSourceForms();
     if(window.mediaChafaTV&&window.mediaChafaTV.onTracksChanged)window.mediaChafaTV.onTracksChanged(renderTrackControls);
     if(!state.catalogReady)void loadCatalogs();
     if(!state.licensedMoviesReady&&!state.licensedMoviesBusy)void loadLicensedMovieCatalog();
@@ -3793,8 +3690,8 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     window.__mediaChafaZenplayEpgTimer=window.setInterval(()=>{
       if(document.visibilityState!=="hidden")void loadEpgPrograms();
     },60000);
-    // La lista argentina se carga sola al abrir XuperTV; el selector permite cambiar de región/categoría.
-    if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
+    // Restaurar la lista M3U del usuario o, si todavía no agregó una, cargar la TV pública predeterminada.
+    void restoreSavedM3USource();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
