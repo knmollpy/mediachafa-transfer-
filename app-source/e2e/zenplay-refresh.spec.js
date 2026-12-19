@@ -262,7 +262,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(dashboard).toContainText("Servidor respaldo");
   await expect(dashboard).toContainText("HTTP 403");
 
-  await page.locator('[data-go-screen="movies"]').click();
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" })).toBeVisible();
 });
 
