@@ -1012,7 +1012,7 @@ export default {
           if(/^\s*#EXTM3U/i.test(prefix)){
             if(bytes.byteLength>4194304)return json({error:"La lista HLS supera 4 MB."},502);
             const body=new TextDecoder().decode(bytes);
-            return new Response(await rewriteHls(body,finalUrl,source,k,p.exp,reqUrl.origin,p.headers||{}),{status:r.status,headers:{...cors,"Content-Type":"application/vnd.apple.mpegurl; charset=utf-8","Cache-Control":"no-store"}});
+            return new Response(await rewriteHls(body,finalUrl,source,k,p.exp,reqUrl.origin,headers),{status:r.status,headers:{...cors,"Content-Type":"application/vnd.apple.mpegurl; charset=utf-8","Cache-Control":"no-store"}});
           }
           // Some providers return media bytes even when the URL ends in .m3u8.
           // Preserve the original bytes instead of consuming the response and
