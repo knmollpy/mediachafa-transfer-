@@ -18,16 +18,15 @@ function withFetch(t, handler) {
   t.after(() => { globalThis.fetch = originalFetch; });
 }
 
-test("catalog streams large JSON and preserves encrypted playback parameters", async t => {
+test("catalog streams all 84652 entries unchanged and preserves encrypted playback parameters", async t => {
   const token = "sourceToken_A-123";
-  const index = "84651";
   const fingerprint = "z91k4";
-  const upstreamUrl = WORKER_ORIGIN + "/stream?token=" + token + "&i=" + index + "&h=" + fingerprint;
+  const upstreamUrl = index => WORKER_ORIGIN + "/stream?token=" + token + "&i=" + index + "&h=" + fingerprint;
   const count = 84652;
   const item = i => JSON.stringify({
     id: "item-" + i,
     title: "Contenido " + i,
-    streamUrl: upstreamUrl
+    streamUrl: upstreamUrl(i)
   });
   const chunks = [];
   let current = '{"totalCount":' + count + ',"items":[';
@@ -67,13 +66,13 @@ test("catalog streams large JSON and preserves encrypted playback parameters", a
   const first = new URL(data.items[0].streamUrl);
   const last = new URL(data.items.at(-1).streamUrl);
   for (const parsed of [first, last]) {
-    assert.equal(parsed.origin, PAGES_ORIGIN);
-    assert.equal(parsed.pathname, ROUTE);
-    assert.equal(parsed.searchParams.get("path"), "/stream");
+    assert.equal(parsed.origin, WORKER_ORIGIN);
+    assert.equal(parsed.pathname, "/stream");
     assert.equal(parsed.searchParams.get("token"), token);
-    assert.equal(parsed.searchParams.get("i"), index);
     assert.equal(parsed.searchParams.get("h"), fingerprint);
   }
+  assert.equal(first.searchParams.get("i"), "0");
+  assert.equal(last.searchParams.get("i"), String(count - 1));
 });
 
 test("stream proxy forwards token, item index and fingerprint to the Worker", async t => {
