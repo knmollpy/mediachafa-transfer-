@@ -1428,7 +1428,7 @@
     return session.token;
   }
   function renderSavedIptvManager() {
-    const controls = state.savedIptvOwner
+    const controls = (state.savedIptvOwner || state.accountsCanEdit)
       ? '<form class="xcat-iptv-manual-form" id="xcat-manual-iptv-form">' +
           '<label>Servidor o enlace Xtream<input id="xcat-manual-iptv-server" name="server" type="text" maxlength="2000" autocomplete="url" required placeholder="http://servidor:puerto o enlace get.php"></label>' +
           '<label>Usuario<input id="xcat-manual-iptv-username" name="username" type="text" maxlength="200" autocomplete="username" required placeholder="Tu username"></label>' +
@@ -1510,13 +1510,14 @@
       '<header class="xcat-accounts-heading"><div><span class="xcat-kicker">BIBLIOTECA COMPARTIDA</span><h2>Cuentas</h2><p>Notas compartidas de los servicios. Elegí un logo para abrir su archivo TXT.</p></div>'+
       '<button type="button" class="xcat-secondary xcat-account-refresh" data-account-refresh>↻ Actualizar</button></header>'+
       '<div class="xcat-account-access">'+(state.accountsCanEdit?"✎ EDICIÓN DE DUEÑO":"▣ LECTURA COMPARTIDA")+' · '+esc(accessText)+'</div>'+
+      renderSavedIptvManager()+
       (state.accountsError?'<div class="xcat-account-error" role="alert">'+esc(state.accountsError)+'</div>':"")+
       (state.accountsBusy?'<div class="xcat-account-loading"><span class="xcat-spinner"></span>Sincronizando los archivos…</div>':"")+
       '<div class="xcat-account-grid">'+cards+'</div>'+
       '<section class="xcat-account-editor"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">ARCHIVO DE TEXTO</span><h3>'+esc(selected.file)+'</h3><p>'+esc(selected.name)+' · '+esc(updated)+'</p></div><span class="xcat-account-filetag">.TXT</span></header>'+
       '<textarea id="xcat-account-text" maxlength="15000" spellcheck="true" aria-label="Texto compartido de '+esc(selected.name)+'" placeholder="'+(state.accountsCanEdit?"Escribí acá la información que querés compartir…":"Todavía no hay texto guardado.")+'"'+(state.accountsCanEdit?"":" readonly")+'>'+esc(note.text||"")+'</textarea>'+
       '<p class="xcat-account-permission">'+esc(state.accountsCanEdit?"El texto que guardes lo van a poder leer los otros usuarios de MediaChafa.":"El contenido se actualiza cuando tocás Actualizar o volvés a entrar a Cuentas.")+'</p>'+
-      save+'</section>'+renderSavedIptvManager()+'</section>';
+      save+'</section></section>';
   }
   async function loadAccountNotes() {
     if(state.accountsBusy)return;
@@ -1529,6 +1530,10 @@
       if(!response.ok)throw new Error(data.error||"No se pudieron cargar los archivos de Cuentas.");
       state.accountNotes=data.accounts&&typeof data.accounts==="object"?data.accounts:{};
       state.accountsCanEdit=data.canEdit===true;
+      if(state.accountsCanEdit){
+        state.savedIptvOwner=true;
+        void loadSavedIptvAccounts();
+      }
       state.accountsReady=true;
     } catch(error) {
       state.accountsError=error&&error.message?error.message:"No se pudieron sincronizar los archivos.";
