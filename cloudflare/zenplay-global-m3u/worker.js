@@ -346,7 +346,7 @@ export default {
           };
           const headers={
             userAgent:pipeHeaders.userAgent||meta.userAgent||"",
-            referrer:pipeHeaders.referrer||meta.referrer||""
+            referrer:pipeHeaders.referrer||meta.referrer||source.url||""
           };
           const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
           const group=String(meta.group||"Sin categoría").slice(0,120);
@@ -876,7 +876,7 @@ export default {
             const prefix=kind==="movie"?"movie":"live";
             const fallbackTarget=new URL("/"+prefix+"/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
             const target=xtreamPlaybackTarget(entry.direct_source||fallbackTarget);
-            streamUrl=await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"});
+            streamUrl=await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.href});
           }
           items.push({
             id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
