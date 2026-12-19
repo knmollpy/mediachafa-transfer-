@@ -420,25 +420,29 @@
               <div class="cinetic-eyebrow">De una idea a una pieza en movimiento</div>
               <h2 class="cinetic-heading">Contale qué querés crear.</h2>
               <p class="cinetic-intro">Describí una intro, un anuncio, un logo animado o una escena. La IA prepara la dirección visual y podés pedir cambios hablando normalmente.</p>
+              <div class="cinetic-export-settings">
+                <label for="cinetic-aspect">FORMATO DE SALIDA<select id="cinetic-aspect"><option value="16:9">Horizontal · 16:9</option><option value="9:16">Vertical · 9:16</option><option value="1:1">Cuadrado · 1:1</option><option value="4:5">Retrato · 4:5</option></select></label>
+                <label for="cinetic-fps">FOTOGRAMAS POR SEGUNDO<select id="cinetic-fps"><option value="60">60 fps · cinematográfico</option><option value="30">30 fps · liviano</option></select></label>
+              </div>
               <div class="cinetic-preview" id="cinetic-preview">
                 <canvas id="cinetic-canvas" width="1280" height="720" aria-label="Vista previa de la animación"></canvas>
                 <div class="cinetic-preview-empty" id="cinetic-preview-empty"><div><strong>Tu próximo video empieza acá</strong><span>La vista previa aparecerá cuando la IA termine de preparar el proyecto.</span></div></div>
               </div>
               <div class="cinetic-controls">
                 <button class="cinetic-button" type="button" id="cinetic-preview-button" disabled>▶ Vista previa</button>
-                <button class="cinetic-button primary" type="button" id="cinetic-render-button" disabled>✦ Crear video (.webm)</button>
+                <button class="cinetic-button primary" type="button" id="cinetic-render-button" disabled>✦ Render Cinetic · MP4</button>
                 <button class="cinetic-button" type="button" id="cinetic-project-download" disabled>↓ Proyecto (.json)</button>
               </div>
               <div class="cinetic-output" id="cinetic-output">
                 <video id="cinetic-video" controls playsinline></video>
-                <a id="cinetic-video-download" href="#" download="mediachafa-cinetic.webm">Descargar video WebM</a>
+                <a id="cinetic-video-download" href="#" download="mediachafa-cinetic.mp4">Descargar MP4 H.264</a>
               </div>
               <div class="cinetic-project-card">
                 <strong id="cinetic-project-name">Todavía no hay un proyecto</strong>
                 <p id="cinetic-project-description">Cuando la IA genere una propuesta, vas a poder verla, corregirla y exportarla como video desde el mismo celular.</p>
                 <div class="cinetic-project-actions"><button class="cinetic-button" type="button" id="cinetic-new-project">Nuevo proyecto</button></div>
               </div>
-              <p class="cinetic-footnote">El video se renderiza en el navegador del dispositivo. La exportación disponible en esta primera versión es WebM; mantené esta pantalla abierta mientras se crea.</p>
+              <p class="cinetic-footnote">El render se procesa en la nube con el motor Cinetic: composición por fotograma, transiciones, sonido estéreo original, MP4 H.264 y revisión automática. Podés salir del navegador mientras GitHub termina el trabajo y volver a consultar el proyecto.</p>
             </section>
             <aside class="cinetic-side">
               <h3 class="cinetic-side-title">Tu director creativo</h3>
