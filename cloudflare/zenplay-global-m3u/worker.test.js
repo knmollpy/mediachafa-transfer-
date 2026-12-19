@@ -397,7 +397,7 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
       const bytes = new TextEncoder().encode(body);
       const range = new Headers(init.headers || {}).get("Range");
       if (range) {
-        const start = Number((range.match(/bytes=(\\d+)-/) || [])[1] || 0);
+        const start = Number((range.match(/bytes=(\d+)-/) || [])[1] || 0);
         const slice = bytes.slice(start);
         return new Response(slice, {
           status: 206,
@@ -438,7 +438,8 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
   const playback = await call(env, "/stream?token=" +
     encodeURIComponent(lastUrl.searchParams.get("token")) +
     "&i=" + encodeURIComponent(lastUrl.searchParams.get("i")) +
-    "&h=" + encodeURIComponent(lastUrl.searchParams.get("h")));
+    "&h=" + encodeURIComponent(lastUrl.searchParams.get("h")) +
+    "&o=" + encodeURIComponent(lastUrl.searchParams.get("o")));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
 });
