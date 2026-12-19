@@ -94,9 +94,18 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
 
   const series = catalog.items.find(item => item.title === "Serie Uno");
   assert.ok(series);
-  const token = new URL(series.streamUrl).searchParams.get("token");
+  const seriesUrl = new URL(series.streamUrl);
+  const movie = catalog.items.find(item => item.title === "Película Uno");
+  assert.ok(movie);
+  const movieUrl = new URL(movie.streamUrl);
+  const token = seriesUrl.searchParams.get("token");
+  const streamIndex = seriesUrl.searchParams.get("i");
+  const fingerprint = seriesUrl.searchParams.get("h");
   assert.ok(token);
-  const playback = await call(env, "/stream?token=" + encodeURIComponent(token));
+  assert.ok(fingerprint);
+  assert.equal(movieUrl.searchParams.get("token"), token);
+  assert.notEqual(movieUrl.searchParams.get("i"), streamIndex);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(token) + "&i=" + encodeURIComponent(streamIndex) + "&h=" + encodeURIComponent(fingerprint));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
 
@@ -313,4 +322,59 @@ test("keeps a source pending after persistent HTTP 503 and continues loading hea
   assert.match(failedSource.error, /reintentó 3 veces/);
   assert.equal(healthySource.status, "ok");
   assert.equal(failingAttempts, 6);
+});
+
+
+test("builds a large shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
+  const originalFetch = globalThis.fetch;
+  const itemCount = 8000;
+  const playlist = ["#EXTM3U"];
+  for (let i = 0; i < itemCount; i++) {
+    playlist.push('#EXTINF:-1 group-title="Películas",Película ' + i);
+    playlist.push("https://media.example.test/" + i + ".mp4");
+  }
+  const body = playlist.join("\n");
+
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response(body, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "media.example.test") {
+      return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Lista grande", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+
+  const catalogResponse = await call(env, "/catalog");
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.equal(catalog.totalCount, itemCount);
+  assert.equal(catalog.sourceStats[0].usableCount, itemCount);
+
+  const tokens = new Set(catalog.items.map(item => new URL(item.streamUrl).searchParams.get("token")));
+  assert.equal(tokens.size, 1);
+  const lastUrl = new URL(catalog.items[itemCount - 1].streamUrl);
+  assert.equal(lastUrl.searchParams.get("i"), String(itemCount - 1));
+
+  const playback = await call(env, "/stream?token=" +
+    encodeURIComponent(lastUrl.searchParams.get("token")) +
+    "&i=" + encodeURIComponent(lastUrl.searchParams.get("i")) +
+    "&h=" + encodeURIComponent(lastUrl.searchParams.get("h")));
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "video bytes");
 });
