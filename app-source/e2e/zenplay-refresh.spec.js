@@ -182,6 +182,7 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
     onCatalogPage: cursor => cursors.push(cursor)
   });
 
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').first().click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película cargada en página uno" })).toBeVisible();
   await page.locator('.xcat-side-nav [data-go-screen="series"]').first().click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Serie cargada en página dos" })).toBeVisible();
