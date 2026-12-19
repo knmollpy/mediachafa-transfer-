@@ -3942,6 +3942,8 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       play = pelisflixDirect
         ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
         : '<span class="xcat-detail-hint">Este título no ofrece un archivo directo compatible.</span>';
+    } else if (item.providerData && item.providerData.providerType === "global-m3u-series") {
+      play = '<span class="xcat-detail-hint">Elegí un episodio para reproducirlo.</span>';
     } else if (available && (!isSeries || (item.m3uSources && item.m3uSources.length))) {
       play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
     } else if (!available) {
@@ -3966,7 +3968,8 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
           '<button type="button" class="xcat-secondary xcat-anime-retry-action" data-anime-retry-stream hidden>↻ Reintentar</button>' +
           '<small class="xcat-anime-play-status" role="status" aria-live="polite">Elegí el reproductor y tocá Reproducir.</small>' +
         '</div></section>';
-    } else if (isSeries && !item.freeVideoId && !item.animeProvider && !(item.m3uSources && item.m3uSources.length)) {
+    } else if (isSeries && !item.freeVideoId && !item.animeProvider &&
+      (!(item.m3uSources && item.m3uSources.length) || (item.providerData && item.providerData.providerType === "global-m3u-series"))) {
       const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
       const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
       if (!state.season && seasons.length) state.season = seasons[0];
