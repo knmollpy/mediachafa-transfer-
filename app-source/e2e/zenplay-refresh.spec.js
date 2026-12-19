@@ -294,7 +294,15 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
 
   await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
   await expect(dashboard).toHaveCount(0);
-  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" })).toBeVisible();
+  const m3uMovie = page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" });
+  await expect(m3uMovie).toBeVisible();
+  await m3uMovie.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Película M3U de prueba");
+  await page.locator("#xcat-detail [data-play-detail]").click();
+  const singleServerPicker = page.locator("#xcat-m3u-server-modal");
+  await expect(singleServerPicker).toBeVisible();
+  await expect(singleServerPicker).toContainText("Servidor principal");
+  await expect(singleServerPicker.locator("[data-m3u-server-select]")).toHaveCount(1);
 });
 
 test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {
