@@ -763,7 +763,8 @@ export default {
             headers.set("Origin",current.origin);
           }
           const range=incoming.headers.get("Range");if(range)headers.set("Range",range);
-          const accept=incoming.headers.get("Accept");if(accept)headers.set("Accept",accept);
+          const accept=incoming.headers.get("Accept");
+          headers.set("Accept",accept&&!/text\/html/i.test(accept)?accept:"*/*");
           if(auth)headers.set("Authorization",auth);
           r=await fetch(current,{method:incoming.method==="HEAD"?"HEAD":"GET",headers,redirect:"manual",signal:AbortSignal.timeout(60000)});
           if(r.status===403&&agentIndex<userAgents.length-1){
