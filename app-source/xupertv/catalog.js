@@ -1481,8 +1481,8 @@
     return data;
   }
 
-  async function loadGlobalM3USettings() {
-    if(!state.accountsCanEdit||state.globalM3USettingsLoading)return;
+  async function loadGlobalM3USettings(force) {
+    if(!state.accountsCanEdit||(state.globalM3USettingsLoading&&!force))return;
     state.globalM3USettingsLoading=true;state.globalM3UError="";
     if(state.screen==="accounts")renderContentOnly();
     try{
@@ -1508,7 +1508,7 @@
     try{
       const data=await globalM3URequest("/sources",{method:"POST",body:JSON.stringify({label,url})},true);
       setStatus("Servidor M3U añadido y validado: "+data.source.label+".");
-      await loadGlobalM3USettings();await loadGlobalM3UPlaylist(true);
+      await loadGlobalM3USettings(true);await loadGlobalM3UPlaylist(true);
       return true;
     }catch(error){
       state.globalM3UError=error.message||"No se pudo añadir el servidor.";
@@ -1529,7 +1529,7 @@
     try{
       await globalM3URequest("/sources/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({label,url})},true);
       setStatus("Servidor M3U actualizado.");
-      await loadGlobalM3USettings();await loadGlobalM3UPlaylist(true);
+      await loadGlobalM3USettings(true);await loadGlobalM3UPlaylist(true);
     }catch(error){state.globalM3UError=error.message||"No se pudo actualizar el servidor.";renderContentOnly();setStatus(state.globalM3UError);}
   }
 
