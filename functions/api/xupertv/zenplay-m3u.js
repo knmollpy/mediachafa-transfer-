@@ -13,10 +13,10 @@ function json(data, status = 200) {
 }
 
 function localStreamUrl(token, origin) {
-  const local = new URL(ROUTE, origin);
-  local.searchParams.set("path", "/stream");
-  local.searchParams.set("token", token);
-  return local.href;
+  const url = new URL(ROUTE, origin);
+  url.searchParams.set("path", "/stream");
+  url.searchParams.set("token", token);
+  return url.href;
 }
 
 function rewriteStreamUrl(value, origin) {
@@ -30,15 +30,16 @@ function rewriteStreamUrl(value, origin) {
   }
 }
 
-function rewritePlaylist(text, origin) {
-  const pattern = new RegExp("https://zenplay-global-m3u[.]nxmollpy[.]workers[.]dev/stream[?]token=([^\\s\"'<>]+)", "g");
-  return String(text || "").replace(pattern, match => rewriteStreamUrl(match, origin));
+function rewritePlaylist(body, origin) {
+  const workerStream = /https:\/\/zenplay-global-m3u\.nxmollpy\.workers\.dev\/stream\?token=([^\s"'<>]+)/g;
+  return String(body || "").replace(workerStream, match => rewriteStreamUrl(match, origin));
 }
 
-function allowedPath(path) {
-  return path === "/health" || path === "/catalog" || path === "/playlist" ||
-    path === "/stream" || path === "/sources" ||
-    (path.startsWith("/sources/") && /^[a-f0-9-]{8,80}$/i.test(path.slice("/sources/".length)));
+function isAllowedPath(path) {
+  if (path === "/health" || path === "/catalog" || path === "/playlist" ||
+      path === "/stream" || path === "/sources") return true;
+  if (!path.startsWith("/sources/")) return false;
+  return /^[a-f0-9-]{8,80}$/i.test(path.slice("/sources/".length));
 }
 
 export async function onRequest({ request }) {
@@ -62,25 +63,27 @@ export async function onRequest({ request }) {
   }
 
   const path = current.searchParams.get("path") || "/catalog";
-  if (!allowedPath(path)) return json({ error: "Ruta M3U no permitida." }, 404);
+  if (!isAllowedPath(path)) return json({ error: "Ruta M3U no permitida." }, 404);
 
   const upstreamUrl = new URL(UPSTREAM_ORIGIN + path);
-  for (const [key, value] of current.searchParams) {
+  for (const [key, value] of current.searchParams.entries()) {
     if (key !== "path") upstreamUrl.searchParams.append(key, value);
   }
 
-  const headers = new Headers();
+  const requestHeaders = new Headers();
   for (const name of ["Authorization", "Content-Type", "Accept", "Range", "If-Range"]) {
     const value = request.headers.get(name);
-    if (value) headers.set(name, value);
+    if (value) requestHeaders.set(name, value);
   }
 
-  const init = { method, headers, redirect: "manual" };
-  if (method !== "GET" && method !== "HEAD") init.body = await request.arrayBuffer();
-
   try {
+    const init = { method, headers: requestHeaders, redirect: "manual" };
+    if (method !== "GET" && method !== "HEAD") {
+      init.body = await request.arrayBuffer();
+    }
+
     const upstream = await fetch(upstreamUrl.href, init);
-    if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("json")) {
+    const contentType = upstream.headers.get("Content-Type") || "application/octet-stream";
     const responseHeaders = new Headers({
       "Content-Type": contentType,
       "Cache-Control": "no-store",
@@ -109,8 +112,8 @@ export async function onRequest({ request }) {
       return new Response(JSON.stringify(data), { status: upstream.status, headers: responseHeaders });
     }
 
-    if ((path === "/stream" || path === "/playlist") &&
-        upstream.ok && (/mpegurl/i.test(contentType) || path === "/playlist")) {
+    if ((path === "/stream" || path === "/playlist") && upstream.ok &&
+        (contentType.toLowerCase().includes("mpegurl") || path === "/playlist")) {
       const body = rewritePlaylist(await upstream.text(), current.origin);
       return new Response(body, { status: upstream.status, headers: responseHeaders });
     }
