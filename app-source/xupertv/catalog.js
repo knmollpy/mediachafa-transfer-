@@ -718,7 +718,7 @@
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     epgChannels:[],epgProgrammes:{},epgByName:{},epgReady:false,epgBusy:false,epgError:"",epgUpdatedAt:"",
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
-    globalM3UUrl:"",globalM3UConfigured:false,globalM3UUpdatedAt:null,globalM3USettingsLoading:false,globalM3USaving:false,globalM3UPlaylistBusy:false,globalM3UError:"",globalM3USources:[],m3uPendingPlayback:null,
+    globalM3UUrl:"",globalM3UConfigured:false,globalM3UUpdatedAt:null,globalM3USettingsLoading:false,globalM3USaving:false,globalM3UPlaylistBusy:false,globalM3UError:"",globalM3USources:[],globalM3UCanEdit:false,globalM3UAdminChecked:false,m3uPendingPlayback:null,
     savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvManualBusy:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
@@ -1446,7 +1446,7 @@
 
   function renderGlobalM3USection() {
     const updated=state.globalM3UUpdatedAt?"Última actualización: "+new Date(state.globalM3UUpdatedAt).toLocaleString("es-AR"):"Las listas se comparten automáticamente entre dispositivos.";
-    if(state.accountsCanEdit){
+    if(state.globalM3UCanEdit){
       const rows=state.globalM3USources.map(source=>
         '<article class="xcat-m3u-source-row" data-m3u-source-row="'+esc(source.id)+'">'+
           '<div class="xcat-m3u-source-title"><strong>'+esc(source.label)+'</strong><small>Servidor compartido · se muestra solo cuando tiene el título</small></div>'+
@@ -1480,23 +1480,38 @@
     requestOptions.headers=headers;
     const response=await fetch(GLOBAL_M3U_API+path,requestOptions);
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(data.error||"No se pudo completar la operación con los servidores M3U.");
+    if(!response.ok){
+      const error=new Error(data.error||"No se pudo completar la operación con los servidores M3U.");
+      error.status=response.status;
+      throw error;
+    }
     return data;
   }
 
   async function loadGlobalM3USettings(force) {
-    if(!state.accountsCanEdit||(state.globalM3USettingsLoading&&!force))return;
+    if(state.globalM3USettingsLoading&&!force)return;
     const requestVersion=++globalM3USettingsLoadVersion;
-    state.globalM3USettingsLoading=true;state.globalM3UError="";
+    state.globalM3USettingsLoading=true;
+    state.globalM3UAdminChecked=false;
+    state.globalM3UError="";
     if(state.screen==="accounts")renderContentOnly();
     try{
       const data=await globalM3URequest("/sources",{},true);
       if(requestVersion!==globalM3USettingsLoadVersion)return;
+      state.globalM3UCanEdit=true;
+      state.globalM3UAdminChecked=true;
       state.globalM3USources=Array.isArray(data.sources)?data.sources:[];
       state.globalM3UUpdatedAt=data.updatedAt||null;
       state.globalM3UConfigured=state.globalM3USources.length>0;
     }catch(error){
-      if(requestVersion===globalM3USettingsLoadVersion)state.globalM3UError=error.message||"No se pudieron cargar las listas M3U.";
+      if(requestVersion!==globalM3USettingsLoadVersion)return;
+      state.globalM3UAdminChecked=true;
+      state.globalM3UCanEdit=false;
+      if(error.status===403||error.status===401){
+        state.globalM3UError="";
+      }else{
+        state.globalM3UError=error.message||"No se pudo comprobar el permiso para administrar las listas M3U.";
+      }
     }finally{
       if(requestVersion===globalM3USettingsLoadVersion){
         state.globalM3USettingsLoading=false;
@@ -1506,7 +1521,7 @@
   }
 
   async function saveGlobalM3USettings() {
-    if(!state.accountsCanEdit){setStatus("Solo la cuenta propietaria puede añadir servidores M3U.");return false;}
+    if(!state.globalM3UCanEdit){setStatus("La administración M3U está reservada a la cuenta propietaria. Actualizá Cuentas para comprobar los permisos.");return false;}
     const labelField=$("xcat-global-m3u-label"),urlField=$("xcat-global-m3u-url");
     const label=String(labelField&&labelField.value||"").trim(),url=String(urlField&&urlField.value||"").trim();
     if(!label||!safeHttp(url)){state.globalM3UError="Completá el nombre y un enlace M3U válido.";renderContentOnly();return false;}
@@ -1527,7 +1542,7 @@
   }
 
   async function editGlobalM3USource(id) {
-    if(!state.accountsCanEdit)return;
+    if(!state.globalM3UCanEdit)return;
     const row=Array.from(root.querySelectorAll("[data-m3u-source-row]")).find(node=>node.getAttribute("data-m3u-source-row")===String(id));
     if(!row)return;
     const label=String(row.querySelector("[data-m3u-source-label]")?.value||"").trim();
@@ -1595,8 +1610,30 @@
     const requestVersion=++globalM3UPlaylistLoadVersion;
     state.globalM3UPlaylistBusy=true;
     try{
-      const data=await globalM3URequest("/catalog");
+      let data=await globalM3URequest("/catalog");
       if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
+      // Migración automática de la antigua M3U local al catálogo global compartido.
+      // Solo se ejecuta cuando el Worker confirma que esta sesión es la propietaria
+      // y el almacenamiento global todavía no contiene ninguna fuente.
+      if(state.globalM3UCanEdit&&(!Array.isArray(data.sources)||data.sources.length===0)){
+        let legacyUrl="";
+        try{legacyUrl=localStorage.getItem(M3U_SOURCE_STORAGE_KEY)||"";}catch(_error){}
+        if(legacyUrl&&safeHttp(legacyUrl)){
+          try{
+            setStatus("Recuperando tu antigua lista M3U y compartiéndola con todos los dispositivos…");
+            await globalM3URequest("/sources",{
+              method:"POST",
+              body:JSON.stringify({label:"Lista M3U principal",url:legacyUrl})
+            },true);
+            try{localStorage.removeItem(M3U_SOURCE_STORAGE_KEY);}catch(_error){}
+            data=await globalM3URequest("/catalog");
+            if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
+            setStatus("Tu antigua M3U fue recuperada y publicada para todos los dispositivos.");
+          }catch(migrationError){
+            setStatus("No se pudo recuperar automáticamente la M3U anterior: "+(migrationError.message||"revisá el enlace en Cuentas."));
+          }
+        }
+      }
       const entries=Array.isArray(data.items)?data.items:[];
       if(Array.isArray(data.sources)){
         if(!state.accountsCanEdit)state.globalM3USources=data.sources;
@@ -1694,7 +1731,7 @@
       if(!response.ok)throw new Error(data.error||"No se pudieron cargar los archivos de Cuentas.");
       state.accountNotes=data.accounts&&typeof data.accounts==="object"?data.accounts:{};
       state.accountsCanEdit=data.canEdit===true;
-      if(state.accountsCanEdit)void loadGlobalM3USettings();
+      void loadGlobalM3USettings(true);
       if(state.accountsCanEdit){
         state.savedIptvOwner=true;
         void loadSavedIptvAccounts();
@@ -3825,8 +3862,12 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     window.__mediaChafaZenplayEpgTimer=window.setInterval(()=>{
       if(document.visibilityState!=="hidden")void loadEpgPrograms();
     },60000);
-    // La lista central de ZenPlay se sincroniza desde el servidor en cada dispositivo.
-    void loadGlobalM3UPlaylist();
+    // Comprobar primero el permiso de propietario; después cargar el catálogo.
+    // Si existe una M3U antigua guardada localmente, se migra al servidor global.
+    void (async()=>{
+      await loadGlobalM3USettings(true);
+      await loadGlobalM3UPlaylist(true);
+    })();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
