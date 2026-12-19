@@ -121,7 +121,7 @@ def sanitize_project(raw):
             if not isinstance(layer, dict):
                 continue
             kind = str(layer.get("kind") or layer.get("type") or "text").lower()
-            if kind not in {"text", "shape", "card", "metric", "line", "image"}:
+            if kind not in {"text", "shape", "card", "metric", "line"}:
                 continue
             layers.append({
                 "kind": kind,
@@ -409,29 +409,39 @@ def render_shot(project, scene, scene_index, local_t, width, height):
     # Structured extra layers, safe and deliberately limited.
     for layer in scene.get("layers", []):
         lx, ly = width*layer["x"], height*layer["y"]
-        layer_alpha = int(alpha * ease(enter_progress(local_t, layer["start"], .7)))
+        enter = layer["enter"]
+        progress = ease(enter_progress(local_t, layer["start"], .7))
+        layer_alpha = int(alpha * progress)
         layer_color = rgb(layer["color"])
-        radius = int(36*scale*layer["size"])
-        if layer["kind"] == "text" and layer["text"]:
-            face = font(int(32*scale*layer["size"]), True)
-            d.text((lx, ly), layer["text"], font=face, anchor="mm", fill=(*layer_color, layer_alpha))
+        size_factor = .62 + .38*progress if enter in {"pop","scale","focus"} else 1.0
+        travel = (1-progress) * height*.055 if enter == "rise" else 0
+        tracking_offset = (1-progress) * width*.045 if enter == "tracking" else 0
+        if enter == "type" and layer["text"]:
+            visible = max(1, min(len(layer["text"]), math.ceil(len(layer["text"])*progress)))
+            layer_text = layer["text"][:visible]
+        else:
+            layer_text = layer["text"]
+        radius = int(36*scale*layer["size"]*size_factor)
+        if layer["kind"] == "text" and layer_text:
+            draw_vector_line(image, layer_text, ly+travel, int(30*scale*layer["size"]*size_factor),
+                             scale, (lx+tracking_offset)/width, layer_color, layer_alpha)
         elif layer["kind"] in {"shape","line"}:
             shape = layer["shape"]
             if shape in {"ring","rings","circle","orb"}:
-                d.ellipse((lx-radius,ly-radius,lx+radius,ly+radius),
+                d.ellipse((lx-radius,ly+travel-radius,lx+radius,ly+travel+radius),
                           outline=(*layer_color,layer_alpha),width=max(2,int(3*scale)))
             elif shape in {"rect","card"}:
-                d.rounded_rectangle((lx-radius*1.35,ly-radius,lx+radius*1.35,ly+radius),
+                d.rounded_rectangle((lx-radius*1.35,ly+travel-radius,lx+radius*1.35,ly+travel+radius),
                                     radius=int(12*scale),fill=(*layer_color,layer_alpha//8),
                                     outline=(*layer_color,layer_alpha),width=max(2,int(2*scale)))
             else:
-                d.line((lx-radius,ly,lx+radius,ly),fill=(*layer_color,layer_alpha),width=max(2,int(3*scale)))
-        elif layer["kind"] in {"card","metric"} and layer["text"]:
-            w2,h2=width*.13,height*.12
-            d.rounded_rectangle((lx-w2,ly-h2,lx+w2,ly+h2),radius=int(14*scale),
+                d.line((lx-radius,ly+travel,lx+radius,ly+travel),fill=(*layer_color,layer_alpha),width=max(2,int(3*scale)))
+        elif layer["kind"] in {"card","metric"} and layer_text:
+            w2,h2=width*.13*size_factor,height*.12*size_factor
+            d.rounded_rectangle((lx-w2,ly+travel-h2,lx+w2,ly+travel+h2),radius=int(14*scale),
                                 fill=(8,27,52,220),outline=(*layer_color,layer_alpha),width=max(1,int(2*scale)))
-            d.text((lx,ly),layer["text"],font=font(int(24*scale),True),
-                   anchor="mm",fill=(*rgb(palette["text"]),layer_alpha))
+            draw_vector_line(image, layer_text, ly+travel, int(24*scale*size_factor),
+                             scale, lx/width, rgb(palette["text"]), layer_alpha)
     return np.asarray(image.convert("RGB"), dtype=np.uint8)
 
 
