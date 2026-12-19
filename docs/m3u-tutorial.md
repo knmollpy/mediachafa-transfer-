@@ -56,3 +56,14 @@ Solo la cuenta propietaria puede añadir, editar o eliminar las fuentes. El cat�
 ## Configuración de autenticación del Worker
 
 El binding `SUPABASE_URL` debe apuntar al mismo proyecto Supabase que utiliza MediaChafa y `SUPABASE_PUBLISHABLE_KEY` debe coincidir exactamente con la clave pública `SUPABASE_KEY` del frontend. Si estas claves pertenecen a proyectos distintos o no coinciden, la sesión puede funcionar en la sección Cuentas y fallar únicamente en la administración M3U con un error 401. El binding `OWNER_USER_ID` debe contener el UUID del usuario propietario de ese mismo proyecto; no debe reemplazarse por el nombre visible.
+## Respuestas HTTP temporales del proveedor
+
+ZenPlay distingue los errores temporales de los enlaces inválidos. Si el proveedor responde HTTP 429, 5xx (incluido 503), o la conexión expira, el Worker realiza hasta tres intentos, respeta el encabezado `Retry-After` cuando existe y usa una espera breve entre intentos. Si el proveedor sigue sin responder, la fuente queda guardada con estado pendiente/temporal y aparece el diagnóstico en CATÁLOGO. Las demás fuentes se siguen procesando; una M3U caída no bloquea el resto.
+
+- HTTP 503: el servidor del proveedor no está disponible, puede estar saturado o en mantenimiento. La fuente se conserva para volver a intentarlo.
+- HTTP 429: el proveedor está limitando solicitudes; revisá el tiempo indicado en `Retry-After`.
+- HTTP 502/504: hay un problema temporal de pasarela o del servidor de contenido.
+- HTTP 401/403: el proveedor no autorizó la descarga; revisá el enlace y las credenciales.
+- HTTP 404: no se encontró el archivo o endpoint M3U.
+
+Un 503 persistente no puede corregirse desde el reproductor si el propio proveedor no entrega la lista; ZenPlay lo identifica, reintenta y conserva la fuente sin confundirlo con un error del analizador.
