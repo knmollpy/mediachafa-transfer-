@@ -31,14 +31,14 @@ function rewriteStreamUrl(value, origin) {
 }
 
 function rewritePlaylist(text, origin) {
-  const pattern = new RegExp("https://zenplay-global-m3u\\.nxmollpy\\.workers\\.dev/stream\\?token=([^\\s\"'<>]+)", "g");
+  const pattern = new RegExp("https://zenplay-global-m3u[.]nxmollpy[.]workers[.]dev/stream[?]token=([^\\s\"'<>]+)", "g");
   return String(text || "").replace(pattern, match => rewriteStreamUrl(match, origin));
 }
 
 function allowedPath(path) {
   return path === "/health" || path === "/catalog" || path === "/playlist" ||
     path === "/stream" || path === "/sources" ||
-    /^\\/sources\\/[a-f0-9-]{8,80}$/i.test(path);
+    (path.startsWith("/sources/") && /^[a-f0-9-]{8,80}$/i.test(path.slice("/sources/".length)));
 }
 
 export async function onRequest({ request }) {
@@ -80,7 +80,7 @@ export async function onRequest({ request }) {
 
   try {
     const upstream = await fetch(upstreamUrl.href, init);
-    const contentType = upstream.headers.get("Content-Type") || "application/octet-stream";
+    if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("application/json")) {
     const responseHeaders = new Headers({
       "Content-Type": contentType,
       "Cache-Control": "no-store",
