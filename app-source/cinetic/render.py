@@ -422,15 +422,16 @@ def soundtrack(project, width, seconds, fps):
     t=np.arange(n,dtype=np.float32)/sr
     mood=str(project.get("audio",{}).get("mood") or "cinematic").lower()
     base={"calm":110.0,"energetic":146.83,"dark":82.41,"cinematic":98.0}.get(mood,98.0)
-    progression=[(0,4,1.0),(4,5/3,1.25),(5.666,5/3,1.5),(7.333,2.667,1.12)]
-    notes=[base,base*1.25,base*1.5]
+    progression=[1.0,1.25,1.5,1.12]
     left=np.zeros(n,dtype=np.float32); right=np.zeros(n,dtype=np.float32)
-    for bar,(offset,length,root_mult) in enumerate(progression):
+    bar_len=4.0
+    for bar,offset in enumerate(np.arange(0,seconds,bar_len)):
+        length=min(bar_len,seconds-offset)
         start=max(0,int(offset*sr)); end=min(n,int((offset+length)*sr))
         if end<=start:continue
         tt=t[start:end]-offset
         envelope=np.minimum(1,tt/.65)*np.minimum(1,(length-tt)/.8)
-        root=base*root_mult
+        root=base*progression[bar%len(progression)]
         chord=[root,root*1.2599,root*1.4983]
         pad=sum(np.sin(2*np.pi*f*tt + bar*.2)/3 for f in chord)
         shimmer=np.sin(2*np.pi*root*2.01*tt + .35)*.07
