@@ -83,7 +83,7 @@
     const totalDuration = Math.max(8, Math.min(26, Number(raw?.durationSeconds) || 18));
     const scenes = sourceScenes.map((scene, index) => {
       const layers = (Array.isArray(scene?.layers) ? scene.layers : []).slice(0,10).map(layer => ({
-        kind: ['text','shape','card','metric','line','image'].includes(layer?.kind) ? layer.kind : 'text',
+        kind: ['text','shape','card','metric','line'].includes(layer?.kind) ? layer.kind : 'text',
         text: safeText(layer?.text || layer?.label || '',100),
         shape: safeText(layer?.shape || 'orb',24),
         x: Math.max(.05,Math.min(.95,Number(layer?.x) || .5)),
