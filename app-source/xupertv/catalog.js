@@ -1600,10 +1600,10 @@
       const entries=Array.isArray(data.items)?data.items:[];
       if(Array.isArray(data.sources)){
         if(!state.accountsCanEdit)state.globalM3USources=data.sources;
-        else{
+        else if(data.sources.length){
           const privateSources=new Map((state.globalM3USources||[]).map(source=>[String(source.id),source]));
           state.globalM3USources=data.sources.map(source=>Object.assign({},source,privateSources.get(String(source.id))||{}));
-        }
+        }else if(!state.globalM3USources.length)state.globalM3USources=[];
       }
       state.globalM3UUpdatedAt=data.updatedAt||new Date().toISOString();
       state.globalM3UConfigured=state.globalM3USources.length>0;
