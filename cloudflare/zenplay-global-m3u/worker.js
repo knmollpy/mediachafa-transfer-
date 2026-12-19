@@ -160,7 +160,7 @@ export default {
       failure.cause=lastNetworkError;
       throw failure;
     };
-    const getM3U=async(raw)=>{
+    const getM3U=async(raw,source=null)=>{
       let cache=null,cacheKey=null;
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
@@ -666,7 +666,7 @@ export default {
       for(const source of c.sources){
         const started=Date.now();
         try{
-          const m=await getM3U(source.url);
+          const m=await getM3U(source.url,source);
           const sourceToken=await sealSource(k,source,exp);
           const parsed=sourceEntries(m.body,source,m.base,{
             collect:false,
@@ -964,7 +964,7 @@ export default {
             const parsed=await readM3UPage(source.url,source,offset,{limit:1,baseIndex:index,maxLines:1000});
             selected=parsed.items[0]||null;
           }else{
-            const fetched=await getM3U(source.url);
+            const fetched=await getM3U(source.url,source);
             selected=sourceEntries(fetched.body,source,fetched.base,{onlyIndex:index}).items[0]||null;
           }
           const expectedFingerprint=reqUrl.searchParams.get("h");
