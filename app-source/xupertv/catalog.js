@@ -1630,6 +1630,7 @@
               body:JSON.stringify({label:"Lista M3U principal",url:legacyUrl})
             },true);
             try{localStorage.removeItem(M3U_SOURCE_STORAGE_KEY);}catch(_error){}
+            await loadGlobalM3USettings(true);
             data=await globalM3URequest("/catalog");
             if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
             setStatus("Tu antigua M3U fue recuperada y publicada para todos los dispositivos.");
