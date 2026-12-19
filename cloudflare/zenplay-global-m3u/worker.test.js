@@ -295,7 +295,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   assert.ok(episode.streamUrl.includes("/stream?token="));
 
   const streamUrl = new URL(episode.streamUrl);
-  const playback = await call(env, streamUrl.pathname + streamUrl.search);
+  const playback = await call(env, streamUrl.pathname + streamUrl.search, { headers: { Accept: "text/html,application/xhtml+xml" } });
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "episode bytes");
   assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_series_info"]);
