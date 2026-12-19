@@ -96,14 +96,14 @@ export default {
       error.attempts=attempts;
       return error;
     };
-    const fetchM3UResponse=async url=>{
+    const fetchM3UResponse=async (url,extraHeaders={})=>{
       let lastNetworkError=null;
       for(let attempt=1;attempt<=3;attempt++){
         let response;
         try{
           response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:{
             "User-Agent":"ZenPlay/1.0",
-            "Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,application/x-mpegurl,text/plain,*/*"
+            "Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,application/x-mpegurl,text/plain,*/*",...extraHeaders
           }});
         }catch(error){
           lastNetworkError=error;
@@ -279,22 +279,227 @@ export default {
       }
       return {items:out,totalEntries,streamLines,skipped,invalidExamples,validCount,counts};
     };
+
+    // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
+    // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
+    const fetchM3UStream=async(raw,offset=0)=>{
+      let u=parseUrl(raw);
+      for(let hop=0;hop<8;hop++){
+        const extra=offset>0?{"Range":"bytes="+offset+"-"}:{};
+        const r=await fetchM3UResponse(u,extra);
+        if([301,302,303,307,308].includes(r.status)){
+          const loc=r.headers.get("Location");
+          if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
+          u=parseUrl(new URL(loc,u).href);
+          continue;
+        }
+        if(!r.ok)throw m3UHttpError(r.status,1,retryAfterMs(r));
+        const length=Number(r.headers.get("Content-Length")||0);
+        if(length>33554432||offset+length>33554432)throw Error("La lista supera 32 MB.");
+        let actualOffset=0,skipBytes=offset;
+        if(offset>0&&r.status===206){
+          const range=r.headers.get("Content-Range")||"";
+          const match=range.match(/^bytes\s+(\d+)-/i);
+          if(!match||Number(match[1])!==offset)throw Error("El proveedor respondió un rango de M3U que no coincide con la posición solicitada.");
+          actualOffset=offset;
+          skipBytes=0;
+        }
+        return {response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes};
+      }
+      throw Error("El proveedor realizó más de 8 redirecciones al entregar la M3U.");
+    };
+    const makeM3ULineReader=async(response,skipBytes,actualOffset)=>{
+      if(!response.body)throw Error("El proveedor no entregó un cuerpo M3U legible.");
+      const reader=response.body.getReader();
+      let chunk=null,pos=0,absolute=actualOffset,ended=false,encoding="";
+      while(skipBytes>0){
+        const part=await reader.read();
+        if(part.done){ended=true;break;}
+        const bytes=part.value||new Uint8Array(0);
+        if(skipBytes>=bytes.length){skipBytes-=bytes.length;absolute+=bytes.length;continue;}
+        chunk=bytes;pos=skipBytes;absolute+=skipBytes;skipBytes=0;
+      }
+      const ensureChunk=async()=>{
+        while(!chunk||pos>=chunk.length){
+          if(ended)return false;
+          const part=await reader.read();
+          if(part.done){ended=true;chunk=null;pos=0;return false;}
+          chunk=part.value||new Uint8Array(0);pos=0;
+          if(!chunk.length)continue;
+          if(!encoding){
+            if(chunk.length>=2&&chunk[0]===0xff&&chunk[1]===0xfe)encoding="utf-16le";
+            else if(chunk.length>=2&&chunk[0]===0xfe&&chunk[1]===0xff)encoding="utf-16be";
+            else if(chunk.length>=2&&chunk[1]===0&&chunk[0]!==0)encoding="utf-16le";
+            else if(chunk.length>=2&&chunk[0]===0&&chunk[1]!==0)encoding="utf-16be";
+            else encoding="utf-8";
+            if(absolute===0&&encoding.startsWith("utf-16")&&chunk.length>=2)pos=2;
+            if(absolute===0&&encoding==="utf-8"&&chunk.length>=3&&chunk[0]===0xef&&chunk[1]===0xbb&&chunk[2]===0xbf)pos=3;
+          }
+        }
+        return true;
+      };
+      const next=async()=>{
+        if(!(await ensureChunk()))return null;
+        const startOffset=absolute,parts=[];
+        let total=0,sawNewline=false;
+        while(true){
+          if(!(await ensureChunk()))break;
+          let newline=-1;
+          if(encoding==="utf-16le"||encoding==="utf-16be"){
+            for(let i=pos;i+1<chunk.length;i+=2){
+              if((encoding==="utf-16le"&&chunk[i]===10&&chunk[i+1]===0)||(encoding==="utf-16be"&&chunk[i]===0&&chunk[i+1]===10)){newline=i;break;}
+            }
+          }else newline=chunk.indexOf(10,pos);
+          const end=newline>=0?newline:chunk.length;
+          if(end>pos){
+            const part=chunk.subarray(pos,end);parts.push(part);total+=part.length;
+          }
+          absolute+=end-pos;pos=end;
+          if(newline>=0){
+            const width=encoding==="utf-16le"||encoding==="utf-16be"?2:1;
+            pos+=width;absolute+=width;sawNewline=true;break;
+          }
+          chunk=null;pos=0;
+          if(total>131072)throw Error("La lista contiene una línea M3U demasiado larga.");
+        }
+        if(total>131072)throw Error("La lista contiene una línea M3U demasiado larga.");
+        if(!total&&!sawNewline&&ended)return null;
+        const bytes=new Uint8Array(total);let cursor=0;
+        for(const part of parts){bytes.set(part,cursor);cursor+=part.length;}
+        let line="";
+        try{line=new TextDecoder(encoding||"utf-8").decode(bytes);}
+        catch{line=new TextDecoder("windows-1252").decode(bytes);}
+        if(line.includes("\ufffd"))line=new TextDecoder("windows-1252").decode(bytes);
+        if(line.endsWith("\r"))line=line.slice(0,-1);
+        return {line,startOffset,endOffset:absolute};
+      };
+      return {next,cancel:async()=>{try{await reader.cancel();}catch{}}};
+    };
+    const readM3UPage=async(raw,source,offset=0,options={})=>{
+      const limit=Math.max(1,Math.min(1000,Number(options.limit)||250));
+      const baseIndex=Math.max(0,Number(options.baseIndex)||0);
+      const maxLines=Math.max(limit,Math.min(10000,Number(options.maxLines)||5000));
+      const fetched=await fetchM3UStream(raw,offset);
+      const lines=await makeM3ULineReader(fetched.response,fetched.skipBytes,fetched.actualOffset);
+      let pending=null,pendingOffset=null,groupFallback="",groupOffset=null;
+      let validIndex=baseIndex,scannedLines=0,totalEntries=0,streamLines=0,skipped=0;
+      let lastOffset=offset,done=false;
+      const items=[],invalidExamples=[],counts={movie:0,series:0,live:0};
+      const cleanHeader=value=>String(value||"").replace(/[\r\n\0]/g,"").trim().slice(0,1000);
+      const addHeader=(target,name,value)=>{
+        const key=String(name||"").toLowerCase();
+        if(key==="http-user-agent"||key==="user-agent")target.userAgent=cleanHeader(value);
+        if(key==="http-referrer"||key==="http-referer"||key==="referer"||key==="referrer")target.referrer=cleanHeader(value);
+      };
+      const readAttrs=line=>{
+        const attrs={},pattern=/([A-Za-z0-9_-]+)=("(?:[^"]*)"|'(?:[^']*)'|[^\s,]+)/g;
+        for(const match of line.matchAll(pattern)){
+          const raw=match[2]||"";
+          attrs[match[1].toLowerCase()]=raw.length>=2&&((raw[0]==='"'&&raw.at(-1)==='"')||(raw[0]==="'"&&raw.at(-1)==="'"))?raw.slice(1,-1):raw;
+        }
+        return attrs;
+      };
+      try{
+        while(items.length<limit&&scannedLines<maxLines){
+          const record=await lines.next();
+          if(!record){done=true;break;}
+          scannedLines++;
+          lastOffset=record.endOffset;
+          const line=record.line.trim();
+          if(!line)continue;
+          if(/^#EXTINF:/i.test(line)){
+            const comma=line.indexOf(","),meta=comma<0?line:line.slice(0,comma),attrs=readAttrs(meta);
+            totalEntries++;
+            pendingOffset=record.startOffset;
+            pending={
+              title:(comma>=0?line.slice(comma+1).trim():"")||attrs["tvg-name"]||attrs["tvg-id"]||"Contenido",
+              group:attrs["group-title"]||groupFallback||"Sin categoría",
+              tvgId:attrs["tvg-id"]||"",logo:attrs["tvg-logo"]||"",
+              userAgent:cleanHeader(attrs["http-user-agent"]||""),
+              referrer:cleanHeader(attrs["http-referrer"]||attrs["http-referer"]||"")
+            };
+            groupFallback="";groupOffset=null;
+            continue;
+          }
+          if(/^#EXTGRP:/i.test(line)){
+            groupFallback=line.slice(8).trim().slice(0,120);
+            if(groupOffset===null)groupOffset=record.startOffset;
+            if(pending&&(!pending.group||pending.group==="Sin categoría"))pending.group=groupFallback;
+            continue;
+          }
+          const option=line.match(/^#EXTVLCOPT:(http-user-agent|http-referrer|http-referer)=(.*)$/i);
+          if(option){
+            if(!pending){pending={title:"Contenido",group:groupFallback||"Sin categoría",tvgId:"",logo:"",userAgent:"",referrer:""};pendingOffset=groupOffset===null?record.startOffset:groupOffset;}
+            addHeader(pending,option[1],option[2]);
+            continue;
+          }
+          if(line.startsWith("#"))continue;
+          streamLines++;
+          try{
+            let target=line,pipeHeaders={};
+            const pipe=line.indexOf("|");
+            if(pipe>=0){
+              target=line.slice(0,pipe).trim();
+              const options=new URLSearchParams(line.slice(pipe+1).replace(/^\?/,""));
+              for(const [name,value] of options.entries())addHeader(pipeHeaders,name,value);
+            }
+            const u=parseUrl(new URL(target,fetched.base).href,true);
+            let basic="";
+            if(u.username||u.password){
+              let user="",pass="";
+              try{user=decodeURIComponent(u.username);pass=decodeURIComponent(u.password);}catch{user=u.username;pass=u.password;}
+              basic="Basic "+btoa(unescape(encodeURIComponent(user+":"+pass)));
+              u.username="";u.password="";
+            }
+            const meta=pending||{title:"Canal "+(validIndex+1),group:groupFallback||"Sin categoría",tvgId:"",logo:"",userAgent:"",referrer:""};
+            const headers={userAgent:pipeHeaders.userAgent||meta.userAgent||"",referrer:pipeHeaders.referrer||meta.referrer||""};
+            const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
+            const group=String(meta.group||"Sin categoría").slice(0,120);
+            const type=classify(group,u.href),index=validIndex++;
+            counts[type]=(counts[type]||0)+1;
+            items.push({
+              id:source.id+":"+index,index,sourceId:source.id,sourceLabel:source.label,
+              title,group,tvgId:String(meta.tvgId||"").slice(0,160),
+              logo:imageUrl(meta.logo||""),type,url:u.href,basic,headers,
+              sourceOffset:pendingOffset===null?(groupOffset===null?record.startOffset:groupOffset):pendingOffset
+            });
+          }catch(error){
+            skipped++;
+            if(invalidExamples.length<3)invalidExamples.push(String(error&&error.message||"Enlace no válido").slice(0,160));
+          }
+          pending=null;pendingOffset=null;
+        }
+        let nextOffset=lastOffset;
+        if(items.length>=limit&&!done){
+          const lookahead=await lines.next();
+          if(!lookahead)done=true;
+          else nextOffset=lookahead.startOffset;
+        }
+        return {
+          items,nextOffset,done,nextIndex:validIndex,scannedLines,totalEntries,streamLines,
+          skipped,invalidExamples,counts,validCount:items.length,
+          finalHost:(()=>{try{return new URL(fetched.finalUrl).host;}catch{return "";}})()
+        };
+      }finally{
+        if(!done)await lines.cancel();
+      }
+    };
+
     const validateM3U=async(url,source)=>{
-      const fetched=await getM3U(url);
-      const parsed=sourceEntries(fetched.body,source,fetched.base,{collect:false});
-      const counts=parsed.counts;
+      const parsed=await readM3UPage(url,source,0,{limit:100,maxLines:3000});
       if(!parsed.validCount){
         const reason=parsed.streamLines
           ?"La M3U tiene "+parsed.streamLines+" enlaces, pero ninguno pudo procesarse. "+(parsed.invalidExamples[0]||"Revisá el formato de la lista.")
-          :"La M3U respondió correctamente, pero no contiene enlaces de reproducción reconocibles.";
+          :"La M3U respondió correctamente, pero no contiene enlaces de reproducción reconocibles en el bloque inicial.";
         throw Error(reason);
       }
       return {
         entryCount:Math.max(parsed.totalEntries,parsed.streamLines),
         extinfCount:parsed.totalEntries,streamLines:parsed.streamLines,
-        usableCount:parsed.validCount,skippedCount:parsed.skipped,counts,
-        warning:parsed.skipped?parsed.skipped+" enlace(s) no válidos se omitirán.":"",
-        finalHost:(()=>{try{return new URL(fetched.finalUrl).host;}catch{return "";}})()
+        usableCount:parsed.validCount,skippedCount:parsed.skipped,counts:parsed.counts,
+        truncated:!parsed.done,
+        warning:parsed.skipped?parsed.skipped+" enlace(s) no válidos se omitieron.":(parsed.done?"":"Se comprobó el bloque inicial; el catálogo continuará cargándose por páginas."),
+        finalHost:parsed.finalHost
       };
     };
     const safeDiagnostic=message=>String(message||"No se pudo leer la lista.")
@@ -308,7 +513,7 @@ export default {
       for(let i=0;i<value.length;i++){hash^=value.charCodeAt(i);hash=Math.imul(hash,16777619);}
       return (hash>>>0).toString(36);
     };
-    const sourceProxyUrl=(token,index,origin,entry)=>origin+"/stream?token="+encodeURIComponent(token)+"&i="+index+"&h="+streamFingerprint(entry);
+    const sourceProxyUrl=(token,index,origin,entry,offset)=>origin+"/stream?token="+encodeURIComponent(token)+"&i="+index+"&h="+streamFingerprint(entry)+(Number.isSafeInteger(offset)?"&o="+offset:"");
     const buildCatalog=async(c,origin)=>{
       const k=await key(),exp=Date.now()+ttl,items=[],errors=[],sourceStats=[];
       // Procesar una fuente a la vez reduce el pico de memoria cuando una lista M3U es grande.
@@ -452,8 +657,46 @@ export default {
 
     if(reqUrl.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"zenplay-global-m3u",mode:"multi-source-secure"});
     if(reqUrl.pathname==="/catalog"&&request.method==="GET"){
-      try{return await buildCatalogResponse(await config(),reqUrl.origin);}
-      catch(e){return json({error:e.message||"No se pudo cargar el catálogo M3U."},502);}
+      const c=await config();
+      return json({
+        updatedAt:c.updatedAt,fetchedAt:new Date().toISOString(),
+        sources:c.sources.map(source=>({id:source.id,label:source.label,updatedAt:source.updatedAt})),
+        totalCount:0,counts:{movie:0,series:0,live:0},sourceStats:[],items:[],errors:[],paginated:true
+      });
+    }
+    if(reqUrl.pathname==="/catalog/page"&&request.method==="GET"){
+      try{
+        const c=await config();
+        const sourceId=String(reqUrl.searchParams.get("sourceId")||"");
+        const source=c.sources.find(item=>item.id===sourceId);
+        if(!source)return json({error:"No se encontró el servidor M3U solicitado."},404);
+        const offsetRaw=reqUrl.searchParams.get("offset")||"0";
+        const indexRaw=reqUrl.searchParams.get("index")||"0";
+        const limitRaw=reqUrl.searchParams.get("limit")||"250";
+        const offset=Number(offsetRaw),index=Number(indexRaw),limit=Number(limitRaw);
+        if(!Number.isSafeInteger(offset)||offset<0||offset>33554432||
+           !Number.isSafeInteger(index)||index<0||index>1000000||
+           !Number.isSafeInteger(limit)||limit<1||limit>1000){
+          return json({error:"El cursor del catálogo no es válido."},400);
+        }
+        const parsed=await readM3UPage(source.url,source,offset,{limit,baseIndex:index,maxLines:5000});
+        const token=await sealSource(await key(),source,Date.now()+ttl);
+        const items=parsed.items.map(item=>({
+          id:item.id,sourceId:item.sourceId,sourceLabel:item.sourceLabel,title:item.title,group:item.group,
+          tvgId:item.tvgId,logo:item.logo,type:item.type,
+          streamUrl:sourceProxyUrl(token,item.index,reqUrl.origin,item,item.sourceOffset)
+        }));
+        return json({
+          source:{id:source.id,label:source.label,updatedAt:source.updatedAt},
+          items,nextOffset:parsed.nextOffset,nextIndex:parsed.nextIndex,done:parsed.done,
+          scannedLines:parsed.scannedLines,totalEntries:parsed.totalEntries,streamLines:parsed.streamLines,
+          skipped:parsed.skipped,invalidExamples:parsed.invalidExamples,counts:parsed.counts,
+          usableCount:parsed.validCount,finalHost:parsed.finalHost
+        });
+      }catch(e){
+        const status=Number(e&&e.status)||502;
+        return json({error:safeDiagnostic(e&&e.message),retryable:Boolean(e&&e.retryable),attempts:Number(e&&e.attempts||0)},status);
+      }
     }
     if(reqUrl.pathname==="/playlist"&&request.method==="GET"){
       try{
@@ -470,8 +713,17 @@ export default {
         if(p.mode==="source"){
           const indexRaw=reqUrl.searchParams.get("i"),index=Number(indexRaw);
           if(indexRaw===null||!Number.isSafeInteger(index)||index<0||index>1000000)return json({error:"El enlace de reproducción no tiene un índice válido."},400);
-          const fetched=await getM3U(source.url);
-          const selected=sourceEntries(fetched.body,source,fetched.base,{onlyIndex:index}).items[0];
+          const offsetRaw=reqUrl.searchParams.get("o");
+          let selected=null;
+          if(offsetRaw!==null){
+            const offset=Number(offsetRaw);
+            if(!Number.isSafeInteger(offset)||offset<0||offset>33554432)return json({error:"La posición del enlace no es válida."},400);
+            const parsed=await readM3UPage(source.url,source,offset,{limit:1,baseIndex:index,maxLines:1000});
+            selected=parsed.items[0]||null;
+          }else{
+            const fetched=await getM3U(source.url);
+            selected=sourceEntries(fetched.body,source,fetched.base,{onlyIndex:index}).items[0]||null;
+          }
           const expectedFingerprint=reqUrl.searchParams.get("h");
           if(!selected||!expectedFingerprint||streamFingerprint(selected)!==expectedFingerprint)return json({error:"La lista del proveedor cambió desde que se cargó el catálogo. Actualizá el catálogo."},409);
           target=selected.url;basic=selected.basic;headers=selected.headers;
