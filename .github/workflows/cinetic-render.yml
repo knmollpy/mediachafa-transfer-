@@ -1,0 +1,109 @@
+name: Cinetic Studio render
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: Cinetic render identifier
+        required: true
+        type: string
+      project:
+        description: Constrained Cinetic timeline JSON
+        required: true
+        type: string
+
+run-name: Cinetic render \${{ inputs.job_id }}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cinetic-\${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout MediaChafa
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install FFmpeg and readable fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-dejavu-core
+
+      - name: Install Cinetic renderer dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy opencv-python-headless pillow skia-python uharfbuzz
+
+      - name: Validate the vendored Cinetic modules
+        env:
+          PYTHONPATH: app-source/cinetic/engine
+        run: |
+          python -m py_compile \
+            app-source/cinetic/render.py \
+            app-source/cinetic/engine/fx.py \
+            app-source/cinetic/engine/kinetic.py \
+            app-source/cinetic/engine/lettering.py \
+            app-source/cinetic/engine/motion.py \
+            app-source/cinetic/engine/rhythm.py \
+            app-source/cinetic/engine/sound.py \
+            app-source/cinetic/engine/stage.py \
+            app-source/cinetic/engine/review.py \
+            app-source/cinetic/engine/tempo.py \
+            app-source/cinetic/engine/study.py
+          python - <<'PY'
+          import fx, kinetic, lettering, motion, rhythm, sound, stage, review, tempo, study
+          print("Cinetic frame compositor, vector typography, motion, sound and review modules imported successfully.")
+          PY
+
+      - name: Write the constrained scene plan
+        env:
+          PROJECT_JSON: \${{ inputs.project }}
+        run: |
+          mkdir -p "\${RUNNER_TEMP}/cinetic-output"
+          python - <<'PY'
+          import json, os
+          raw = os.environ.get("PROJECT_JSON", "")
+          if not raw or len(raw) > 60000:
+              raise SystemExit("Cinetic project JSON is empty or exceeds the safe input limit.")
+          project = json.loads(raw)
+          if not isinstance(project, dict) or not isinstance(project.get("scenes"), list):
+              raise SystemExit("Cinetic project must contain a scenes array.")
+          with open(os.path.join(os.environ["RUNNER_TEMP"], "cinetic-project.json"), "w", encoding="utf-8") as f:
+              json.dump(project, f, ensure_ascii=False)
+          PY
+
+      - name: Render, compose and review the final MP4
+        env:
+          PYTHONPATH: app-source/cinetic/engine
+        run: |
+          python app-source/cinetic/render.py \
+            "\${RUNNER_TEMP}/cinetic-project.json" \
+            --out "\${RUNNER_TEMP}/cinetic-output"
+
+      - name: Verify final deliverables
+        run: |
+          test -s "\${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
+          test -s "\${RUNNER_TEMP}/cinetic-output/poster.png"
+          test -s "\${RUNNER_TEMP}/cinetic-output/storyboard.png"
+          test -s "\${RUNNER_TEMP}/cinetic-output/review.json"
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,avg_frame_rate -of default=noprint_wrappers=1 "\${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of default=noprint_wrappers=1 "\${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
+
+      - name: Upload the finished Cinetic project
+        uses: actions/upload-artifact@v4
+        with:
+          name: cinetic-\${{ inputs.job_id }}
+          path: \${{ runner.temp }}/cinetic-output/*
+          if-no-files-found: error
+          retention-days: 1
