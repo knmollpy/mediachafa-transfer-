@@ -213,6 +213,17 @@ export default {
         return {username,password,base:u};
       }catch{return null;}
     };
+    const xtreamPlaybackTarget=(raw)=>{
+      const u=parseUrl(raw,true);
+      let basic="";
+      if(u.username||u.password){
+        let user="",pass="";
+        try{user=decodeURIComponent(u.username);pass=decodeURIComponent(u.password);}catch{user=u.username;pass=u.password;}
+        basic="Basic "+btoa(unescape(encodeURIComponent(user+":"+pass)));
+        u.username="";u.password="";
+      }
+      return {url:u.href,basic};
+    };
     const xtreamApiUrl=(source,action,extra={})=>{
       const credentials=xtreamCredentials(source.url);
       if(!credentials)throw Error("Esta M3U no contiene credenciales Xtream para consultar películas y series.");
@@ -822,8 +833,9 @@ export default {
           let streamUrl="";
           if(kind==="movie"){
             const ext=String(entry.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
-            const target=new URL("/movie/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
-            streamUrl=await proxyUrl(k,source,target,exp,reqUrl.origin);
+            const fallbackTarget=new URL("/movie/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
+            const target=xtreamPlaybackTarget(entry.direct_source||fallbackTarget);
+            streamUrl=await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"});
           }
           items.push({
             id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
@@ -852,11 +864,12 @@ export default {
             const id=String(episode.id||"");
             if(!id)continue;
             const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
-            const target=new URL("/series/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
+            const fallbackTarget=new URL("/series/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
+            const target=xtreamPlaybackTarget(episode.direct_source||fallbackTarget);
             episodes[season].push({
               id,title:String(episode.title||episode.name||("Episodio "+(episode.episode_num||""))),
               episode_num:Number(episode.episode_num||0),container_extension:ext,
-              info:episode.info||{},streamUrl:await proxyUrl(k,source,target,exp,reqUrl.origin)
+              info:episode.info||{},streamUrl:await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"})
             });
           }
         }
