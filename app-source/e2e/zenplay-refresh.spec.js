@@ -260,7 +260,7 @@ test("ZenPlay muestra al reproducir solo los servidores que contienen el título
     ]
   });
 
-  await page.locator('[data-go-screen="movies"]').click();
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').first().click();
   const movie = page.locator(".xcat-card-title").filter({ hasText: "Película compartida de prueba" });
   await expect(movie).toBeVisible();
   await movie.click();
