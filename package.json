@@ -6,7 +6,8 @@
   "scripts": {
     "mobile:copy": "node mobile/copy-web.mjs",
     "mobile:sync": "npm run mobile:copy && cap sync android",
-    "mobile:android": "npm run mobile:copy && cap open android"
+    "mobile:android": "npm run mobile:copy && cap open android",
+    "test:m3u-worker": "node --test cloudflare/zenplay-global-m3u/worker.test.js"
   },
   "dependencies": {
     "@capacitor/android": "8.0.0",
