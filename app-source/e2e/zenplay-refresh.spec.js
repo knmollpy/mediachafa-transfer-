@@ -1,6 +1,15 @@
 import { test, expect } from "@playwright/test";
 
 async function openZenPlay(page) {
+  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/playlist", route => route.fulfill({
+    status: 200,
+    contentType: "application/vnd.apple.mpegurl",
+    headers: { "X-M3U-Base-URL": "https://provider.example.test/" },
+    body: `#EXTM3U
+#EXTINF:-1 group-title="Noticias",Canal compartido de prueba
+https://provider.example.test/live/test.m3u8`
+  }));
+
   await page.route("**/api/xupertv/epg", route => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({
@@ -146,29 +155,10 @@ test("ZenPlay muestra títulos de fuentes reales y no inventa disponibilidad des
   await expect(page.locator("#xcat-detail")).toContainText("Película recuperada de PeliculasFlix");
 });
 
-test("ZenPlay muestra el importador TXT cuando la sesión dueña termina de iniciar", async ({ page }) => {
+test("ZenPlay muestra la administración de M3U global solo a la cuenta propietaria", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.route("**/xupertv/accounts", route => route.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify({ accounts: [] })
-  }));
-  await openZenPlay(page);
-  await page.evaluate(() => {
-    window.mediaChafaBetaAuth = async () => ({
-      token: "e2e-owner-token",
-      owner: true,
-      anonymous: false
-    });
-    window.dispatchEvent(new Event("mediaChafa:session-ready"));
-  });
-  await expect(page.locator(".xcat-private-iptv-action")).toBeVisible();
-  await expect(page.locator("#xcat-saved-iptv-file-header")).toHaveAttribute("accept", /\.txt/);
-});
-
-
-test("ZenPlay shows the manual Xtream account form and TXT import at the bottom of Accounts", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.route("**/accounts", route => route.fulfill({
+  let publishedUrl = "";
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ accounts: {}, canEdit: true })
   }));
@@ -176,56 +166,67 @@ test("ZenPlay shows the manual Xtream account form and TXT import at the bottom 
     contentType: "application/json",
     body: JSON.stringify({ accounts: [] })
   }));
+  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/", route => {
+    if (route.request().method() === "PUT") {
+      publishedUrl = route.request().postDataJSON().url;
+      return route.fulfill({
+        contentType: "application/json",
+        body: JSON.stringify({ ok: true, updatedAt: "2026-12-19T08:00:00.000Z" })
+      });
+    }
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({ url: "", updatedAt: null, canEdit: true })
+    });
+  });
   await openZenPlay(page);
   await page.evaluate(() => {
-    window.mediaChafaBetaAuth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
-    window.dispatchEvent(new Event("mediaChafa:session-ready"));
+    window.mediaChafaBetaAuth = async () => ({
+      token: "e2e-owner-token",
+      owner: true,
+      anonymous: false
+    });
   });
   await page.locator('[data-go-screen="accounts"]').click();
-  await expect(page.locator("#xcat-manual-iptv-form")).toBeVisible();
-  await expect(page.locator("#xcat-manual-iptv-username")).toBeVisible();
-  await expect(page.locator("#xcat-manual-iptv-password")).toBeVisible();
-  await expect(page.locator("#xcat-iptv-accounts-file")).toHaveAttribute("accept", ".txt,text/plain");
+  await expect(page.locator("#xcat-global-m3u-url")).toBeVisible();
+  await expect(page.locator("[data-global-m3u-save]")).toContainText("Guardar y publicar para todos");
+
+  const testUrl = "https://provider.example.test/get.php?username=e2e&password=not-a-real-secret";
+  await page.locator("#xcat-global-m3u-url").fill(testUrl);
+  await page.locator("[data-global-m3u-save]").click();
+  await expect.poll(() => publishedUrl).toBe(testUrl);
+  await expect(page.locator("#xcat-status-top")).toContainText("publicada para todos", { timeout: 10000 });
 });
 
-
-test("ZenPlay muestra series Xtream de género Animación en Anime incluso tras cargar una lista en vivo", async ({ page }) => {
+test("ZenPlay deja la M3U global en solo lectura para otros usuarios", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: {}, canEdit: false })
+  }));
   await page.route("**/xupertv/accounts", route => route.fulfill({
     contentType: "application/json",
-    body: JSON.stringify({ accounts: [{ id: "iptv-e2e", label: "Proveedor E2E" }] })
-  }));
-  await page.route("**/xupertv/catalog?*", route => route.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify({
-      totalAccounts: 1, offset: 0, nextOffset: null,
-      successfulAccounts: 1, failedAccounts: 0,
-      movies: [],
-      series: [{
-        id: "anime-e2e", series_id: "anime-e2e", name: "Anime del proveedor Xtream",
-        category_name: "Animación", accountId: "iptv-e2e", accountLabel: "Proveedor E2E"
-      }],
-      live: [], categories: { movies: [], series: [], live: [] }
-    })
-  }));
-  await page.route("**/xupertv/playlist?account=iptv-e2e", route => route.fulfill({
-    contentType: "application/vnd.apple.mpegurl",
-    body: `#EXTM3U
-#EXTINF:-1 group-title="Noticias",Canal de prueba
-https://example.invalid/live.m3u8`
-  }));
-  await page.route("**/api/xupertv/anime**", route => route.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify({ metas: [] })
+    body: JSON.stringify({ accounts: [] })
   }));
   await openZenPlay(page);
   await page.evaluate(() => {
-    window.mediaChafaBetaAuth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
-    window.dispatchEvent(new Event("mediaChafa:session-ready"));
+    window.mediaChafaBetaAuth = async () => ({
+      token: "e2e-viewer-token",
+      owner: false,
+      anonymous: false
+    });
   });
-  await expect(page.locator("#xcat-saved-iptv-select")).toBeVisible();
-  await page.locator("#xcat-saved-iptv-select").selectOption("iptv-e2e");
-  await expect(page.locator("#xcat-status-top")).toContainText("Cuenta cargada", { timeout: 10000 });
-  await page.locator('[data-go-screen="anime"]').click();
-  await expect(page.locator(".xcat-card-title").filter({ hasText: "Anime del proveedor Xtream" })).toBeVisible();
+  await page.locator('[data-go-screen="accounts"]').click();
+  await expect(page.locator(".xcat-global-m3u-readonly")).toBeVisible();
+  await expect(page.locator("#xcat-global-m3u-url")).toHaveCount(0);
+  await expect(page.locator("[data-global-m3u-save]")).toHaveCount(0);
+  await expect(page.locator(".xcat-global-m3u-readonly")).toContainText("SOLO LECTURA");
+});
+
+test("ZenPlay carga la misma M3U pública en el catálogo de cualquier dispositivo", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openZenPlay(page);
+  await expect(page.locator(".xcat-channel-item").filter({
+    hasText: "Canal compartido de prueba"
+  })).toBeVisible({ timeout: 10000 });
 });
