@@ -386,7 +386,7 @@ def render_shot(project, scene, scene_index, local_t, width, height):
             fill_rgb = tuple(fill[:3])
             drawn = draw_vector_line(
                 image, line, line_center, face.size, scale,
-                text_cx/width, fill_rgb, alpha, shift=move
+                text_cx/width, fill_rgb, alpha, shift=shift
             )
             if not drawn:
                 tw = box[2]-box[0]
