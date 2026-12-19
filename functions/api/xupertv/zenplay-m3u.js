@@ -80,7 +80,7 @@ export async function onRequest({ request }) {
 
   try {
     const upstream = await fetch(upstreamUrl.href, init);
-    if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("application/json")) {
+    if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("json")) {
     const responseHeaders = new Headers({
       "Content-Type": contentType,
       "Cache-Control": "no-store",
