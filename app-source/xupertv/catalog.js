@@ -718,7 +718,7 @@
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     epgChannels:[],epgProgrammes:{},epgByName:{},epgReady:false,epgBusy:false,epgError:"",epgUpdatedAt:"",
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
-    globalM3UUrl:"",globalM3UConfigured:false,globalM3UUpdatedAt:null,globalM3USettingsLoading:false,globalM3USaving:false,globalM3UPlaylistBusy:false,globalM3UError:"",globalM3USources:[],globalM3UCanEdit:false,globalM3UAdminChecked:false,m3uPendingPlayback:null,
+    globalM3UUrl:"",globalM3UConfigured:false,globalM3UUpdatedAt:null,globalM3USettingsLoading:false,globalM3USaving:false,globalM3UPlaylistBusy:false,globalM3UError:"",globalM3USources:[],globalM3UCanEdit:false,globalM3UAdminChecked:false,globalM3UStatus:"idle",globalM3UStatusMessage:"Todavía no se consultó el catálogo compartido.",globalM3USourceStats:[],globalM3UErrors:[],globalM3URawCount:0,globalM3ULastFetchedAt:null,m3uPendingPlayback:null,
     savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvManualBusy:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
@@ -1476,6 +1476,49 @@
       '<p class="xcat-global-m3u-note">'+esc(permissionText)+' Al reproducir, solo aparecen las fuentes que contienen ese contenido.</p></section>';
   }
 
+  function renderGlobalM3UCatalogPanel() {
+    const total=state.m3uMovies.length+state.m3uSeries.length+state.m3uLive.length;
+    const fmt=value=>Number(value||0).toLocaleString("es-AR");
+    const labels={idle:"SIN ACTUALIZAR",loading:"CARGANDO",ready:"ACTUALIZADO",partial:"CARGA PARCIAL",empty:"SIN CONTENIDO",error:"ERROR DE CARGA"};
+    const status=labels[state.globalM3UStatus]||labels.idle;
+    const stats=Array.isArray(state.globalM3USourceStats)?state.globalM3USourceStats:[];
+    const problems=stats.filter(item=>item&&((item.error)||(item.warning)));
+    const errorRows=(Array.isArray(state.globalM3UErrors)?state.globalM3UErrors:[]).map(item=>
+      '<div class="xcat-m3u-diagnostic-error"><strong>'+esc(item.sourceLabel||"Servidor M3U")+'</strong><span>'+esc(item.message||"No se pudo leer esta lista.")+'</span></div>'
+    ).join("");
+    const sourceRows=stats.map(item=>{
+      const counts=item.counts||{};
+      const rowStatus=item.status==="ok"?"OK":item.status==="partial"?"PARCIAL":item.status==="empty"?"VACÍO":"ERROR";
+      const detail=item.error||item.warning||((item.entryCount||0)+" entradas detectadas · "+(item.usableCount||0)+" válidas");
+      return '<div class="xcat-m3u-diagnostic-row"><div><strong>'+esc(item.sourceLabel||"Servidor M3U")+'</strong><small>'+esc(rowStatus)+' · '+fmt(item.usableCount)+' contenidos</small></div>'+
+        '<span>'+fmt(counts.movie)+' pelis · '+fmt(counts.series)+' series · '+fmt(counts.live)+' TV</span>'+
+        '<p>'+esc(detail)+'</p></div>';
+    }).join("");
+    const when=state.globalM3ULastFetchedAt
+      ?("Última consulta: "+new Date(state.globalM3ULastFetchedAt).toLocaleString("es-AR"))
+      :"El total se actualizará al terminar la primera consulta.";
+    const sourceCount=state.globalM3USources.length||stats.length;
+    const buttonText=state.globalM3UPlaylistBusy?"Consultando listas…":"↻ Actualizar catálogo";
+    return '<section class="xcat-m3u-catalog-panel" aria-live="polite" aria-label="Estado del catálogo compartido">'+
+      '<header class="xcat-m3u-catalog-head"><div><span class="xcat-kicker">ZENPLAY · M3U COMPARTIDA</span><strong>Estado del catálogo</strong><small>'+esc(state.globalM3UStatusMessage||"")+'</small></div>'+
+      '<div class="xcat-m3u-catalog-tools"><span class="xcat-m3u-status-pill '+esc(state.globalM3UStatus)+'">'+(state.globalM3UPlaylistBusy?'<i class="xcat-m3u-loading-dot"></i>':"") +esc(status)+'</span>'+
+      '<button type="button" class="xcat-secondary" data-global-m3u-refresh '+(state.globalM3UPlaylistBusy?"disabled":"")+'>'+buttonText+'</button></div></header>'+
+      '<div class="xcat-m3u-catalog-metrics">'+
+        '<div><strong>'+fmt(total)+'</strong><small>Contenidos totales</small></div>'+
+        '<div><strong>'+fmt(state.m3uMovies.length)+'</strong><small>Películas</small></div>'+
+        '<div><strong>'+fmt(state.m3uSeries.length)+'</strong><small>Series / anime</small></div>'+
+        '<div><strong>'+fmt(state.m3uLive.length)+'</strong><small>Canales en vivo</small></div>'+
+        '<div><strong>'+fmt(state.globalM3URawCount)+'</strong><small>Entradas de listas</small></div>'+
+        '<div><strong>'+fmt(sourceCount)+'</strong><small>Servidores</small></div>'+
+      '</div>'+
+      (state.globalM3UPlaylistBusy?'<div class="xcat-m3u-progress"><span></span></div>':"")+
+      '<div class="xcat-m3u-catalog-foot"><span>'+esc(when)+'</span><span>'+fmt(problems.length)+' servidor(es) con avisos o errores</span></div>'+
+      (sourceRows?'<div class="xcat-m3u-diagnostics"><strong>Detalle por servidor</strong>'+sourceRows+'</div>':"")+
+      (errorRows?'<div class="xcat-m3u-diagnostic-errors"><strong>Problemas detectados</strong>'+errorRows+'</div>':"")+
+      (state.globalM3UStatus==="empty"&&sourceCount===0?'<p class="xcat-m3u-empty-note">Todavía no hay listas compartidas. Añadí una desde Cuentas → Mis servidores M3U.</p>':"")+
+      '</section>';
+  }
+
   async function globalM3URequest(path,options,ownerOnly) {
     const requestOptions=Object.assign({method:"GET",credentials:"omit",cache:"no-store"},options||{});
     const headers=new Headers(requestOptions.headers||{});
@@ -1560,7 +1603,7 @@
   }
 
   async function deleteGlobalM3USource(id) {
-    if(!state.accountsCanEdit)return;
+    if(!state.globalM3UCanEdit)return;
     const source=state.globalM3USources.find(item=>String(item.id)===String(id));
     if(!source)return;
     try{
@@ -1609,10 +1652,17 @@
     return true;
   }
 
+  function fmtM3UTotal(value) { return Number(value||0).toLocaleString("es-AR"); }
+
   async function loadGlobalM3UPlaylist(force) {
     if(state.globalM3UPlaylistBusy&&!force)return false;
     const requestVersion=++globalM3UPlaylistLoadVersion;
     state.globalM3UPlaylistBusy=true;
+    state.globalM3UStatus="loading";
+    state.globalM3UStatusMessage="Conectando con Cloudflare y leyendo las listas compartidas…";
+    state.globalM3UError="";
+    if(state.screen==="accounts")renderContentOnly();
+    else renderContentOnly();
     try{
       let data=await globalM3URequest("/catalog");
       if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
@@ -1641,13 +1691,17 @@
       }
       const entries=Array.isArray(data.items)?data.items:[];
       if(Array.isArray(data.sources)){
-        if(!state.accountsCanEdit)state.globalM3USources=data.sources;
+        if(!state.globalM3UCanEdit)state.globalM3USources=data.sources;
         else if(data.sources.length){
           const privateSources=new Map((state.globalM3USources||[]).map(source=>[String(source.id),source]));
           state.globalM3USources=data.sources.map(source=>Object.assign({},source,privateSources.get(String(source.id))||{}));
         }else if(!state.globalM3USources.length)state.globalM3USources=[];
       }
       state.globalM3UUpdatedAt=data.updatedAt||new Date().toISOString();
+      state.globalM3ULastFetchedAt=data.fetchedAt||new Date().toISOString();
+      state.globalM3URawCount=Number.isFinite(Number(data.totalCount))?Number(data.totalCount):entries.length;
+      state.globalM3USourceStats=Array.isArray(data.sourceStats)?data.sourceStats:[];
+      state.globalM3UErrors=Array.isArray(data.errors)?data.errors:[];
       state.globalM3UConfigured=state.globalM3USources.length>0;
       const movies=[],series=[],live=[],liveByName=new Map();
       for(const entry of entries){
@@ -1679,22 +1733,31 @@
         }
       }
       state.m3uMovies=movies;state.m3uSeries=series;state.m3uLive=live;
-      updateChannelRail();renderContentOnly();
       const failed=Array.isArray(data.errors)?data.errors:[];
-      setStatus("Catálogo M3U actualizado: "+movies.length+" películas, "+series.length+" series y "+live.length+" canales."+
-        (failed.length?" No respondieron "+failed.length+" lista(s).":""));
-      if(state.screen==="accounts")renderContentOnly();
+      const partial=failed.length||state.globalM3USourceStats.some(item=>item&&item.status==="partial");
+      const total=movies.length+series.length+live.length;
+      state.globalM3UStatus=failed.length?(total?"partial":"error"):(total?"ready":"empty");
+      state.globalM3UStatusMessage=total
+        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+movies.length+" películas, "+series.length+" series y "+live.length+" canales.")
+        :(state.globalM3USources.length?"La lista se pudo consultar, pero no se encontró ningún contenido válido. Revisá el detalle por servidor.":"No hay servidores M3U guardados todavía.");
+      if(partial&&state.globalM3UStatus==="ready")state.globalM3UStatus="partial";
+      updateChannelRail();renderContentOnly();
+      setStatus(state.globalM3UStatusMessage+(failed.length?" Se detectaron "+failed.length+" servidor(es) con error.":""));
       if(live.length)void loadEpgPrograms();
       return true;
     }catch(error){
       if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
-      setStatus(error.message||"No se pudo sincronizar el catálogo M3U.");
+      state.globalM3UStatus="error";
+      state.globalM3UStatusMessage=error.message||"No se pudo sincronizar el catálogo M3U.";
+      state.globalM3UError=state.globalM3UStatusMessage;
+      state.globalM3UErrors=[{sourceLabel:"Catálogo compartido",message:state.globalM3UStatusMessage}];
+      setStatus(state.globalM3UStatusMessage);
       if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
       return false;
     }finally{
       if(requestVersion===globalM3UPlaylistLoadVersion){
         state.globalM3UPlaylistBusy=false;
-        if(state.screen==="accounts")renderContentOnly();
+        renderContentOnly();
       }
     }
   }
@@ -2517,7 +2580,7 @@
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
-      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
+      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div><div id="xcat-global-m3u-dashboard">'+renderGlobalM3UCatalogPanel()+'</div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
@@ -2536,6 +2599,8 @@
     const content=$("xcat-content");
     const focusedInput=captureFocusedInput(content);
     if(content)content.innerHTML=renderContent();
+    const m3uDashboard=$("xcat-global-m3u-dashboard");
+    if(m3uDashboard)m3uDashboard.innerHTML=renderGlobalM3UCatalogPanel();
     if(state.detail)renderDetail();
     const status=$("xcat-source-status");
     if(status)status.textContent=state.xtream?state.sourceLabel:(state.m3uMovies.length+state.m3uSeries.length+state.m3uLive.length?"Lista importada":"Catálogo");
