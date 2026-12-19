@@ -5360,3 +5360,16 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   .xcat-m3u-diagnostic-row{grid-template-columns:minmax(0,1fr)}
   .xcat-m3u-diagnostic-row>span{text-align:left;white-space:normal}
 }
+
+
+/* Pantalla exclusiva de estado y diagnóstico del catálogo M3U */
+.xcat-catalog-screen{width:100%;max-width:1320px;margin:0 auto;padding:22px 20px 38px}
+.xcat-catalog-screen>.xcat-accounts-heading{margin:0 2px 16px}
+.xcat-catalog-screen>.xcat-accounts-heading h2{margin:6px 0;color:#f1f8ff;font:850 22px Manrope,sans-serif;letter-spacing:-.5px}
+.xcat-catalog-screen>.xcat-accounts-heading p{max-width:720px;margin:6px 0 0;color:#9bb5ce;font-size:11px;line-height:1.55}
+.xcat-catalog-screen .xcat-m3u-catalog-panel{margin:0;padding:17px}
+@media(max-width:700px){
+  .xcat-catalog-screen{padding:16px 8px 28px}
+  .xcat-catalog-screen>.xcat-accounts-heading{margin:0 4px 12px}
+  .xcat-catalog-screen .xcat-m3u-catalog-panel{padding:12px}
+}
