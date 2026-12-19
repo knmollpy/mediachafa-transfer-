@@ -95,9 +95,13 @@ test("Pages proxy forwards Xtream VOD pages and series details", async t => {
   const detail = await onRequest({ request: routedRequest("/catalog/xtream/detail", {sourceId:"source-1",seriesId:77}) });
   assert.equal(detail.status, 200);
   assert.equal((await detail.json()).ok, true);
+  const status = await onRequest({ request: routedRequest("/catalog/xtream/status", {sourceId:"source-1"}) });
+  assert.equal(status.status, 200);
+  assert.equal((await status.json()).ok, true);
   assert.deepEqual(seen, [
     { pathname: "/catalog/xtream/page", kind: "movie", offset: "300", seriesId: null },
-    { pathname: "/catalog/xtream/detail", kind: null, offset: null, seriesId: "77" }
+    { pathname: "/catalog/xtream/detail", kind: null, offset: null, seriesId: "77" },
+    { pathname: "/catalog/xtream/status", kind: null, offset: null, seriesId: null }
   ]);
 });
 
