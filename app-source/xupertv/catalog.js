@@ -1585,7 +1585,12 @@
     if(state.screen==="accounts")renderContentOnly();
     try{
       const data=await globalM3URequest("/sources",{method:"POST",body:JSON.stringify({label,url})},true);
-      setStatus("Servidor M3U añadido y validado: "+data.source.label+".");
+      const validation=data.validation||{},counts=validation.counts||{};
+      const parsed=Number(validation.usableCount||0);
+      setStatus("M3U guardada: "+data.source.label+" · "+parsed.toLocaleString("es-AR")+" enlaces válidos ("+
+        Number(counts.movie||0).toLocaleString("es-AR")+" películas, "+
+        Number(counts.series||0).toLocaleString("es-AR")+" series y "+
+        Number(counts.live||0).toLocaleString("es-AR")+" canales).");
       await loadGlobalM3USettings(true);await loadGlobalM3UPlaylist(true);
       return true;
     }catch(error){
