@@ -1515,8 +1515,8 @@
       }
       let playlist=await response.text();
       if(playlist.length>32*1024*1024)throw new Error("La lista M3U compartida supera el límite de 32 MB.");
-      playlist=playlist.replace(/^\\uFEFF/,"");
-      if(!/^\\s*#EXTM3U/i.test(playlist))throw new Error("El servidor no devolvió una lista M3U válida.");
+      playlist=playlist.replace(/^\uFEFF/,"");
+      if(!/^\s*#EXTM3U/i.test(playlist))throw new Error("El servidor no devolvió una lista M3U válida.");
       const baseUrl=response.headers.get("X-M3U-Base-URL")||location.origin+"/";
       importM3U(playlist,"ZenPlay · Lista compartida",baseUrl);
       state.globalM3UConfigured=true;
