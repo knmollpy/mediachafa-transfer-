@@ -2637,7 +2637,21 @@ async function loadGoogleDriveStatus() {
       document.addEventListener('dragstart',event=>{if(event.target instanceof HTMLImageElement)event.preventDefault();},true);
       document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&['a','c','x'].includes(event.key.toLowerCase())&&!isEditableTarget(event.target)){event.preventDefault();event.stopPropagation();}},true);
     }
-    window.mediaChafaBetaAuth=async()=>{const {data}=await client.auth.getSession();return {token:data.session?.access_token||'',owner:Boolean(ownerMode),anonymous:Boolean(currentUser?.is_anonymous),userId:currentUser?.id||data.session?.user?.id||''};};
+    window.mediaChafaBetaAuth=async(forceRefresh=false)=>{
+      const now=Math.floor(Date.now()/1000);
+      const {data,error}=await client.auth.getSession();
+      if(error)throw error;
+      let session=data.session||null;
+      const expiresAt=Number(session?.expires_at||0);
+      if(forceRefresh||!session?.access_token||!expiresAt||expiresAt<=now+90){
+        const refreshed=await client.auth.refreshSession();
+        if(refreshed.error||!refreshed.data?.session){
+          if(forceRefresh||!session?.access_token||expiresAt<=now)throw refreshed.error||new Error('La sesión venció y no se pudo renovar.');
+        }else session=refreshed.data.session;
+      }
+      const user=session?.user||currentUser;
+      return {token:session?.access_token||'',owner:Boolean(ownerMode),anonymous:Boolean(user?.is_anonymous),userId:user?.id||''};
+    };
     if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
   </script>
   
@@ -2648,7 +2662,7 @@ async function loadGoogleDriveStatus() {
   <script src="/app-source/cinetic/cinetic.js?v=20261218-2" defer></script>
   <script id="xuper-hls-preload" src="https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js" defer crossorigin="anonymous"></script>
   <script src="/app-source/xupertv/tv.js?v=19" defer></script>
-  <script src="/app-source/xupertv/catalog.js?v=121-m3u-validated-import" defer></script>
+  <script src="/app-source/xupertv/catalog.js?v=122-owner-session-refresh" defer></script>
   <script src="/app-source/kantflix/kantflix.js?v=20261217-3" defer></script>
   <style id="mobile-fit">
     /* Ajuste para celulares y tablets: nada debe ser más ancho que la pantalla. */
