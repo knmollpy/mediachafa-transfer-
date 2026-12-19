@@ -61,3 +61,12 @@
 @media(max-width:900px){#cinetic-panel .cinetic-layout{grid-template-columns:1fr}#cinetic-panel .cinetic-side{border-left:0;border-top:1px solid #18365b}#cinetic-panel .cinetic-messages{max-height:230px}}
 @media(max-width:600px){#cinetic-panel .cinetic-shell{border-radius:12px}#cinetic-panel .cinetic-top{padding:15px}#cinetic-panel .cinetic-work,#cinetic-panel .cinetic-side{padding:15px}#cinetic-panel .cinetic-top-tag{font-size:9px;padding:6px 8px}#cinetic-panel .cinetic-controls .cinetic-button{flex:1 1 auto}#cinetic-panel .cinetic-composer-foot{align-items:flex-end}#cinetic-panel .cinetic-status{max-width:60%}}
 @media(prefers-reduced-motion:reduce){#cinetic-panel .cinetic-button{transition:none}}
+
+
+#cinetic-panel .cinetic-export-settings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 18px}
+#cinetic-panel .cinetic-export-settings label{display:grid;gap:7px;color:#8fb3d3;font-size:9px;font-weight:900;letter-spacing:1px}
+#cinetic-panel .cinetic-export-settings select{width:100%;padding:10px 11px;border:1px solid #28496e;border-radius:9px;background:#0b203c;color:#eaf4ff;font-size:11px;outline:none}
+#cinetic-panel .cinetic-review-card{margin:14px 0;padding:12px 13px;border:1px solid #2b577b;background:#0b203b;border-radius:11px;color:#a8c4df;font-size:11px;line-height:1.55}
+#cinetic-panel .cinetic-output a{overflow-wrap:anywhere}
+#cinetic-panel .cinetic-output video{aspect-ratio:16/9;object-fit:contain}
+@media(max-width:600px){#cinetic-panel .cinetic-export-settings{grid-template-columns:1fr}}
