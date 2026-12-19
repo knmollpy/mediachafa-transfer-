@@ -490,8 +490,14 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("project",type=Path)
     parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--smoke",action="store_true",help="Run a short lower-resolution CI smoke render.")
     args=parser.parse_args()
     project=sanitize_project(json.loads(args.project.read_text(encoding="utf-8")))
+    if args.smoke:
+        project["settings"]={"aspectRatio":"16:9","width":960,"height":540,"fps":24}
+        project["durationSeconds"]=8
+        for scene in project["scenes"]:
+            scene["duration"]=8/len(project["scenes"])
     out=args.out.resolve()
     out.mkdir(parents=True,exist_ok=True)
     width=project["settings"]["width"];height=project["settings"]["height"];fps=project["settings"]["fps"]
@@ -504,7 +510,7 @@ def main():
     def scene(t,frame_no):return scene_for_time(project,t,width,height)
     # Two temporal samples give the Cinetic shutter compositor real motion exposure.
     stage.render(scene,picture,seconds,width=width,height=height,fps=fps,
-                 samples=2,shutter=.42,crf=16,cuts=cut_frames,threads=4,linear=True)
+                 samples=1 if args.smoke else 2,shutter=.42,crf=20 if args.smoke else 16,cuts=cut_frames,threads=4,linear=True)
     bed=soundtrack(project,width,seconds,fps)
     stage.finish(picture,movie,seconds,fps,bed,fade=1.0,lufs=-14.5)
     if not movie.exists() or movie.stat().st_size<100000:
