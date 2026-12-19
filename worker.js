@@ -936,7 +936,22 @@ function isSafeIptvServer(value) {
     return false;
   }
 }
-const XUPER_MANUAL_XTREAM_SERVER = "http://31.43.191.125:8080";
+function normalizeXtreamServer(value) {
+  let raw = String(value || "").trim();
+  if (!raw) return null;
+  if (!/^https?:\/\//i.test(raw)) raw = "http://" + raw;
+  let source;
+  try { source = new URL(raw); } catch { return null; }
+  if (!["http:", "https:"].includes(source.protocol) || source.username || source.password ||
+      isBlockedIptvHost(source.hostname)) return null;
+  // Acepta tanto la URL base como un enlace get.php/player_api.php completo.
+  // La query (que puede contener credenciales) se descarta y nunca se almacena.
+  const path = source.pathname
+    .replace(/\/(?:get\.php|player_api\.php)\/?$/i, "")
+    .replace(/\/+$/, "");
+  const server = source.origin + path;
+  return isSafeIptvServer(server) ? server : null;
+}
 
 function parseXtreamAccountUrl(value) {
   let source;
@@ -1040,13 +1055,15 @@ export default {
         if (url.pathname === "/xupertv/manual") {
           if (request.method !== "POST") return json({ error: "Método no permitido." }, 405);
           const input = await request.json().catch(() => null);
+          const server = normalizeXtreamServer(input?.server);
           const username = String(input?.username || "").trim();
           const password = String(input?.password || "");
+          if (!server) {
+            return json({ error: "Ingresá la dirección del servidor de esta cuenta (el host que aparece en su enlace Xtream)." }, 400);
+          }
           if (!username || !password || username.length > 200 || password.length > 300) {
             return json({ error: "Ingresá un usuario y una contraseña válidos." }, 400);
           }
-          const server = XUPER_MANUAL_XTREAM_SERVER;
-          if (!isSafeIptvServer(server)) return json({ error: "El servidor Xtream configurado no es válido." }, 503);
           const checkUrl = new URL("player_api.php", server.replace(/\/+$/, "") + "/");
           checkUrl.searchParams.set("username", username);
           checkUrl.searchParams.set("password", password);
@@ -1057,7 +1074,7 @@ export default {
               redirect: "error"
             }, 12000);
           } catch {
-            return json({ error: "No se pudo conectar con el servidor principal configurado." }, 502);
+            return json({ error: "No se pudo conectar con el servidor de esta cuenta. Revisá el host y el puerto del enlace Xtream." }, 502);
           }
           if (!checkResponse.ok) {
             return json({ error: "El servidor IPTV respondió HTTP " + checkResponse.status + " al verificar la cuenta." }, 502);
