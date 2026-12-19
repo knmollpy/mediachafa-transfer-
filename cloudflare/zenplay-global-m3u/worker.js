@@ -296,6 +296,19 @@ export default {
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
     const fetchM3UStream=async(raw,offset=0,source=null)=>{
+      let cache=null,cacheKey=null;
+      try{
+        if(typeof caches!=="undefined"&&source&&source.id){
+          cache=caches.default;
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache/"+
+            encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
+          const cached=await cache.match(cacheKey);
+          if(cached){
+            const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
+            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset};
+          }
+        }
+      }catch{cache=null;cacheKey=null;}
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const extra=offset>0?{"Range":"bytes="+offset+"-"}:{};
