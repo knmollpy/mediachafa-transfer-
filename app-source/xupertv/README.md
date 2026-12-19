@@ -6,13 +6,15 @@ This directory contains a browser-first adaptation inspired by the XuperTV / Sup
 - Reference release: v2.6.1
 - Runs inside the MediaChafa page; it does not bundle the original Windows executable.
 - Users load an M3U/M3U8 playlist they are authorized to use.
-- Playlist text and provider URLs stay in memory in the current page; they are not sent to MediaChafa APIs or persisted to the MediaChafa account.
+- Shared M3U/M3U8 sources are managed by the ZenPlay Cloudflare Worker and stored in Cloudflare KV. Only the owner can add, edit or remove source URLs; other users receive the normalized catalog without access to the original provider URLs.
 - Browser playback is constrained by codec support, provider CORS rules, browser policies and stream format.
 
 ## Current web scope
 
-- Import a local M3U/M3U8 text playlist.
-- Fetch an HTTP(S) M3U/M3U8 URL directly from the browser when the provider permits CORS.
+- Import a local M3U/M3U8 text playlist in the browser player.
+- Load shared HTTP(S) M3U/M3U8 sources through Cloudflare, including providers that redirect to a different public CDN host.
+- Parse EXTINF, EXTGRP, EXTVLCOPT, tvg-logo, and plain URL entries without EXTINF.
+- Validate usable links before saving; the Catalog screen reports per-server counts and parse errors.
 - Search, category filtering, session-only favorites and a browser video player.
 - HLS through hls.js or native HLS when available; DASH through Shaka Player; direct browser-supported media files.
 - Lightweight UI mode reduces decorative effects, hides channel artwork and caps rendered list items.
@@ -35,3 +37,8 @@ The original project's MIT license text is preserved in LICENSE-MIT.txt. Third-p
 - The player opens the provider's original embed in an iframe and preserves its controls and notices.
 - MP4Upload entries must use the provider's embed URL. Direct file hotlinking and source extraction are not used.
 - Add only videos you own or have permission to display. This is not a public index of MP4Upload or UPnShare files and it does not scrape third-party catalogs.
+
+
+## Shared M3U catalog
+
+See docs/m3u-tutorial.md for the import, validation, shared storage, catalog refresh and playback flow. The Worker validates that a list contains usable HTTP(S) stream entries before it saves a source. It follows up to eight public HTTP(S) redirects, re-checking every destination, and keeps optional User-Agent / Referer values inside encrypted playback tokens rather than exposing them in the public catalog.
