@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mediachafa-root-beta-v11';
+const CACHE_NAME = 'mediachafa-root-beta-v12';
 const SHELL = ['/', '/manifest.webmanifest', '/icons/app.svg'];
 
 self.addEventListener('install', event => {
