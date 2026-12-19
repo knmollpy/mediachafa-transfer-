@@ -4,7 +4,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
   await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/catalog", route => route.fulfill({
     status: 200,
     contentType: "application/json",
-    body: JSON.stringify(sharedCatalog)
+    body: JSON.stringify(typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog)
   }));
 
   await page.route("**/api/xupertv/epg", route => route.fulfill({
@@ -271,12 +271,7 @@ test("ZenPlay recupera la M3U local anterior y la publica al iniciar como propie
       body: JSON.stringify({ sources: [], updatedAt: null, canEdit: true })
     });
   });
-  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/catalog", route => route.fulfill({
-    contentType: "application/json",
-    body: JSON.stringify(publicCatalog)
-  }));
-
-  await openZenPlay(page);
+  await openZenPlay(page, () => publicCatalog);
   await page.evaluate(url => {
     localStorage.setItem("mediachafa-zenplay-m3u-source", url);
     window.mediaChafaBetaAuth = async () => ({
