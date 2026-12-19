@@ -260,14 +260,6 @@ export default {
       }catch{return {available:false,endpoint:false};}
     };
 
-      try{
-        const u=new URL(String(raw||""));
-        const username=u.searchParams.get("username")||u.searchParams.get("user")||"";
-        const password=u.searchParams.get("password")||u.searchParams.get("pass")||"";
-        const endpoint=/\/get\.php$/i.test(u.pathname)||/\.m3u8?$/i.test(u.pathname);
-        return {available:Boolean(username&&password),endpoint};
-      }catch{return {available:false,endpoint:false};}
-    };
     const imageUrl=raw=>{try{const u=parseUrl(raw);for(const p of ["username","password","token","auth","apikey","api_key","key"])u.searchParams.delete(p);return u.href.slice(0,1600);}catch{return "";}};
     const sourceEntries=(body,source,base,options={})=>{
       let pending=null,groupFallback="",totalEntries=0,streamLines=0,skipped=0,validCount=0;
