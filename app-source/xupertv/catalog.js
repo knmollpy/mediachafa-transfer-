@@ -1841,7 +1841,7 @@
             while(!done){
               if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
               const page=await globalM3URequest("/catalog/xtream/page?sourceId="+encodeURIComponent(source.id)+
-                "&kind="+kind+"&offset="+offset+"&limit=150");
+                "&kind="+kind+"&offset="+offset+"&limit=300");
               const batch=Array.isArray(page.items)?page.items:[];
               entries.push(...batch);
               const next=Number(page.nextOffset);
@@ -1891,8 +1891,8 @@
         const option={id:String(entry.id||""),sourceId:String(entry.sourceId||""),sourceLabel:String(entry.sourceLabel||"Servidor M3U"),url:streamUrl};
         const item={
           id:"global-m3u:"+type+":"+norm(title),type,title,
-          poster:safeHttp(entry.logo),backdrop:safeHttp(entry.logo),synopsis:"",
-          year:"",rating:"",genres:[String(entry.group||"Lista M3U")],runtime:"",
+          poster:safeHttp(entry.logo),backdrop:safeHttp(entry.logo),synopsis:String(entry.synopsis||entry.plot||""),
+          year:String(entry.year||entry.releaseDate||""),rating:String(entry.rating||""),genres:[String(entry.group||"Lista M3U")],runtime:"",
           director:[],cast:[],source:"Lista M3U",sourceName:option.sourceLabel,
           providerData:{url:streamUrl,sourceName:option.sourceLabel,providerType:"global-m3u",sourceId:option.sourceId},
           m3uSources:[option],sourceType:"global-m3u",sourceLabel:option.sourceLabel,
