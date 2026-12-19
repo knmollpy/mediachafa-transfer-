@@ -1545,7 +1545,7 @@
     };
     const token=ownerOnly?await accountAuthToken():"";
     let response=null,lastNetworkError=null;
-    for(const endpoint of [workerEndpoint,pagesEndpoint]){
+    for(const endpoint of [pagesEndpoint,workerEndpoint]){
       try{
         response=await send(endpoint,token);
         if(response.status===401&&ownerOnly){
