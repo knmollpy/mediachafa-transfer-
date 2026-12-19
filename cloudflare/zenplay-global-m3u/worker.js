@@ -826,10 +826,14 @@ export default {
     if(reqUrl.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"zenplay-global-m3u",mode:"multi-source-secure"});
     if(reqUrl.pathname==="/catalog"&&request.method==="GET"){
       const c=await config();
+      const sources=await Promise.all(c.sources.map(async source=>({
+        id:source.id,label:source.label,updatedAt:source.updatedAt,
+        xtream:xtreamSourceInfo(source.url),
+        providerCookiePresent:Boolean(await readProviderCookie(source))
+      })));
       return json({
         updatedAt:c.updatedAt,fetchedAt:new Date().toISOString(),
-        sources:c.sources.map(source=>({id:source.id,label:source.label,updatedAt:source.updatedAt,xtream:xtreamSourceInfo(source.url)})),
-        totalCount:0,counts:{movie:0,series:0,live:0},sourceStats:[],items:[],errors:[],paginated:true
+        sources,totalCount:0,counts:{movie:0,series:0,live:0},sourceStats:[],items:[],errors:[],paginated:true
       });
     }
     if(reqUrl.pathname==="/catalog/xtream/page"&&request.method==="GET"){
