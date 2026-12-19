@@ -12,13 +12,13 @@ on:
         required: true
         type: string
 
-run-name: Cinetic render \${{ inputs.job_id }}
+run-name: Cinetic render ${{ inputs.job_id }}
 
 permissions:
   contents: read
 
 concurrency:
-  group: cinetic-\${{ inputs.job_id }}
+  group: cinetic-${{ inputs.job_id }}
   cancel-in-progress: false
 
 jobs:
@@ -68,9 +68,9 @@ jobs:
 
       - name: Write the constrained scene plan
         env:
-          PROJECT_JSON: \${{ inputs.project }}
+          PROJECT_JSON: ${{ inputs.project }}
         run: |
-          mkdir -p "\${RUNNER_TEMP}/cinetic-output"
+          mkdir -p "${RUNNER_TEMP}/cinetic-output"
           python - <<'PY'
           import json, os
           raw = os.environ.get("PROJECT_JSON", "")
@@ -88,22 +88,22 @@ jobs:
           PYTHONPATH: app-source/cinetic/engine
         run: |
           python app-source/cinetic/render.py \
-            "\${RUNNER_TEMP}/cinetic-project.json" \
-            --out "\${RUNNER_TEMP}/cinetic-output"
+            "${RUNNER_TEMP}/cinetic-project.json" \
+            --out "${RUNNER_TEMP}/cinetic-output"
 
       - name: Verify final deliverables
         run: |
-          test -s "\${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
-          test -s "\${RUNNER_TEMP}/cinetic-output/poster.png"
-          test -s "\${RUNNER_TEMP}/cinetic-output/storyboard.png"
-          test -s "\${RUNNER_TEMP}/cinetic-output/review.json"
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,avg_frame_rate -of default=noprint_wrappers=1 "\${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
-          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of default=noprint_wrappers=1 "\${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
+          test -s "${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
+          test -s "${RUNNER_TEMP}/cinetic-output/poster.png"
+          test -s "${RUNNER_TEMP}/cinetic-output/storyboard.png"
+          test -s "${RUNNER_TEMP}/cinetic-output/review.json"
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,avg_frame_rate -of default=noprint_wrappers=1 "${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name,sample_rate,channels -of default=noprint_wrappers=1 "${RUNNER_TEMP}/cinetic-output/cinetic.mp4"
 
       - name: Upload the finished Cinetic project
         uses: actions/upload-artifact@v4
         with:
-          name: cinetic-\${{ inputs.job_id }}
-          path: \${{ runner.temp }}/cinetic-output/*
+          name: cinetic-${{ inputs.job_id }}
+          path: ${{ runner.temp }}/cinetic-output/*
           if-no-files-found: error
           retention-days: 1
