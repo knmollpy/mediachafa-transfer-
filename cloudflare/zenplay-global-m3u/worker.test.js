@@ -219,6 +219,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   ].join("\n");
   const requestedActions = [];
   const requestedMediaPaths = [];
+  const requestedMediaHeaders = [];
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
     if (url.hostname === "supabase.example.test") {
