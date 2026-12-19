@@ -1006,7 +1006,7 @@
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
     const content=$("xcat-content");if(content)content.hidden=false;
     const panel=$("xcat-detail");if(panel)panel.classList.add("hidden");
-    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",news:"NOTICIAS",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",search:"RESULTADOS"};
+    const titles={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",news:"NOTICIAS",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",catalog:"CATÁLOGO",search:"RESULTADOS"};
     const title=root.querySelector(".xcat-topbar-title strong");if(title)title.textContent=titles[screen]||"CATÁLOGO";
     renderContentOnly();
     if(screen==="movies"&&!state.licensedMoviesReady&&!state.licensedMoviesBusy)void loadLicensedMovieCatalog();
@@ -1019,6 +1019,7 @@
       void loadCloudStreamProviders();
     }
     if(screen==="accounts")void loadAccountNotes();
+    if(screen==="catalog")void loadGlobalM3UPlaylist(true);
     if(screen==="anime"&&!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
   }
   function favButton(item) {
@@ -1147,6 +1148,7 @@
   }
 
   function renderContent() {
+    if(state.screen==="catalog")return '<section class="xcat-catalog-screen"><header class="xcat-accounts-heading"><div><span class="xcat-kicker">GESTIÓN · ZENPLAY</span><h2>Catálogo</h2><p>Estado de tus listas compartidas, contenidos disponibles y resultados de cada servidor.</p></div><span class="xcat-account-filetag">M3U</span></header>'+renderGlobalM3UCatalogPanel()+'</section>';
     if(state.screen==="accounts")return renderAccountsPage();
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="free"){
@@ -2557,9 +2559,10 @@
       ["free","☆","GRATIS","BIBLIOTECA"],
       ["mylist","♥","MI LISTA","BIBLIOTECA"],
       ["cloudstream","⌕","EXPLORAR","BIBLIOTECA"],
-      ["accounts","▤","CUENTAS","BIBLIOTECA"]
+      ["accounts","▤","CUENTAS","BIBLIOTECA"],
+      ["catalog","▦","CATÁLOGO","GESTIÓN"]
     ];
-    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",news:"NOTICIAS",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",search:"RESULTADOS"}[state.screen]||"ZENPLAY";
+    const sectionTitle={live:"TV EN VIVO",home:"INICIO",featured:"DESTACADOS",new:"NOVEDADES",ranking:"RANKING",all:"TODO EL CATÁLOGO",movies:"PELÍCULAS",series:"SERIES",kids:"INFANTIL",anime:"ANIME",documentary:"DOCUMENTALES",sports:"DEPORTES",news:"NOTICIAS",specials:"ESPECIALES",free:"GRATIS",mylist:"MI LISTA",cloudstream:"EXPLORAR",accounts:"CUENTAS",catalog:"CATÁLOGO",search:"RESULTADOS"}[state.screen]||"ZENPLAY";
     let currentGroup="";
     const nav=tabs.map(t=>{
       const label=t[3]!==currentGroup?'<div class="xcat-nav-group-label">'+t[3]+'</div>':"";
@@ -2582,7 +2585,7 @@
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
-      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div><div id="xcat-global-m3u-dashboard">'+renderGlobalM3UCatalogPanel()+'</div>'+renderPlayer()+
+      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
@@ -2601,8 +2604,6 @@
     const content=$("xcat-content");
     const focusedInput=captureFocusedInput(content);
     if(content)content.innerHTML=renderContent();
-    const m3uDashboard=$("xcat-global-m3u-dashboard");
-    if(m3uDashboard)m3uDashboard.innerHTML=renderGlobalM3UCatalogPanel();
     if(state.detail)renderDetail();
     const status=$("xcat-source-status");
     if(status)status.textContent=state.xtream?state.sourceLabel:(state.m3uMovies.length+state.m3uSeries.length+state.m3uLive.length?"Lista importada":"Catálogo");
