@@ -662,13 +662,26 @@ export default {
 
     const requestStream=async(target,incoming,basic,streamHeaders={})=>{
       let current=parseUrl(target,true),auth=basic;
+      const hasExplicitUserAgent=Boolean(String(streamHeaders.userAgent||"").trim());
+      const userAgents=hasExplicitUserAgent
+        ?[String(streamHeaders.userAgent).trim()]
+        :["ZenPlay/1.0","VLC/3.0.21 LibVLC/3.0.21",
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"];
       for(let n=0;n<8;n++){
-        const headers=new Headers({ "User-Agent":streamHeaders.userAgent||"ZenPlay/1.0" });
-        if(streamHeaders.referrer)headers.set("Referer",streamHeaders.referrer);
-        const range=incoming.headers.get("Range");if(range)headers.set("Range",range);
-        const accept=incoming.headers.get("Accept");if(accept)headers.set("Accept",accept);
-        if(auth)headers.set("Authorization",auth);
-        const r=await fetch(current,{method:incoming.method==="HEAD"?"HEAD":"GET",headers,redirect:"manual",signal:AbortSignal.timeout(60000)});
+        let r=null;
+        for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
+          const headers=new Headers({"User-Agent":userAgents[agentIndex]});
+          if(streamHeaders.referrer)headers.set("Referer",streamHeaders.referrer);
+          const range=incoming.headers.get("Range");if(range)headers.set("Range",range);
+          const accept=incoming.headers.get("Accept");if(accept)headers.set("Accept",accept);
+          if(auth)headers.set("Authorization",auth);
+          r=await fetch(current,{method:incoming.method==="HEAD"?"HEAD":"GET",headers,redirect:"manual",signal:AbortSignal.timeout(60000)});
+          if(r.status===403&&!hasExplicitUserAgent&&agentIndex<userAgents.length-1){
+            try{await r.body?.cancel();}catch{}
+            continue;
+          }
+          break;
+        }
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");if(!loc)throw Error("Redirección de video incompleta.");
           const next=parseUrl(new URL(loc,current).href,true);if(next.origin!==current.origin)auth="";current=next;continue;
