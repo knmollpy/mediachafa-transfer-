@@ -12,6 +12,7 @@ on:
       - main
     paths:
       - "app-source/beta-ai/**"
+      - "app-source/cinetic/**"
       - "app-source/beta.js"
       - "app-source/beta-visual-check.js"
       - "app-source/index.html"
@@ -56,6 +57,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check beta.js
+          node --check cinetic/cinetic.js
           node --check beta-visual-check.js
           node --check beta-ai/worker.js
       - name: Run Beta agent integration tests
