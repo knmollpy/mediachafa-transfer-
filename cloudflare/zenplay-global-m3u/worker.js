@@ -778,6 +778,10 @@ export default {
       const userAgents=Array.from(new Set([
         ...(explicitUserAgent?[explicitUserAgent]:["ZenPlay/1.0"]),
         "VLC/3.0.21 LibVLC/3.0.21",
+        "TiviMate/5.1.6",
+        "okhttp/4.12.0",
+        "IPTVSmartersPro",
+        "ExoPlayerLib/2.18.7",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
       ]));
       for(let n=0;n<8;n++){
