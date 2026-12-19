@@ -5159,3 +5159,39 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
  #xupertv-root .xcat-iptv-manual-form{grid-template-columns:1fr;gap:10px}
  #xupertv-root .xcat-iptv-manual-form button{grid-column:auto}
 }
+
+
+/* ZenPlay · acceso único y visible para añadir una lista M3U */
+#xupertv-root #xcat-private-iptv-action{
+  display:flex;flex:0 0 auto;align-items:center;justify-content:center;min-width:0;
+}
+#xupertv-root .xcat-private-iptv-action{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-width:112px;min-height:36px;padding:0 12px;box-sizing:border-box;
+  border:1px solid rgba(226,69,79,.62);border-radius:7px;
+  background:linear-gradient(135deg,#c52d39,#8f1722);color:#fff;
+  font:850 9px Manrope,Arial,sans-serif;letter-spacing:.35px;white-space:nowrap;
+  cursor:pointer;box-shadow:0 5px 16px rgba(150,20,32,.2);
+}
+#xupertv-root .xcat-private-iptv-action:hover{
+  border-color:#ff8990;background:linear-gradient(135deg,#df3946,#a91f2b);
+}
+#xupertv-root .xcat-private-iptv-action:focus-visible{
+  outline:2px solid #ff9ca2;outline-offset:3px;
+}
+#xupertv-root .xcat-m3u-sheet .xcat-sheet-head{margin-bottom:20px}
+#xupertv-root .xcat-m3u-sheet form{display:grid;gap:9px}
+#xupertv-root .xcat-m3u-sheet form label{margin:0 0 2px;font-size:11px}
+#xupertv-root .xcat-m3u-sheet input{
+  height:46px;padding:10px 13px;border:1px solid rgba(226,69,79,.35);
+  border-radius:8px;background:#090d12;color:#fff;font-size:12px;
+}
+#xupertv-root .xcat-m3u-sheet input:focus{border-color:#e34a55;box-shadow:0 0 0 3px rgba(227,74,85,.12)}
+#xupertv-root .xcat-m3u-sheet .xcat-full{margin-top:5px;min-height:44px}
+#xupertv-root .xcat-m3u-sheet .xcat-form-note{margin:4px 0 0;font-size:10px;line-height:1.6}
+#xupertv-root .xcat-m3u-sheet .xcat-source-error{overflow-wrap:anywhere}
+@media(max-width:760px){
+  #xupertv-root .xcat-netflix-link,#xupertv-root .xcat-crunchyroll-link{display:none!important}
+  #xupertv-root .xcat-private-iptv-action{min-width:84px;min-height:30px;padding:0 8px;font-size:8px;letter-spacing:0}
+  #xupertv-root .xcat-fcz-tools{gap:6px!important}
+}
