@@ -1880,7 +1880,7 @@
         throw new Error(errorData.error||"No se pudo cargar la cuenta seleccionada.");
       }
       const playlist=await response.text();
-      if(playlist.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
+      if(playlist.length>32*1024*1024)throw new Error("La lista supera el límite de 32 MB.");
       if(!/^\s*#EXTM3U/i.test(playlist))throw new Error("El proveedor no devolvió una lista M3U válida para esta cuenta.");
       state.screen="live";
       const layout=root.querySelector(".xcat-tv-layout");
@@ -2305,7 +2305,7 @@
       const response=await fetch(proxyUrl,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("El proveedor respondió HTTP "+response.status+".");
       let playlist=await response.text();
-      if(playlist.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
+      if(playlist.length>32*1024*1024)throw new Error("La lista supera el límite de 32 MB.");
       playlist=playlist.replace(/^\uFEFF/,"");
       if(!/^\s*#EXTM3U/i.test(playlist))throw new Error("El enlace no devolvió una lista M3U válida (#EXTM3U).");
       importM3U(playlist,new URL(url).hostname,url);
