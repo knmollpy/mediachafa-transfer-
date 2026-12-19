@@ -43,7 +43,7 @@
 #cinetic-panel .cinetic-message.user{align-self:flex-end;background:#163d68;border:1px solid #32699b;color:#f4fbff}
 #cinetic-panel .cinetic-message.system{align-self:flex-start;background:#302a54;border:1px solid #514987;color:#e6e2ff}
 #cinetic-panel .cinetic-composer{display:grid;gap:9px;padding:11px;border:1px solid #28496e;background:#091d38;border-radius:14px}
-#cinetic-panel .cinetic-composer textarea{width:100%;min-height:86px;max-height:180px;resize:vertical;border:0;outline:0;background:transparent;color:#f4f8ff;font:12px/1.5 inherit}
+#cinetic-panel .cinetic-composer textarea{width:100%;min-height:86px;max-height:180px;resize:vertical;border:0;outline:0;background:transparent;color:#f4f8ff;font:inherit;font-size:12px;line-height:1.5}
 #cinetic-panel .cinetic-composer textarea::placeholder{color:#718eaf}
 #cinetic-panel .cinetic-composer-foot{display:flex;align-items:center;justify-content:space-between;gap:9px}
 #cinetic-panel .cinetic-status{font-size:10px;line-height:1.4;color:#85a6c9;min-width:0}
