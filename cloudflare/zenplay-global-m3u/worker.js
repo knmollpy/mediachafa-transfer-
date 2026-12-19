@@ -186,7 +186,7 @@ export default {
     const attr=(s,n)=>{const q=s.match(new RegExp(n+'="([^"]*)"',"i"));if(q)return q[1];const b=s.match(new RegExp(n+"=([^,\\s]+)","i"));return b?b[1]:"";};
     const classify=(group,target,meta={})=>{
       const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-      const g=normalize(group).replace(/[⭐️✨📺]/g,"").trim();
+      const g=normalize(group).replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
       const attrs=normalize([meta.type,meta.mediaType,meta["tvg-type"],meta.category,meta.contentType].filter(Boolean).join(" "));
       let path="";
       try{path=decodeURIComponent(new URL(target).pathname).toLowerCase();}catch{path=normalize(target);}
@@ -196,7 +196,7 @@ export default {
       if(/(?:^|\/)movie(?:\/|$)/.test(path))return "movie";
       if(/(?:^|\/)live(?:\/|$)/.test(path))return "live";
       if(/\bS\d{1,2}\s*E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b/i.test(String(meta.title||"")))return "series";
-      if(/^(?:series?|serie|anime|episodios?|temporadas?|tv shows)$/.test(g)||
+      if(/^(?:series?|serie|anime|episodios?|temporadas?|tv shows)(?:\s|$)/.test(g)||
          /\b(series|serie|anime)\b/.test(attrs))return "series";
       if(/^(?:peliculas?|movies?|films?|vod|video on demand)$/.test(g)||
          /\b(vod|video on demand|peliculas?\s+vod|movies?\s+vod)\b/.test(g+" "+attrs))return "movie";
