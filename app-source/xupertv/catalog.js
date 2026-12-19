@@ -1438,7 +1438,7 @@
     if(state.accountsCanEdit) {
       return '<section class="xcat-global-m3u-card"><div class="xcat-global-m3u-head"><div><span class="xcat-kicker">FUENTE COMPARTIDA · ZENPLAY</span><h3>Lista M3U global</h3><p>La lista que guardes acá se carga automáticamente en todos los dispositivos de los usuarios registrados.</p></div><span class="xcat-global-m3u-owner">ADMINISTRADOR</span></div>'+
         '<label for="xcat-global-m3u-url">Enlace M3U / M3U8 del proveedor</label>'+
-        '<textarea id="xcat-global-m3u-url" rows="3" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="http://servidor:puerto/get.php?username=...&password=...">'+esc(state.globalM3UUrl)+'</textarea>'+
+        '<textarea id="xcat-global-m3u-url" rows="3" maxlength="4096" spellcheck="false" autocomplete="off" '+(state.globalM3USettingsLoading||state.globalM3USaving?"disabled":"")+' placeholder="http://servidor:puerto/get.php?username=...&password=...">'+esc(state.globalM3UUrl)+'</textarea>'+
         '<div class="xcat-global-m3u-actions"><span>'+esc(state.globalM3USettingsLoading?"Leyendo configuración…":updated)+'</span><button type="button" class="xcat-account-save" data-global-m3u-save '+(state.globalM3USaving||state.globalM3USettingsLoading?"disabled":"")+'>'+(state.globalM3USaving?"Validando y guardando…":"Guardar y publicar para todos")+'</button></div>'+
         (state.globalM3UError?'<div class="xcat-account-error" role="alert">'+esc(state.globalM3UError)+'</div>':"")+
         '<p class="xcat-global-m3u-note">El enlace y sus credenciales se guardan en el servidor privado de MediaChafa, no en el almacenamiento local de cada dispositivo. Solo la cuenta propietaria puede modificarlo.</p></section>';
