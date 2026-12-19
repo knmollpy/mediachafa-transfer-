@@ -270,6 +270,9 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
           type: "series", providerType: "global-xtream-series", seriesId: "77", streamUrl: ""
         }],
         offset: 0, nextOffset: 1, totalCount: 1, done: true
+      },
+      "live:0": {
+        items: [], offset: 0, nextOffset: 0, totalCount: 0, done: true
       }
     },
     xtreamDetails: {
@@ -294,7 +297,7 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
   await seriesCard.click();
   await expect(page.locator("#xcat-detail")).toContainText("Episodio de Xtream");
   await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toHaveCount(1);
-  expect(loaded).toEqual([{ kind: "movie", offset: 0 }, { kind: "series", offset: 0 }]);
+  expect(loaded).toEqual([{ kind: "movie", offset: 0 }, { kind: "series", offset: 0 }, { kind: "live", offset: 0 }]);
 });
 
 test("ZenPlay quita categorías vacías y clasifica la emisión según la guía EPG", async ({ page }) => {
