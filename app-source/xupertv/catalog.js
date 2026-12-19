@@ -3243,7 +3243,7 @@ async function activateVideoFullscreen() {
     if(item&&item.freeVideoId)return startOfficialPlayback(item);
     state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
-    if(item.providerData.providerType==="global-m3u-series")return setStatus("Elegí una temporada y un episodio para reproducir esta serie.");
+    if(item.providerData.providerType==="global-m3u-series"||item.providerData.providerType==="global-xtream-series")return setStatus("Elegí una temporada y un episodio para reproducir esta serie.");
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U");
     if(item.providerData.providerType==="saved-xtream") {
       const info=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:"movie",id:item.providerData.providerId});
@@ -3267,7 +3267,7 @@ async function activateVideoFullscreen() {
   }
   async function playEpisode(series,episode) {
     if(!episode||!episode.id)return;
-    if(series&&series.providerData&&series.providerData.providerType==="global-m3u-series"){
+    if(series&&series.providerData&&["global-m3u-series","global-xtream-series"].includes(series.providerData.providerType)){
       const url=safeHttp(episode.streamUrl);
       if(!url)return setStatus("Este episodio no tiene un enlace M3U reproducible.");
       state.livePlaying=null;state.sourceLabel=episode.sourceLabel||series.sourceLabel||"Servidor M3U";
@@ -3535,6 +3535,12 @@ async function activateVideoFullscreen() {
         state.detail = Object.assign({}, item, data, {type:"movie", pelisflixSlug:item.pelisflixSlug});
       } else if (item.providerData && item.providerData.providerType === "global-m3u-series") {
         state.seriesInfo={episodes:item.m3uEpisodes||{}};
+      } else if (item.providerData && item.providerData.providerType === "global-xtream-series") {
+        const data=await globalM3URequest("/catalog/xtream/detail?sourceId="+encodeURIComponent(item.providerData.sourceId)+
+          "&seriesId="+encodeURIComponent(item.providerData.seriesId));
+        if(requestId!==state.detailRequestId)return;
+        state.seriesInfo=data||null;
+        state.detail=enrichDetail(item,data&&data.info||{});
       } else if (item.providerData && item.providerData.providerType === "saved-xtream") {
         const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
         if(requestId!==state.detailRequestId)return;
@@ -3984,7 +3990,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
       play = pelisflixDirect
         ? '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>'
         : '<span class="xcat-detail-hint">Este título no ofrece un archivo directo compatible.</span>';
-    } else if (item.providerData && item.providerData.providerType === "global-m3u-series") {
+    } else if (item.providerData && ["global-m3u-series","global-xtream-series"].includes(item.providerData.providerType)) {
       play = '<span class="xcat-detail-hint">Elegí un episodio para reproducirlo.</span>';
     } else if (available && (!isSeries || (item.m3uSources && item.m3uSources.length))) {
       play = '<button class="xcat-primary" type="button" data-play-detail>▶ Reproducir</button>';
@@ -4011,7 +4017,7 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
           '<small class="xcat-anime-play-status" role="status" aria-live="polite">Elegí el reproductor y tocá Reproducir.</small>' +
         '</div></section>';
     } else if (isSeries && !item.freeVideoId && !item.animeProvider &&
-      (!(item.m3uSources && item.m3uSources.length) || (item.providerData && item.providerData.providerType === "global-m3u-series"))) {
+      (!(item.m3uSources && item.m3uSources.length) || (item.providerData && ["global-m3u-series","global-xtream-series"].includes(item.providerData.providerType)))) {
       const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
       const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
       if (!state.season && seasons.length) state.season = seasons[0];
