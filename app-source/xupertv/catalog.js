@@ -8,7 +8,7 @@
   const systemClockFormatter = new Intl.DateTimeFormat("es-AR", {hour:"2-digit",minute:"2-digit",hour12:false});
   const CINEMETA = "https://v3-cinemeta.strem.io";
   const ACCOUNT_NOTES_API = "https://mediachafa-storage.nxmollpy.workers.dev/accounts";
-  const GLOBAL_M3U_API = "https://mediachafa-storage.nxmollpy.workers.dev/zenplay/global-m3u";
+  const GLOBAL_M3U_API = "https://zenplay-global-m3u.nxmollpy.workers.dev";
   const XUPER_IPTV_API = "https://mediachafa-storage.nxmollpy.workers.dev/xupertv";
   const M3U_SOURCE_STORAGE_KEY = "mediachafa-zenplay-m3u-source";
   // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de ZenPlay.
