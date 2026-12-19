@@ -1834,7 +1834,7 @@
       // evita que queden ocultos aunque no aparezcan en get.php.
       for(const source of sourceList){
         if(!source.xtream||!source.xtream.available)continue;
-        for(const kind of ["movie","series"]){
+        for(const kind of ["movie","series","live"]){
           if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
           let offset=0,done=false,pageNumber=0;
           try{
@@ -1850,7 +1850,7 @@
               }
               offset=next;done=Boolean(page.done);pageNumber++;
               if(pageNumber>2000)throw new Error("El catálogo Xtream devolvió demasiadas páginas.");
-              if(pageNumber%8===0)setStatus("Cargando "+(kind==="movie"?"películas":"series")+" de "+source.label+": "+fmtM3UTotal(offset)+" registros…");
+              if(pageNumber%8===0)setStatus("Cargando "+(kind==="movie"?"películas":kind==="series"?"series":"canales en vivo")+" de "+source.label+": "+fmtM3UTotal(offset)+" registros…");
             }
           }catch(error){
             errors.push({sourceId:source.id,sourceLabel:source.label,code:Number(error.status||0)||null,
