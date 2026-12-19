@@ -295,7 +295,7 @@ export default {
         }
         if(!r.ok)throw m3UHttpError(r.status,1,retryAfterMs(r));
         const length=Number(r.headers.get("Content-Length")||0);
-        if(length>33554432||offset+length>33554432)throw Error("La lista supera 32 MB.");
+        if(length>33554432||(r.status===206&&offset+length>33554432))throw Error("La lista supera 32 MB.");
         let actualOffset=0,skipBytes=offset;
         if(offset>0&&r.status===206){
           const range=r.headers.get("Content-Range")||"";
@@ -326,15 +326,15 @@ export default {
           if(part.done){ended=true;chunk=null;pos=0;return false;}
           chunk=part.value||new Uint8Array(0);pos=0;
           if(!chunk.length)continue;
-          if(!encoding){
-            if(chunk.length>=2&&chunk[0]===0xff&&chunk[1]===0xfe)encoding="utf-16le";
-            else if(chunk.length>=2&&chunk[0]===0xfe&&chunk[1]===0xff)encoding="utf-16be";
-            else if(chunk.length>=2&&chunk[1]===0&&chunk[0]!==0)encoding="utf-16le";
-            else if(chunk.length>=2&&chunk[0]===0&&chunk[1]!==0)encoding="utf-16be";
-            else encoding="utf-8";
-            if(absolute===0&&encoding.startsWith("utf-16")&&chunk.length>=2)pos=2;
-            if(absolute===0&&encoding==="utf-8"&&chunk.length>=3&&chunk[0]===0xef&&chunk[1]===0xbb&&chunk[2]===0xbf)pos=3;
-          }
+        }
+        if(!encoding&&chunk.length-pos>=2){
+          const a=chunk[pos],b=chunk[pos+1];
+          if(absolute===0&&a===0xff&&b===0xfe){encoding="utf-16le";pos+=2;}
+          else if(absolute===0&&a===0xfe&&b===0xff){encoding="utf-16be";pos+=2;}
+          else if(b===0&&a!==0)encoding="utf-16le";
+          else if(a===0&&b!==0)encoding="utf-16be";
+          else encoding="utf-8";
+          if(absolute===0&&encoding==="utf-8"&&chunk.length-pos>=3&&chunk[pos]===0xef&&chunk[pos+1]===0xbb&&chunk[pos+2]===0xbf)pos+=3;
         }
         return true;
       };
