@@ -176,7 +176,7 @@ export default {
       }catch{cache=null;cacheKey=null;}
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
-        const r=await fetchM3UResponse(u);
+        const r=await fetchM3UResponse(u,{},source);
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");
           if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
