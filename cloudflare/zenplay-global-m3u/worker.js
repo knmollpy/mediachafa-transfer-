@@ -204,7 +204,62 @@ export default {
       if(/\.(mp4|mkv|avi|m4v|mov|webm|flv|wmv)(?:$|[?#])/.test(path))return "movie";
       return "live";
     };
+    const xtreamCredentials=raw=>{
+      try{
+        const u=new URL(String(raw||""));
+        const username=u.searchParams.get("username")||u.searchParams.get("user")||"";
+        const password=u.searchParams.get("password")||u.searchParams.get("pass")||"";
+        if(!username||!password)return null;
+        return {username,password,base:u};
+      }catch{return null;}
+    };
+    const xtreamApiUrl=(source,action,extra={})=>{
+      const credentials=xtreamCredentials(source.url);
+      if(!credentials)throw Error("Esta M3U no contiene credenciales Xtream para consultar películas y series.");
+      const u=new URL(credentials.base.href);
+      if(/\/get\.php$/i.test(u.pathname))u.pathname=u.pathname.replace(/get\.php$/i,"player_api.php");
+      else u.pathname=u.pathname.replace(/[^/]+$/,"player_api.php");
+      u.searchParams.set("username",credentials.username);
+      u.searchParams.set("password",credentials.password);
+      u.searchParams.delete("type");u.searchParams.delete("output");
+      u.searchParams.set("action",action);
+      for(const [key,value] of Object.entries(extra))u.searchParams.set(key,String(value));
+      return {url:u,credentials};
+    };
+    const xtreamJson=async(source,action,extra={})=>{
+      const {url}=xtreamApiUrl(source,action,extra);
+      const cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__xtream_cache/"+
+        encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||"")+"/"+encodeURIComponent(action)+
+        "/"+encodeURIComponent(JSON.stringify(extra)));
+      try{
+        if(typeof caches!=="undefined"){
+          const cached=await caches.default.match(cacheKey);
+          if(cached)return await cached.json();
+        }
+      }catch{}
+      const response=await fetch(url.href,{headers:{"Accept":"application/json","User-Agent":"VLC/3.0.21 LibVLC/3.0.21"},signal:AbortSignal.timeout(30000)});
+      if(!response.ok)throw Error("El catálogo Xtream respondió HTTP "+response.status+".");
+      const clone=response.clone();
+      let data;
+      try{data=await response.json();}catch{throw Error("El proveedor no devolvió un catálogo Xtream JSON válido.");}
+      if(data&&typeof data==="object"&&!Array.isArray(data)&&data.user_info&&data.user_info.auth===0){
+        throw Error("El proveedor rechazó las credenciales Xtream de esta M3U.");
+      }
+      if(data&&data.error)throw Error(String(data.error).slice(0,180));
+      try{
+        if(typeof caches!=="undefined")await caches.default.put(cacheKey,new Response(clone.body,{status:200,headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=900"}}));
+      }catch{}
+      return data;
+    };
     const xtreamSourceInfo=raw=>{
+      const credentials=xtreamCredentials(raw);
+      try{
+        const u=new URL(String(raw||""));
+        const endpoint=/\/get\.php$/i.test(u.pathname)||/\.m3u8?$/i.test(u.pathname);
+        return {available:Boolean(credentials),endpoint};
+      }catch{return {available:false,endpoint:false};}
+    };
+
       try{
         const u=new URL(String(raw||""));
         const username=u.searchParams.get("username")||u.searchParams.get("user")||"";
@@ -742,6 +797,71 @@ export default {
         sources:c.sources.map(source=>({id:source.id,label:source.label,updatedAt:source.updatedAt,xtream:xtreamSourceInfo(source.url)})),
         totalCount:0,counts:{movie:0,series:0,live:0},sourceStats:[],items:[],errors:[],paginated:true
       });
+    }
+    if(reqUrl.pathname==="/catalog/xtream/page"&&request.method==="GET"){
+      try{
+        const c=await config(),sourceId=String(reqUrl.searchParams.get("sourceId")||"");
+        const source=c.sources.find(item=>item.id===sourceId);
+        if(!source)return json({error:"No se encontró el servidor M3U solicitado."},404);
+        const kind=String(reqUrl.searchParams.get("kind")||"movie");
+        if(!["movie","series"].includes(kind))return json({error:"Tipo de catálogo Xtream no válido."},400);
+        const offset=Number(reqUrl.searchParams.get("offset")||"0");
+        const limit=Math.max(1,Math.min(300,Number(reqUrl.searchParams.get("limit")||"150")));
+        if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)return json({error:"La posición del catálogo Xtream no es válida."},400);
+        const action=kind==="movie"?"get_vod_streams":"get_series";
+        const data=await xtreamJson(source,action);
+        if(!Array.isArray(data))return json({error:"El proveedor no devolvió una lista de "+(kind==="movie"?"películas":"series")+" válida."},502);
+        const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
+        const selected=data.slice(offset,offset+limit),items=[];
+        for(const entry of selected){
+          const id=String(kind==="movie"?(entry.stream_id||entry.id||""):(entry.series_id||entry.id||""));
+          const title=String(entry.name||entry.title||"").trim();
+          if(!id||!title)continue;
+          const group=String(entry.category_name||entry.category|| (kind==="movie"?"Películas":"Series")).slice(0,120);
+          const logo=imageUrl(entry.stream_icon||entry.cover||entry.cover_big||entry.movie_image||"");
+          let streamUrl="";
+          if(kind==="movie"){
+            const ext=String(entry.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+            const target=new URL("/movie/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
+            streamUrl=await proxyUrl(k,source,target,exp,reqUrl.origin);
+          }
+          items.push({
+            id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
+            title,group,tvgId:"",logo,type:kind,streamUrl,
+            providerType:kind==="series"?"global-xtream-series":"global-xtream-movie",
+            seriesId:kind==="series"?id:""
+          });
+        }
+        return json({items,kind,offset,nextOffset:offset+selected.length,totalCount:data.length,done:offset+selected.length>=data.length});
+      }catch(e){return json({error:safeDiagnostic(e&&e.message||"No se pudo leer el catálogo Xtream.")},Number(e&&e.status)||502);}
+    }
+    if(reqUrl.pathname==="/catalog/xtream/detail"&&request.method==="GET"){
+      try{
+        const c=await config(),sourceId=String(reqUrl.searchParams.get("sourceId")||"");
+        const source=c.sources.find(item=>item.id===sourceId);
+        if(!source)return json({error:"No se encontró el servidor M3U solicitado."},404);
+        const seriesId=String(reqUrl.searchParams.get("seriesId")||"");
+        if(!/^\d{1,20}$/.test(seriesId))return json({error:"El identificador de la serie no es válido."},400);
+        const data=await xtreamJson(source,"get_series_info",{series_id:seriesId});
+        const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
+        const episodes={};
+        for(const [season,list] of Object.entries(data&&data.episodes||{})){
+          if(!Array.isArray(list))continue;
+          episodes[season]=[];
+          for(const episode of list){
+            const id=String(episode.id||"");
+            if(!id)continue;
+            const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
+            const target=new URL("/series/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
+            episodes[season].push({
+              id,title:String(episode.title||episode.name||("Episodio "+(episode.episode_num||""))),
+              episode_num:Number(episode.episode_num||0),container_extension:ext,
+              info:episode.info||{},streamUrl:await proxyUrl(k,source,target,exp,reqUrl.origin)
+            });
+          }
+        }
+        return json({info:data&&data.info||{},episodes});
+      }catch(e){return json({error:safeDiagnostic(e&&e.message||"No se pudieron cargar los episodios Xtream.")},Number(e&&e.status)||502);}
     }
     if(reqUrl.pathname==="/catalog/page"&&request.method==="GET"){
       try{
