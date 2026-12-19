@@ -1430,6 +1430,7 @@
   function renderSavedIptvManager() {
     const controls = state.savedIptvOwner
       ? '<form class="xcat-iptv-manual-form" id="xcat-manual-iptv-form">' +
+          '<label>Servidor o enlace Xtream<input id="xcat-manual-iptv-server" name="server" type="text" maxlength="2000" autocomplete="url" required placeholder="http://servidor:puerto o enlace get.php"></label>' +
           '<label>Usuario<input id="xcat-manual-iptv-username" name="username" type="text" maxlength="200" autocomplete="username" required placeholder="Tu username"></label>' +
           '<label>Contraseña<input id="xcat-manual-iptv-password" name="password" type="password" maxlength="300" autocomplete="current-password" required placeholder="Tu password"></label>' +
           '<button class="xcat-account-save" type="submit" '+(state.savedIptvManualBusy?"disabled":"")+'>'+(state.savedIptvManualBusy?"Verificando…":"Guardar cuenta y cargar catálogo")+'</button>' +
@@ -1437,21 +1438,22 @@
         '<div class="xcat-iptv-import-row"><label class="xcat-iptv-upload" for="xcat-iptv-accounts-file">＋ Importar archivo TXT</label><input id="xcat-iptv-accounts-file" type="file" accept=".txt,text/plain" hidden></div>'
       : '<div class="xcat-account-readonly">El alta de cuentas IPTV está disponible solamente para la cuenta dueña de MediaChafa.</div>';
     const status = state.savedIptvStatus || "Todavía no hay cuentas IPTV agregadas.";
-    return '<section class="xcat-account-editor xcat-iptv-manager"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">CATÁLOGO PRIVADO</span><h3>Agregar una cuenta IPTV</h3><p>Solo usuario y contraseña. Servidor configurado: 31.43.191.125:8080. Atención: el proveedor usa HTTP, sin cifrado TLS.</p></div><span class="xcat-account-filetag">XTREAM</span></header>' +
+    return '<section class="xcat-account-editor xcat-iptv-manager"><header class="xcat-account-editor-head"><div><span class="xcat-kicker">CATÁLOGO PRIVADO</span><h3>Agregar una cuenta IPTV</h3><p>Ingresá el servidor que corresponde a esa cuenta. Podés pegar la URL base o el enlace completo get.php de tu lista; la dirección se normaliza y los datos de acceso se guardan cifrados.</p></div><span class="xcat-account-filetag">XTREAM</span></header>' +
       '<div class="xcat-iptv-manager-body">'+controls+'<p id="xcat-iptv-manager-status" class="xcat-iptv-manager-status" role="status" aria-live="polite">'+esc(status)+'</p></div></section>';
   }
   async function saveManualIptvAccount(form) {
     if (state.savedIptvManualBusy) return;
+    const server = String(form.querySelector("#xcat-manual-iptv-server")?.value || "").trim();
     const username = String(form.querySelector("#xcat-manual-iptv-username")?.value || "").trim();
     const password = String(form.querySelector("#xcat-manual-iptv-password")?.value || "");
-    if (!username || !password) {
-      state.savedIptvStatus = "Ingresá el usuario y la contraseña.";
+    if (!server || !username || !password) {
+      state.savedIptvStatus = "Ingresá el servidor, el usuario y la contraseña.";
       const status = $("xcat-iptv-manager-status");
       if (status) status.textContent = state.savedIptvStatus;
       return;
     }
     state.savedIptvManualBusy = true;
-    state.savedIptvStatus = "Verificando la cuenta en el servidor principal y guardándola cifrada…";
+    state.savedIptvStatus = "Verificando esta cuenta en su propio servidor y guardándola cifrada…";
     const status = $("xcat-iptv-manager-status");
     if (status) status.textContent = state.savedIptvStatus;
     const submit = form.querySelector('button[type="submit"]');
@@ -1465,7 +1467,7 @@
         headers: { Authorization: "Bearer " + token, "Content-Type": "application/json", Accept: "application/json" },
         credentials: "omit",
         cache: "no-store",
-        body: JSON.stringify({ username, password })
+        body: JSON.stringify({ server, username, password })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "No se pudo verificar ni guardar la cuenta.");
