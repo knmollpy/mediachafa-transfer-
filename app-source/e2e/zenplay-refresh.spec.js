@@ -106,11 +106,11 @@ test("ZenPlay quita categorías vacías y clasifica la emisión según la guía 
   await openZenPlay(page);
 
   const nav = page.locator(".xcat-side-nav");
-  await expect(nav.locator("button")).toHaveCount(18);
+  await expect(nav.locator("button")).toHaveCount(19);
   for (const label of [
     "EN VIVO", "INICIO", "DESTACADOS", "NOVEDADES", "RANKING", "TODO",
     "PELÍCULAS", "SERIES", "ANIME", "INFANTIL", "DOCUMENTALES", "DEPORTES",
-    "NOTICIAS", "ESPECIALES", "GRATIS", "MI LISTA", "EXPLORAR", "CUENTAS"
+    "NOTICIAS", "ESPECIALES", "GRATIS", "MI LISTA", "EXPLORAR", "CUENTAS", "CATÁLOGO"
   ]) {
     await expect(nav).toContainText(label);
   }
@@ -254,6 +254,9 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await openZenPlay(page, catalog);
 
   const dashboard = page.locator(".xcat-m3u-catalog-panel");
+  await expect(dashboard).toHaveCount(0);
+  await expect(page.locator(".xcat-side-nav [data-go-screen=\"catalog\"]")).toContainText("CATÁLOGO");
+  await page.locator('.xcat-side-nav [data-go-screen="catalog"]').click();
   await expect(dashboard).toBeVisible();
   await expect(dashboard).toContainText("CARGA PARCIAL");
   await expect(dashboard).toContainText("3");
@@ -263,6 +266,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(dashboard).toContainText("HTTP 403");
 
   await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
+  await expect(dashboard).toHaveCount(0);
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" })).toBeVisible();
 });
 
