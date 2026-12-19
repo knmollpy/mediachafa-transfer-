@@ -378,6 +378,57 @@ test("keeps a source pending after persistent HTTP 503 and continues loading hea
 });
 
 
+test("retries IPTV stream playback with compatible User-Agent after provider HTTP 403", async t => {
+  const originalFetch = globalThis.fetch;
+  const userAgents = [];
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Canal con bloqueo de User-Agent',
+    "https://media.example.test/protected.mp4"
+  ].join("\n");
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response(playlist, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "media.example.test") {
+      const userAgent = new Headers(init.headers || {}).get("User-Agent") || "";
+      userAgents.push(userAgent);
+      if (userAgent === "ZenPlay/1.0") return new Response("blocked", { status: 403 });
+      if (userAgent.startsWith("VLC/")) {
+        return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+      }
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Proveedor con bloqueo", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+
+  const catalog = await readCatalog(env, 10);
+  assert.equal(catalog.items.length, 1);
+  const stream = new URL(catalog.items[0].streamUrl);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(stream.searchParams.get("token")) +
+    "&i=" + encodeURIComponent(stream.searchParams.get("i")) +
+    "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
+    "&o=" + encodeURIComponent(stream.searchParams.get("o")));
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "video bytes");
+  assert.deepEqual(userAgents, ["ZenPlay/1.0", "VLC/3.0.21 LibVLC/3.0.21"]);
+});
+
 test("streams an 84652-entry shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
