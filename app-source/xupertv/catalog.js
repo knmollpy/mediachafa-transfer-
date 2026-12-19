@@ -3491,6 +3491,8 @@ async function activateVideoFullscreen() {
         if (requestId !== state.detailRequestId) return;
         if (!data || !data.slug) throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail = Object.assign({}, item, data, {type:"movie", pelisflixSlug:item.pelisflixSlug});
+      } else if (item.providerData && item.providerData.providerType === "global-m3u-series") {
+        state.seriesInfo={episodes:item.m3uEpisodes||{}};
       } else if (item.providerData && item.providerData.providerType === "saved-xtream") {
         const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
         if(requestId!==state.detailRequestId)return;
@@ -3594,6 +3596,7 @@ async function activateVideoFullscreen() {
     }
     state.livePlaying=null;
     if(!item.providerData){item=findSourceMatch(item);if(!item)return setStatus("Este título no aparece en las fuentes conectadas.");}
+    if(item.providerData.providerType==="global-m3u-series")return setStatus("Elegí una temporada y un episodio para reproducir esta serie.");
     if(item.m3uSources&&item.m3uSources.length)return chooseM3UPlayback(item,false);
     if(item&&item.type==="series")return setStatus("Elegí una temporada y un episodio de la ficha.");
     if(item.providerData.url)return startPlayback(item.providerData.url,item.title,"Lista M3U",currentPlaybackOptions());
@@ -3619,6 +3622,12 @@ async function activateVideoFullscreen() {
   }
   async function playEpisode(series,episode) {
     if(!episode||!episode.id)return;
+    if(series&&series.providerData&&series.providerData.providerType==="global-m3u-series"){
+      const url=safeHttp(episode.streamUrl);
+      if(!url)return setStatus("Este episodio no tiene un enlace M3U reproducible.");
+      state.livePlaying=null;state.sourceLabel=episode.sourceLabel||series.sourceLabel||"Servidor M3U";
+      return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie · "+state.sourceLabel,currentPlaybackOptions());
+    }
     if(series&&series.providerData&&series.providerData.providerType==="saved-xtream"){
       const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
       const ticket=await savedIptvRequest("/ticket",{account:series.providerData.accountId,type:"series",id:episode.id,ext});
