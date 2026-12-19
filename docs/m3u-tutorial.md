@@ -21,6 +21,10 @@ Este archivo conserva la integración de listas M3U compartidas y el selector de
 | `cloudflare/zenplay-global-m3u/worker.js` | API de fuentes, catálogo público saneado y proxy cifrado de reproducción. |
 | `cloudflare/zenplay-m3u-proxy/worker.js` | Proxy CORS auxiliar del flujo local anterior. |
 
+## Pantalla de catálogo y estado
+
+La información de totales, estado de carga, recuentos por categoría y errores por servidor está dentro de la opción **CATÁLOGO**, al final del menú lateral de ZenPlay. No se muestra en la pantalla principal ni en otras secciones. Al entrar en **CATÁLOGO**, ZenPlay actualiza la información compartida y muestra el detalle por fuente.
+
 ## Cómo administrar las listas
 
 1. Iniciar sesión en ZenPlay con la cuenta propietaria de MediaChafa.
