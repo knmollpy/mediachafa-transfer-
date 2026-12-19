@@ -124,7 +124,7 @@ export default {
       error.attempts=attempts;
       return error;
     };
-    const fetchM3UResponse=async (url,extraHeaders={})=>{
+    const fetchM3UResponse=async (url,extraHeaders={},source=null)=>{
       let lastNetworkError=null;
       for(let attempt=1;attempt<=3;attempt++){
         let response;
@@ -423,7 +423,7 @@ export default {
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const extra=offset>0?{"Range":"bytes="+offset+"-"}:{};
-        const r=await fetchM3UResponse(u,extra);
+        const r=await fetchM3UResponse(u,extra,source);
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");
           if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
