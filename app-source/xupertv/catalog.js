@@ -2317,7 +2317,7 @@
       return true;
     }catch(error){
       const message=(error&&error.message?error.message:"No se pudo cargar la lista.")+
-        " El proveedor debe permitir acceso CORS desde el navegador.";
+        " ZenPlay usa su proxy seguro de Cloudflare; comprobá la conexión y volvé a intentar.";
       if(opts.restore)setStatus(message+" Se mantuvo disponible la TV pública de ZenPlay.");
       else sourceError(message);
       return false;
