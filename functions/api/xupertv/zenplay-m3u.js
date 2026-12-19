@@ -120,7 +120,7 @@ export async function onRequest({ request }) {
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
     return json({
-      error: "No se pudo conectar con el servicio M3U de ZenPlay. Revisá la conexión e intentá nuevamente."
+      error: "No se pudo conectar con el servicio M3U compartido de ZenPlay. Revisá la conexión e intentá nuevamente."
     }, 502);
   }
 }
