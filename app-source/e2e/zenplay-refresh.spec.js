@@ -258,10 +258,12 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(dashboard).toContainText("CARGA PARCIAL");
   await expect(dashboard).toContainText("3");
   await expect(dashboard).toContainText("Contenidos totales");
-  await expect(dashboard).toContainText("Película M3U de prueba");
   await expect(dashboard).toContainText("Servidor principal");
   await expect(dashboard).toContainText("Servidor respaldo");
   await expect(dashboard).toContainText("HTTP 403");
+
+  await page.locator('[data-go-screen="movies"]').click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" })).toBeVisible();
 });
 
 test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {
