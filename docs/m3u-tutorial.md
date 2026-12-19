@@ -6,7 +6,7 @@ Este archivo conserva el procedimiento de la integración M3U que funciona en Ze
 
 - ZenPlay obtiene una lista M3U a través de Cloudflare, sin depender de que el proveedor permita CORS en el navegador.
 - El enlace M3U (incluidas sus credenciales de consulta) se guarda en el KV privado de Cloudflare, no en el almacenamiento local del navegador.
-- La lista se entrega a los dispositivos que usan ZenPlay con una sesión registrada de MediaChafa.
+- La descarga de la lista compartida está disponible para cualquier dispositivo que abra ZenPlay. No hace falta iniciar sesión para ver el catálogo.
 - Solo la cuenta propietaria definida por `OWNER_USER_ID` puede consultar o cambiar el enlace global.
 - El límite de importación de esta configuración es 32 MB.
 - La dirección del proveedor no se muestra a los usuarios de solo lectura.
@@ -37,7 +37,7 @@ Base URL: `https://zenplay-global-m3u.nxmollpy.workers.dev`
 
 - `GET /`: requiere sesión Bearer y solo la cuenta propietaria recibe la configuración URL.
 - `PUT /`: requiere sesión Bearer y propietario; valida y guarda la nueva URL.
-- `GET /playlist`: requiere sesión Bearer de una cuenta registrada; entrega el texto M3U para que ZenPlay lo importe.
+- `GET /playlist`: entrega públicamente el texto M3U para que cualquier dispositivo que abre ZenPlay pueda importarlo. El enlace administrativo original sigue oculto.
 - `GET /health`: comprobación básica de disponibilidad, sin mostrar configuración.
 
 La clave KV utilizada es `zenplay-global-m3u:v1`. El Worker usa el binding `GLOBAL_CONFIG`.
@@ -48,7 +48,7 @@ La clave KV utilizada es `zenplay-global-m3u:v1`. El Worker usa el binding `GLOB
 - La URL completa se conserva únicamente en el KV privado de Cloudflare.
 - `OWNER_USER_ID`, `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` se configuran como bindings del Worker; no se guardan valores privados en GitHub.
 - La autorización de escritura se comprueba en el Worker, no solo ocultando botones en la interfaz.
-- La lista se entrega a los usuarios autorizados para reproducirla. Por eso sus entradas de streaming podrán ser procesadas por el reproductor del dispositivo.
+- La lista se entrega a los visitantes de ZenPlay para poder reproducirla. Por eso las entradas de streaming quedan accesibles desde el navegador y pueden inspeccionarse desde el dispositivo. El enlace administrativo completo, en cambio, no se entrega.
 
 ## Migración de una M3U anterior
 
