@@ -12,6 +12,22 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
         body: JSON.stringify({ error: "Solo la cuenta propietaria puede administrar las listas M3U." })
       });
     }
+    if (path === "/catalog/page" && options.catalogPages) {
+      const index = requestUrl.searchParams.get("index") || "0";
+      const payload = options.catalogPages[index];
+      if (!payload) return route.fulfill({
+        status: 404, contentType: "application/json",
+        body: JSON.stringify({ error: "Página de prueba no encontrada." })
+      });
+      options.onCatalogPage?.({
+        offset: Number(requestUrl.searchParams.get("offset") || 0),
+        index: Number(index)
+      });
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        body: JSON.stringify(payload)
+      });
+    }
     if (path !== "/catalog") return route.fallback();
     const payload = typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog;
     if (Array.isArray(payload.items)) {
@@ -128,6 +144,49 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
   });
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
+
+test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecutivas", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const cursors = [];
+  await openZenPlay(page, {
+    paginated: true,
+    updatedAt: "2026-12-19T20:00:00.000Z",
+    sources: [{ id: "paged-source", label: "Servidor por bloques", updatedAt: "2026-12-19T20:00:00.000Z" }],
+    totalCount: 0, counts: { movie: 0, series: 0, live: 0 },
+    sourceStats: [], items: [], errors: []
+  }, {
+    catalogPages: {
+      "0": {
+        items: [{
+          id: "paged-source:0", sourceId: "paged-source", sourceLabel: "Servidor por bloques",
+          title: "Película cargada en página uno", group: "Películas", type: "movie",
+          tvgId: "", logo: "",
+          streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=page-test&i=0&h=movie&o=0"
+        }],
+        nextOffset: 120, nextIndex: 1, done: false, scannedLines: 3,
+        totalEntries: 1, streamLines: 1, skipped: 0, invalidExamples: [],
+        counts: { movie: 1, series: 0, live: 0 }, usableCount: 1
+      },
+      "1": {
+        items: [{
+          id: "paged-source:1", sourceId: "paged-source", sourceLabel: "Servidor por bloques",
+          title: "Serie cargada en página dos", group: "Series", type: "series",
+          tvgId: "", logo: "",
+          streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=page-test&i=1&h=series&o=120"
+        }],
+        nextOffset: 250, nextIndex: 2, done: true, scannedLines: 3,
+        totalEntries: 1, streamLines: 1, skipped: 0, invalidExamples: [],
+        counts: { movie: 0, series: 1, live: 0 }, usableCount: 1
+      }
+    },
+    onCatalogPage: cursor => cursors.push(cursor)
+  });
+
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película cargada en página uno" })).toBeVisible();
+  await page.locator('.xcat-side-nav [data-go-screen="series"]').first().click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Serie cargada en página dos" })).toBeVisible();
+  expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }]);
+});
 
 test("ZenPlay quita categorías vacías y clasifica la emisión según la guía EPG", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
