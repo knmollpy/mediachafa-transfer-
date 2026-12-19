@@ -268,6 +268,14 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
       return new Response("episode bytes", { status: 200, headers: { "Content-Type": "video/x-matroska" } });
     }
     if (url.hostname === "media.example.test") {
+      requestedMediaPaths.push(url.pathname);
+      const headers = new Headers(init.headers || {});
+      requestedMediaHeaders.push({
+        referer: headers.get("Referer") || "",
+        origin: headers.get("Origin") || "",
+        accept: headers.get("Accept") || "",
+        cookie: headers.get("Cookie") || ""
+      });
       return new Response("episode bytes", { status: 200, headers: { "Content-Type": "video/x-matroska" } });
     }
     throw new Error("Unexpected test request: " + url.href);
@@ -322,6 +330,11 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   const playback = await call(env, streamUrl.pathname + streamUrl.search, { headers: { Accept: "text/html,application/xhtml+xml" } });
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "episode bytes");
+  assert.deepEqual(requestedMediaPaths, ["/direct-episode.mkv"]);
+  assert.deepEqual(requestedMediaHeaders, [{
+    referer: "https://provider.example.test/get.php?username=testuser&password=testpass&type=m3u_plus&output=ts",
+    origin: "https://provider.example.test", accept: "*/*", cookie: "session=abc123"
+  }]);
   assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_live_streams", "get_live_categories", "get_series_info", null]);
 });
 
