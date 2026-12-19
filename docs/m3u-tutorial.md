@@ -37,6 +37,20 @@ Las entradas se agrupan por título y tipo. El selector no se muestra en las fic
 
 Los títulos, categorías y logos proceden de la M3U del proveedor. La identificación de películas, series y canales usa los grupos y rutas entregados por esa lista; si un proveedor clasifica mal sus grupos, también puede ser necesario ajustar esa clasificación.
 
+## Estado de carga y diagnóstico
+
+El catálogo de ZenPlay muestra un panel compartido en sus pantallas con:
+
+- Cantidad de contenidos únicos ya incorporados, separada en películas, series/anime y canales.
+- Número de entradas brutas detectadas en las listas y cantidad de servidores consultados.
+- Estado de actualización: cargando, actualizado, carga parcial, sin contenido o error.
+- Resultado por servidor: entradas encontradas, entradas procesadas, clasificación por tipo y duración de consulta.
+- Errores concretos y avisos de enlaces omitidos, sin exponer las URL privadas ni las credenciales.
+
+El Worker devuelve `sourceStats`, `totalCount`, `counts`, `fetchedAt` y `errors` desde `GET /catalog`. Una lista que responda como M3U pero no contenga entradas `#EXTINF`, o cuyos enlaces no se puedan procesar, ya no se muestra como un catálogo vacío sin explicación. El importador registra el motivo para que se pueda corregir el formato o el proveedor.
+
+El panel tiene un botón **Actualizar catálogo** desde las pantallas de ZenPlay. Durante la consulta se muestra un indicador de carga; al terminar, los recuentos distinguen contenidos únicos de entradas repetidas en varios servidores.
+
 ## API del Worker
 
 Base URL: `https://zenplay-global-m3u.nxmollpy.workers.dev`
