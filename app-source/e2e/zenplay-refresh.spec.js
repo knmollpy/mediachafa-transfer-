@@ -1,13 +1,15 @@
 import { test, expect } from "@playwright/test";
 
-async function openZenPlay(page, sharedCatalog = { sources: [], items: [], errors: [] }) {
+async function openZenPlay(page, sharedCatalog = { sources: [], items: [], errors: [] }, options = {}) {
   await page.route("**/api/xupertv/zenplay-m3u**", async route => {
     const requestUrl = new URL(route.request().url());
     const path = requestUrl.searchParams.get("path");
     if (path === "/sources") {
+      if (options.fallbackSources) return route.fallback();
       return route.fulfill({
+        status: 403,
         contentType: "application/json",
-        body: JSON.stringify({ sources: [], updatedAt: null, canEdit: false })
+        body: JSON.stringify({ error: "Solo la cuenta propietaria puede administrar las listas M3U." })
       });
     }
     if (path !== "/catalog") return route.fallback();
@@ -215,7 +217,7 @@ test("ZenPlay permite que solo el propietario añada listas M3U ilimitadas", asy
       body: JSON.stringify({ sources, updatedAt: "2026-12-19T08:30:00.000Z", canEdit: true })
     });
   });
-  await openZenPlay(page);
+  await openZenPlay(page, undefined, { fallbackSources: true });
   await page.evaluate(() => {
     window.mediaChafaBetaAuth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
   });
@@ -369,7 +371,7 @@ test("ZenPlay recupera la M3U local anterior y la publica al iniciar como propie
       body: JSON.stringify({ sources: [], updatedAt: null, canEdit: true })
     });
   });
-  await openZenPlay(page, () => publicCatalog);
+  await openZenPlay(page, () => publicCatalog, { fallbackSources: true });
   await page.evaluate(url => {
     localStorage.setItem("mediachafa-zenplay-m3u-source", url);
     window.mediaChafaBetaAuth = async () => ({
