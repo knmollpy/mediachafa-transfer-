@@ -133,6 +133,19 @@ export default {
       throw failure;
     };
     const getM3U=async(raw)=>{
+      let cache=null,cacheKey=null;
+      try{
+        if(typeof caches!=="undefined"&&source&&source.id){
+          cache=caches.default;
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache/"+
+            encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
+          const cached=await cache.match(cacheKey);
+          if(cached){
+            const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
+            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset};
+          }
+        }
+      }catch{cache=null;cacheKey=null;}
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const r=await fetchM3UResponse(u);
@@ -282,7 +295,7 @@ export default {
 
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
-    const fetchM3UStream=async(raw,offset=0)=>{
+    const fetchM3UStream=async(raw,offset=0,source=null)=>{
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const extra=offset>0?{"Range":"bytes="+offset+"-"}:{};
@@ -303,6 +316,14 @@ export default {
           if(!match||Number(match[1])!==offset)throw Error("El proveedor respondió un rango de M3U que no coincide con la posición solicitada.");
           actualOffset=offset;
           skipBytes=0;
+        }
+        if(cache&&cacheKey&&offset===0&&r.status===200){
+          try{
+            const clone=r.clone(),headers=new Headers(clone.headers);
+            headers.set("X-ZenPlay-Final-URL",u.href);
+            headers.set("Cache-Control","public, max-age=1800");
+            await cache.put(cacheKey,new Response(clone.body,{status:200,headers}));
+          }catch{}
         }
         return {response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes};
       }
@@ -329,12 +350,12 @@ export default {
         }
         if(!encoding&&chunk.length-pos>=2){
           const a=chunk[pos],b=chunk[pos+1];
-          if(absolute===0&&a===0xff&&b===0xfe){encoding="utf-16le";pos+=2;}
-          else if(absolute===0&&a===0xfe&&b===0xff){encoding="utf-16be";pos+=2;}
+          if(absolute===0&&a===0xff&&b===0xfe){encoding="utf-16le";pos+=2;absolute+=2;}
+          else if(absolute===0&&a===0xfe&&b===0xff){encoding="utf-16be";pos+=2;absolute+=2;}
           else if(b===0&&a!==0)encoding="utf-16le";
           else if(a===0&&b!==0)encoding="utf-16be";
           else encoding="utf-8";
-          if(absolute===0&&encoding==="utf-8"&&chunk.length-pos>=3&&chunk[pos]===0xef&&chunk[pos+1]===0xbb&&chunk[pos+2]===0xbf)pos+=3;
+          if(absolute===0&&encoding==="utf-8"&&chunk.length-pos>=3&&chunk[pos]===0xef&&chunk[pos+1]===0xbb&&chunk[pos+2]===0xbf){pos+=3;absolute+=3;}
         }
         return true;
       };
@@ -379,7 +400,7 @@ export default {
       const limit=Math.max(1,Math.min(1000,Number(options.limit)||250));
       const baseIndex=Math.max(0,Number(options.baseIndex)||0);
       const maxLines=Math.max(limit,Math.min(10000,Number(options.maxLines)||5000));
-      const fetched=await fetchM3UStream(raw,offset);
+      const fetched=await fetchM3UStream(raw,offset,source);
       const lines=await makeM3ULineReader(fetched.response,fetched.skipBytes,fetched.actualOffset);
       let pending=null,pendingOffset=null,groupFallback="",groupOffset=null;
       let validIndex=baseIndex,scannedLines=0,totalEntries=0,streamLines=0,skipped=0;
