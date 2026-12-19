@@ -204,6 +204,7 @@ test("ZenPlay permite que solo el propietario añada listas M3U ilimitadas", asy
   await expect.poll(() => createdSource && createdSource.url).toBe(testUrl);
   await expect.poll(() => sources.length).toBe(2);
   await expect(page.locator(".xcat-m3u-source-row")).toHaveCount(2);
+  await expect(page.locator(".xcat-m3u-source-row").last().locator("[data-m3u-source-url]")).toHaveValue(testUrl);
   await expect(page.locator(".xcat-m3u-source-list")).toContainText("Servidor secundario");
 });
 
