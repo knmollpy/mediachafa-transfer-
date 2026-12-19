@@ -846,15 +846,15 @@ export default {
         const source=c.sources.find(item=>item.id===sourceId);
         if(!source)return json({error:"No se encontró el servidor M3U solicitado."},404);
         const kind=String(reqUrl.searchParams.get("kind")||"movie");
-        if(!["movie","series"].includes(kind))return json({error:"Tipo de catálogo Xtream no válido."},400);
+        if(!["movie","series","live"].includes(kind))return json({error:"Tipo de catálogo Xtream no válido."},400);
         const offset=Number(reqUrl.searchParams.get("offset")||"0");
         const limit=Math.max(1,Math.min(300,Number(reqUrl.searchParams.get("limit")||"150")));
         if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)return json({error:"La posición del catálogo Xtream no es válida."},400);
-        const action=kind==="movie"?"get_vod_streams":"get_series";
+        const action=kind==="movie"?"get_vod_streams":kind==="series"?"get_series":"get_live_streams";
         const data=await xtreamJson(source,action);
         if(!Array.isArray(data))return json({error:"El proveedor no devolvió una lista de "+(kind==="movie"?"películas":"series")+" válida."},502);
         const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
-        const categoryAction=kind==="movie"?"get_vod_categories":"get_series_categories";
+        const categoryAction=kind==="movie"?"get_vod_categories":kind==="series"?"get_series_categories":"get_live_categories";
         let categoryMap=new Map();
         try{
           const categories=await xtreamJson(source,categoryAction);
@@ -870,16 +870,20 @@ export default {
           const group=String(entry.category_name||entry.category||categoryMap.get(String(entry.category_id||""))|| (kind==="movie"?"Películas":"Series")).slice(0,120);
           const logo=imageUrl(entry.stream_icon||entry.cover||entry.cover_big||entry.movie_image||"");
           let streamUrl="";
-          if(kind==="movie"){
-            const ext=String(entry.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
-            const fallbackTarget=new URL("/movie/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
+          if(kind!=="series"){
+            const fallbackExtension=kind==="movie"?"mp4":"ts";
+            const ext=String(entry.container_extension||fallbackExtension).replace(/[^a-z0-9]/gi,"")||fallbackExtension;
+            const prefix=kind==="movie"?"movie":"live";
+            const fallbackTarget=new URL("/"+prefix+"/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
             const target=xtreamPlaybackTarget(entry.direct_source||fallbackTarget);
             streamUrl=await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"});
           }
           items.push({
             id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
-            title,group,tvgId:"",logo,type:kind,streamUrl,directSourceAvailable:Boolean(entry.direct_source),synopsis:String(entry.plot||entry.description||""),year:String(entry.releaseDate||entry.releasedate||entry.year||""),rating:String(entry.rating||""),
-            providerType:kind==="series"?"global-xtream-series":"global-xtream-movie",
+            title,group,tvgId:String(entry.epg_channel_id||entry.tvg_id||""),logo,type:kind,streamUrl,
+            directSourceAvailable:Boolean(entry.direct_source),synopsis:String(entry.plot||entry.description||""),
+            year:String(entry.releaseDate||entry.releasedate||entry.year||""),rating:String(entry.rating||""),
+            providerType:kind==="series"?"global-xtream-series":kind==="live"?"global-xtream-live":"global-xtream-movie",
             seriesId:kind==="series"?id:""
           });
         }
