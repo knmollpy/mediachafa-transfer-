@@ -1467,9 +1467,13 @@
         (rows||'<div class="xcat-detail-empty">Todavía no agregaste servidores M3U. Pegá el primero arriba.</div>')+'</div>'+
         '<p class="xcat-global-m3u-note">Solo la cuenta propietaria puede añadir, editar o eliminar listas. Los enlaces y credenciales quedan privados en Cloudflare; los usuarios reciben enlaces de reproducción temporales cifrados.</p></section>';
     }
-    return '<section class="xcat-global-m3u-card xcat-global-m3u-readonly"><div class="xcat-global-m3u-head"><div><span class="xcat-kicker">FUENTES COMPARTIDAS · ZENPLAY</span><h3>Servidores M3U</h3><p>El catálogo reúne el contenido de las listas compartidas. Cuando un título está en más de un servidor, podés elegir desde cuál reproducirlo.</p></div><span class="xcat-global-m3u-owner">SOLO LECTURA</span></div>'+
+    const permissionLabel=state.globalM3UAdminChecked?"SOLO LECTURA":"COMPROBANDO ACCESO";
+    const permissionText=state.globalM3UAdminChecked
+      ?"La administración de las listas está reservada a la cuenta propietaria. Iniciá sesión con esa cuenta para añadir o editar servidores."
+      :"ZenPlay está comprobando los permisos de tu cuenta para mostrar las opciones de administración.";
+    return '<section class="xcat-global-m3u-card xcat-global-m3u-readonly"><div class="xcat-global-m3u-head"><div><span class="xcat-kicker">FUENTES COMPARTIDAS · ZENPLAY</span><h3>Servidores M3U</h3><p>El catálogo reúne el contenido de las listas compartidas. Cuando un título está en más de un servidor, podés elegir desde cuál reproducirlo.</p></div><span class="xcat-global-m3u-owner">'+permissionLabel+'</span></div>'+
       '<div class="xcat-global-m3u-actions"><span>'+esc(state.globalM3USources.length+" servidores disponibles · "+updated)+'</span><button type="button" class="xcat-secondary" data-global-m3u-refresh '+(state.globalM3UPlaylistBusy?"disabled":"")+'>'+(state.globalM3UPlaylistBusy?"Actualizando…":"↻ Actualizar catálogo")+'</button></div>'+
-      '<p class="xcat-global-m3u-note">La administración y los enlaces privados están reservados para la cuenta propietaria. Al reproducir, solo aparecen las fuentes que contienen ese contenido.</p></section>';
+      '<p class="xcat-global-m3u-note">'+esc(permissionText)+' Al reproducir, solo aparecen las fuentes que contienen ese contenido.</p></section>';
   }
 
   async function globalM3URequest(path,options,ownerOnly) {
@@ -1731,7 +1735,9 @@
       if(!response.ok)throw new Error(data.error||"No se pudieron cargar los archivos de Cuentas.");
       state.accountNotes=data.accounts&&typeof data.accounts==="object"?data.accounts:{};
       state.accountsCanEdit=data.canEdit===true;
-      void loadGlobalM3USettings(true);
+      void loadGlobalM3USettings(true).then(()=>{
+        if(state.globalM3UCanEdit)void loadGlobalM3UPlaylist(true);
+      });
       if(state.accountsCanEdit){
         state.savedIptvOwner=true;
         void loadSavedIptvAccounts();
