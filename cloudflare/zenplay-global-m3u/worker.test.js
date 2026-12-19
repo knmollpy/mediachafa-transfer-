@@ -590,7 +590,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
     headers: ownerHeaders(),
     body: JSON.stringify({ label: "Proveedor con bloqueo", url: SOURCE_URL })
   });
-  assert.equal(saved.status, 200);
+  assert.equal(saved.status, 200, JSON.stringify(await saved.clone().json()));
 
   const catalog = await readCatalog(env, 10);
   assert.equal(catalog.items.length, 1);
