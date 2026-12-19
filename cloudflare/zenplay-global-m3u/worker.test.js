@@ -244,6 +244,9 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
         });
       }
     }
+    if (url.hostname === "provider.example.test" && /^\/(?:movie|series)\//.test(url.pathname)) {
+      return new Response("episode bytes", { status: 200, headers: { "Content-Type": "video/x-matroska" } });
+    }
     if (url.hostname === "media.example.test") {
       return new Response("episode bytes", { status: 200, headers: { "Content-Type": "video/x-matroska" } });
     }
