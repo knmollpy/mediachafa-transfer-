@@ -1534,7 +1534,9 @@
     const requestOptions=Object.assign({method:"GET",credentials:"omit",cache:"no-store",mode:"cors"},options||{});
     const workerEndpoint=new URL(GLOBAL_M3U_WORKER_ORIGIN+path);
     const pagesEndpoint=new URL(GLOBAL_M3U_API,GLOBAL_M3U_PAGES_ORIGIN);
-    pagesEndpoint.searchParams.set("path",path);
+    const routedPath=new URL(path,"https://zenplay-route.invalid");
+    pagesEndpoint.searchParams.set("path",routedPath.pathname);
+    for(const [key,value] of routedPath.searchParams.entries())pagesEndpoint.searchParams.set(key,value);
     const send=async(endpoint,token)=>{
       const headers=new Headers(requestOptions.headers||{});
       if(ownerOnly)headers.set("Authorization","Bearer "+token);
@@ -1702,16 +1704,13 @@
     const requestVersion=++globalM3UPlaylistLoadVersion;
     state.globalM3UPlaylistBusy=true;
     state.globalM3UStatus="loading";
-    state.globalM3UStatusMessage="Conectando con Cloudflare y leyendo las listas compartidas…";
+    state.globalM3UStatusMessage="Conectando con Cloudflare y leyendo las listas compartidas por bloques…";
     state.globalM3UError="";
-    if(state.screen==="accounts")renderContentOnly();
-    else renderContentOnly();
+    renderContentOnly();
     try{
       let data=await globalM3URequest("/catalog");
       if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
-      // Migración automática de la antigua M3U local al catálogo global compartido.
-      // Solo se ejecuta cuando el Worker confirma que esta sesión es la propietaria
-      // y el almacenamiento global todavía no contiene ninguna fuente.
+      // Recupera la M3U local antigua, si todavía no existe una fuente compartida.
       if(state.globalM3UCanEdit&&(!Array.isArray(data.sources)||data.sources.length===0)){
         let legacyUrl="";
         try{legacyUrl=localStorage.getItem(M3U_SOURCE_STORAGE_KEY)||"";}catch(_error){}
@@ -1732,7 +1731,7 @@
           }
         }
       }
-      const entries=Array.isArray(data.items)?data.items:[];
+      const sourceList=Array.isArray(data.sources)?data.sources:[];
       if(Array.isArray(data.sources)){
         if(!state.globalM3UCanEdit)state.globalM3USources=data.sources;
         else if(data.sources.length){
@@ -1740,14 +1739,87 @@
           state.globalM3USources=data.sources.map(source=>Object.assign({},source,privateSources.get(String(source.id))||{}));
         }else if(!state.globalM3USources.length)state.globalM3USources=[];
       }
+
+      const entries=Array.isArray(data.items)?data.items.slice():[];
+      const sourceStats=Array.isArray(data.sourceStats)?data.sourceStats.slice():[];
+      const errors=Array.isArray(data.errors)?data.errors.slice():[];
+
+      if(data.paginated){
+        for(const source of sourceList){
+          if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
+          const started=Date.now();
+          let offset=0,index=0,pageNumber=0,streamLines=0,totalEntries=0,skippedCount=0;
+          const counts={movie:0,series:0,live:0},invalidExamples=[];
+          let sourceError="",sourceStatus="ok",done=false;
+          try{
+            while(!done){
+              if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
+              const oldOffset=offset,oldIndex=index;
+              const pagePath="/catalog/page?sourceId="+encodeURIComponent(source.id)+
+                "&offset="+encodeURIComponent(offset)+"&index="+encodeURIComponent(index)+"&limit=300";
+              const page=await globalM3URequest(pagePath);
+              const batch=Array.isArray(page.items)?page.items:[];
+              entries.push(...batch);
+              for(const type of ["movie","series","live"])counts[type]+=Number(page.counts&&page.counts[type]||0);
+              streamLines+=Number(page.streamLines||0);
+              totalEntries+=Number(page.totalEntries||0);
+              skippedCount+=Number(page.skipped||0);
+              for(const example of page.invalidExamples||[]){if(invalidExamples.length<3)invalidExamples.push(String(example));}
+              offset=Number(page.nextOffset);
+              index=Number(page.nextIndex);
+              if(!Number.isSafeInteger(offset)||offset<oldOffset||!Number.isSafeInteger(index)||index<oldIndex){
+                throw new Error("El servidor devolvió un cursor M3U inválido.");
+              }
+              done=Boolean(page.done);
+              pageNumber++;
+              if(!done&&offset===oldOffset&&index===oldIndex){
+                throw new Error("La lectura M3U no avanzó al siguiente bloque.");
+              }
+              // Actualiza el estado sin volver a renderizar 80.000 fichas en cada página.
+              if(pageNumber%12===0){
+                setStatus("Cargando "+source.label+": "+fmtM3UTotal(index)+" contenidos leídos…");
+              }
+              if(pageNumber>5000)throw new Error("El proveedor devolvió demasiados bloques M3U; se detuvo la carga para evitar un bucle.");
+            }
+            if(!index){
+              sourceStatus="empty";
+              sourceError=streamLines
+                ?"La lista tiene "+streamLines+" enlaces, pero ninguno pudo procesarse."
+                :"La lista respondió, pero no contiene enlaces de reproducción reconocibles.";
+            }else if(skippedCount){
+              sourceStatus="partial";
+              sourceError=skippedCount+" enlace(s) no válidos se omitieron"+(invalidExamples.length?": "+invalidExamples.join("; "):".");
+            }
+          }catch(error){
+            sourceError=error.message||"No se pudo leer esta lista M3U.";
+            const status=Number(error.status||0);
+            sourceStatus=(status===408||status===425||status===429||status>=500)?"retry":"error";
+            errors.push({sourceId:source.id,sourceLabel:source.label,code:status||null,retryable:sourceStatus==="retry",message:sourceError});
+          }
+          sourceStats.push({
+            sourceId:source.id,sourceLabel:source.label,status:sourceStatus,
+            entryCount:Math.max(totalEntries,streamLines),streamLines,usableCount:index,
+            skippedCount,counts,warning:sourceStatus==="partial"?sourceError:"",
+            error:sourceStatus==="error"||sourceStatus==="retry"||sourceStatus==="empty"?sourceError:"",
+            durationMs:Date.now()-started
+          });
+        }
+      }
+
+      data.items=entries;
+      data.totalCount=entries.length;
+      data.sourceStats=sourceStats;
+      data.errors=errors;
+      const entriesForCatalog=Array.isArray(data.items)?data.items:[];
       state.globalM3UUpdatedAt=data.updatedAt||new Date().toISOString();
       state.globalM3ULastFetchedAt=data.fetchedAt||new Date().toISOString();
-      state.globalM3URawCount=Number.isFinite(Number(data.totalCount))?Number(data.totalCount):entries.length;
+      state.globalM3URawCount=Number.isFinite(Number(data.totalCount))?Number(data.totalCount):entriesForCatalog.length;
       state.globalM3USourceStats=Array.isArray(data.sourceStats)?data.sourceStats:[];
       state.globalM3UErrors=Array.isArray(data.errors)?data.errors:[];
       state.globalM3UConfigured=state.globalM3USources.length>0;
+
       const movies=[],series=[],live=[],liveByName=new Map();
-      for(const entry of entries){
+      for(const entry of entriesForCatalog){
         const type=entry.type==="series"?"series":entry.type==="movie"?"movie":"live";
         const title=String(entry.title||"Contenido").trim(),streamUrl=safeHttp(entry.streamUrl);
         if(!title||!streamUrl)continue;
