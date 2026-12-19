@@ -598,7 +598,7 @@ export default {
               u.username="";u.password="";
             }
             const meta=pending||{title:"Canal "+(validIndex+1),group:groupFallback||"Sin categoría",tvgId:"",logo:"",userAgent:"",referrer:""};
-            const headers={userAgent:pipeHeaders.userAgent||meta.userAgent||"",referrer:pipeHeaders.referrer||meta.referrer||""};
+            const headers={userAgent:pipeHeaders.userAgent||meta.userAgent||"",referrer:pipeHeaders.referrer||meta.referrer||source.url||""};
             const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
             const group=String(meta.group||"Sin categoría").slice(0,120);
             const type=classify(group,u.href,meta),index=validIndex++;
