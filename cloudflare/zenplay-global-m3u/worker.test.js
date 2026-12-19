@@ -251,6 +251,12 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
           episodes: { "1": [{ id: 88, title: "Episodio uno", episode_num: 1, container_extension: "mkv", direct_source: "https://media.example.test/direct-episode.mkv" }] }
         });
       }
+      if (!action) {
+        return Response.json({
+          user_info: { auth: 1, status: "Active", exp_date: "1893456000", active_cons: "1", max_connections: "3" },
+          server_info: { time_now: "2026-12-19 21:00:00" }
+        });
+      }
     }
     if (url.hostname === "provider.example.test" && /^\/(?:movie|series)\//.test(url.pathname)) {
       return new Response("episode bytes", { status: 200, headers: { "Content-Type": "video/x-matroska" } });
@@ -290,6 +296,11 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   const detailResponse = await call(env, "/catalog/xtream/detail?sourceId=" + sourceId + "&seriesId=77");
   assert.equal(detailResponse.status, 200);
   const detail = await detailResponse.json();
+  const statusResponse = await call(env, "/catalog/xtream/status?sourceId=" + sourceId);
+  assert.equal(statusResponse.status, 200);
+  const accountStatus = await statusResponse.json();
+  assert.equal(accountStatus.authenticated, true);
+  assert.equal(accountStatus.status, "Active");
   const episode = detail.episodes["1"][0];
   assert.equal(episode.title, "Episodio uno");
   assert.ok(episode.streamUrl.includes("/stream?token="));
@@ -298,7 +309,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   const playback = await call(env, streamUrl.pathname + streamUrl.search, { headers: { Accept: "text/html,application/xhtml+xml" } });
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "episode bytes");
-  assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_series_info"]);
+  assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_series_info", null]);
 });
 
 test("does not save a playlist that contains no usable stream links", async t => {
