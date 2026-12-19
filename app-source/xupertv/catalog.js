@@ -1829,6 +1829,36 @@
         }
       }
 
+      // Las M3U Xtream clásicas suelen listar solo TV en vivo. Su API
+      // player_api.php expone por separado VOD y series; importar ambos catálogos
+      // evita que queden ocultos aunque no aparezcan en get.php.
+      for(const source of sourceList){
+        if(!source.xtream||!source.xtream.available)continue;
+        for(const kind of ["movie","series"]){
+          if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
+          let offset=0,done=false,pageNumber=0;
+          try{
+            while(!done){
+              if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
+              const page=await globalM3URequest("/catalog/xtream/page?sourceId="+encodeURIComponent(source.id)+
+                "&kind="+kind+"&offset="+offset+"&limit=150");
+              const batch=Array.isArray(page.items)?page.items:[];
+              entries.push(...batch);
+              const next=Number(page.nextOffset);
+              if(!Number.isSafeInteger(next)||next<offset||(!page.done&&next===offset)){
+                throw new Error("El catálogo Xtream devolvió un cursor inválido.");
+              }
+              offset=next;done=Boolean(page.done);pageNumber++;
+              if(pageNumber>2000)throw new Error("El catálogo Xtream devolvió demasiadas páginas.");
+              if(pageNumber%8===0)setStatus("Cargando "+(kind==="movie"?"películas":"series")+" de "+source.label+": "+fmtM3UTotal(offset)+" registros…");
+            }
+          }catch(error){
+            errors.push({sourceId:source.id,sourceLabel:source.label,code:Number(error.status||0)||null,
+              retryable:Number(error.status||0)>=500,message:"Catálogo Xtream ("+kind+"): "+(error.message||"no disponible")});
+          }
+        }
+      }
+
       data.items=entries;
       data.totalCount=entries.length;
       data.sourceStats=sourceStats;
@@ -1845,7 +1875,19 @@
       for(const entry of entriesForCatalog){
         const type=entry.type==="series"?"series":entry.type==="movie"?"movie":"live";
         const title=String(entry.title||"Contenido").trim(),streamUrl=safeHttp(entry.streamUrl);
-        if(!title||!streamUrl)continue;
+        if(!title||(!streamUrl&&entry.providerType!=="global-xtream-series"))continue;
+        if(entry.providerType==="global-xtream-series"){
+          series.push({
+            id:"global-xtream-series:"+String(entry.sourceId)+":"+String(entry.seriesId),
+            type:"series",title,poster:safeHttp(entry.logo),backdrop:safeHttp(entry.logo),
+            synopsis:String(entry.synopsis||""),year:String(entry.year||""),rating:String(entry.rating||""),
+            genres:[String(entry.group||"Series")],runtime:"",director:[],cast:[],
+            source:"Lista M3U",sourceName:entry.sourceLabel,sourceType:"global-xtream-series",
+            sourceLabel:entry.sourceLabel,
+            providerData:{providerType:"global-xtream-series",sourceId:String(entry.sourceId),seriesId:String(entry.seriesId)}
+          });
+          continue;
+        }
         const option={id:String(entry.id||""),sourceId:String(entry.sourceId||""),sourceLabel:String(entry.sourceLabel||"Servidor M3U"),url:streamUrl};
         const item={
           id:"global-m3u:"+type+":"+norm(title),type,title,
