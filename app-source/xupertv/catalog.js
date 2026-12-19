@@ -2369,8 +2369,8 @@
       if(!response.ok)throw new Error("El proveedor respondió HTTP "+response.status+".");
       let playlist=await response.text();
       if(playlist.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
-      playlist=playlist.replace(/^\\uFEFF/,"");
-      if(!/^\\s*#EXTM3U/i.test(playlist))throw new Error("El enlace no devolvió una lista M3U válida (#EXTM3U).");
+      playlist=playlist.replace(/^\uFEFF/,"");
+      if(!/^\s*#EXTM3U/i.test(playlist))throw new Error("El enlace no devolvió una lista M3U válida (#EXTM3U).");
       importM3U(playlist,new URL(url).hostname,url);
       try{localStorage.setItem(M3U_SOURCE_STORAGE_KEY,url);}catch(_error){}
       if(input)input.value=url;
@@ -2906,8 +2906,7 @@ async function activateVideoFullscreen() {
     });
     root.addEventListener("submit",event=>{
       if(event.target.id==="xcat-user-media-form"){event.preventDefault();addUserMedia(event.target);}
-      if(event.target.id==="xcat-xtream-form"){event.preventDefault();void connectXtream();}
-      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void bindM3uUrl();}
+      if(event.target.id==="xcat-m3u-url-form"){event.preventDefault();void addM3USource($("xcat-m3u-url")?$("xcat-m3u-url").value:"");return;}
       if(event.target.id==="xcat-cloudstream-search-form"){
         event.preventDefault();
         state.cloudStreamQuery=$("xcat-cloudstream-query")?$("xcat-cloudstream-query").value.trim():"";
@@ -2918,24 +2917,8 @@ async function activateVideoFullscreen() {
       if(event.target.id==="xcat-quality-level"&&window.mediaChafaTV&&window.mediaChafaTV.selectQuality){window.mediaChafaTV.selectQuality(event.target.value);return;}
       if(event.target.id==="xcat-audio-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectAudioTrack){window.mediaChafaTV.selectAudioTrack(event.target.value);return;}
       if(event.target.id==="xcat-subtitle-track"&&window.mediaChafaTV&&window.mediaChafaTV.selectSubtitleTrack){window.mediaChafaTV.selectSubtitleTrack(event.target.value);return;}
-      if(event.target.id==="xcat-m3u-file")void bindM3uFile(event.target);
-      if(event.target.id==="xcat-saved-iptv-select"&&event.target.value){void connectSavedIptvAccount(event.target.value);return;}
-      if(event.target.id==="xcat-saved-iptv-file-header"){void importSavedIptvFile(event.target);return;}
-      if(event.target.id==="xcat-saved-iptv-category"){state.savedIptvGroup=event.target.value;updateChannelRail();return;}
       if(event.target.id==="xcat-season"){state.season=event.target.value;renderDetail();}
     });
-  }
-  async function bindM3uUrl(form) {
-    const url=safeHttp($("xcat-m3u-url").value.trim());if(!url)return sourceError("Ingresá una URL HTTP o HTTPS válida.");
-    try{const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"no-store"});if(!response.ok)throw new Error("El servidor respondió HTTP "+response.status+".");
-      const text=await response.text();if(text.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
-      importM3U(text,new URL(url).hostname,url);closeSource();
-    }catch(error){sourceError((error.message||"No se pudo cargar la lista.")+" El proveedor debe habilitar CORS.");}
-  }
-  async function bindM3uFile(input) {
-    const file=input.files&&input.files[0];input.value="";if(!file)return;
-    if(file.size>8*1024*1024)return sourceError("El archivo supera el límite de 8 MB.");
-    try{importM3U(await file.text(),file.name,null);closeSource();}catch(error){sourceError(error.message||"No se pudo leer la lista.");}
   }
   function bindInputs() {
     const search=$("xcat-search");
@@ -2983,48 +2966,17 @@ async function activateVideoFullscreen() {
   function showSource() {
     const sheet=$("xcat-source-sheet");
     if(sheet)sheet.classList.remove("hidden");
+    const input=$("xcat-m3u-url");
+    if(input){input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(_error){}}
   }
-  function closeSource() {const sheet=$("xcat-source-sheet");if(sheet)sheet.classList.add("hidden");}
-  function sourceError(message) {const node=$("xcat-source-error");if(node)node.textContent=message;setStatus(message);}
-  function bindSourceForms() {
-    const file=$("xcat-m3u-file");
-    if(file&&!file.dataset.bound){file.dataset.bound="1";file.addEventListener("change",e=>void bindM3uFile(e.target));}
-    root.querySelectorAll("[data-close-source]").forEach(node=>{if(!node.dataset.bound){node.dataset.bound="1";node.addEventListener("click",closeSource);}});
+  function closeSource() {
+    const sheet=$("xcat-source-sheet");
+    if(sheet)sheet.classList.add("hidden");
   }
-  function serverBase(value) {
-    let text=String(value||"").trim();if(!text)throw new Error("Ingresá la URL del servidor.");
-    if(!/^https?:\/\//i.test(text))text="https://"+text;
-    const u=new URL(text);if(u.protocol!=="http:"&&u.protocol!=="https:")throw new Error("Solo se admiten URL HTTP o HTTPS.");
-    u.search="";u.hash="";u.pathname=u.pathname.replace(/\/(player_api\.php|get\.php)$/i,"").replace(/\/+$/,"");
-    return u.origin+u.pathname;
-  }
-  function xtreamUrl(action,extra) {
-    if(!state.xtream)throw new Error("No hay un servidor conectado.");
-    const u=new URL("player_api.php",state.xtream.server.replace(/\/+$/,"")+"/");
-    u.searchParams.set("username",state.xtream.username);u.searchParams.set("password",state.xtream.password);
-    if(action)u.searchParams.set("action",action);
-    Object.entries(extra||{}).forEach(([k,v])=>{if(v!==null&&v!==undefined&&v!=="")u.searchParams.set(k,String(v));});
-    return u.href;
-  }
-  function xtreamGet(action,extra){return fetchJson(xtreamUrl(action,extra));}
-  async function connectXtream() {
-    const button=$("xcat-connect-submit"),box=$("xcat-source-error");if(box)box.textContent="";
-    try{
-      const server=serverBase($("xcat-server").value),username=$("xcat-user").value.trim(),password=$("xcat-password").value;
-      if(!username||!password)throw new Error("Completá el usuario y la contraseña.");
-      button.disabled=true;button.textContent="Verificando servidor…";
-      const u=new URL("player_api.php",server.replace(/\/+$/,"")+"/");u.searchParams.set("username",username);u.searchParams.set("password",password);
-      const auth=await fetchJson(u.href);if(auth&&auth.user_info&&Number(auth.user_info.auth)===0)throw new Error("El servidor rechazó las credenciales.");
-      state.xtream={server,username,password};state.sourceLabel=new URL(server).hostname;button.textContent="Cargando catálogo…";
-      await loadXtreamCatalog();closeSource();render();setStatus("Fuente conectada: "+state.sourceLabel+".");
-    }catch(error){sourceError((error.message||"No se pudo conectar.")+" El servidor debe habilitar CORS para el navegador.");state.xtream=null;button.disabled=false;button.textContent="Conectar y cargar catálogo";}
-  }
-  async function loadXtreamCatalog() {
-    const r=await Promise.all([xtreamGet("get_vod_streams"),xtreamGet("get_series"),xtreamGet("get_live_streams").catch(()=>[])]);
-    state.providerMovies=(Array.isArray(r[0])?r[0]:[]).slice(0,5000).map(x=>fromXtream(x,"movie")).filter(Boolean);
-    state.providerSeries=(Array.isArray(r[1])?r[1]:[]).slice(0,3000).map(x=>fromXtream(x,"series")).filter(Boolean);
-    state.providerLive=(Array.isArray(r[2])?r[2]:[]).slice(0,2000).map(x=>({title:String(x.name||"Canal"),poster:safeHttp(x.stream_icon),
-      group:String(x.category_name||"TV en vivo"),providerData:x,sourceType:"xtream"}));
+  function sourceError(message) {
+    const node=$("xcat-source-error");
+    if(node)node.textContent=message;
+    setStatus(message);
   }
   function importM3U(text,name,baseUrl) {
     if(!window.mediaChafaTV||!window.mediaChafaTV.loadPlaylist)throw new Error("El reproductor todavía no está listo.");
