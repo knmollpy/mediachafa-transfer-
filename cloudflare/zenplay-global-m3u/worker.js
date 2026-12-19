@@ -38,6 +38,34 @@ export default {
     };
     const b64url=bytes=>{let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
     const un64=s=>{const x=String(s||"").replace(/-/g,"+").replace(/_/g,"/");const b=atob(x+"===".slice((x.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));};
+    const providerCookieKey=source=>"zenplay-provider-cookie:"+String(source&&source.id||"");
+    const normalizeSetCookie=raw=>String(raw||"").split(/,(?=\s*[^;,=\s]+=[^;,]+)/)
+      .map(part=>part.split(";")[0].trim()).filter(part=>/^[^=\s]+=/.test(part)).join("; ");
+    const rememberProviderCookie=async(source,raw)=>{
+      const cookie=normalizeSetCookie(raw);
+      if(!source||!cookie)return;
+      try{
+        const k=await key(),iv=crypto.getRandomValues(new Uint8Array(12));
+        const enc=new Uint8Array(await crypto.subtle.encrypt(
+          {name:"AES-GCM",iv,additionalData:new TextEncoder().encode("zenplay-provider-cookie-v1")},
+          k,new TextEncoder().encode(cookie)
+        ));
+        const all=new Uint8Array(iv.length+enc.length);all.set(iv);all.set(enc,iv.length);
+        await kv.put(providerCookieKey(source),b64url(all),{expirationTtl:1800});
+      }catch{}
+    };
+    const readProviderCookie=async source=>{
+      try{
+        const token=await kv.get(providerCookieKey(source));
+        if(!token)return "";
+        const all=un64(token);
+        const plain=await crypto.subtle.decrypt(
+          {name:"AES-GCM",iv:all.slice(0,12),additionalData:new TextEncoder().encode("zenplay-provider-cookie-v1")},
+          await key(),all.slice(12)
+        );
+        return new TextDecoder().decode(plain);
+      }catch{return "";}
+    };
     const seal=async(k,source,target,exp,basicAuth="",streamHeaders={})=>{
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const plain=new TextEncoder().encode(JSON.stringify({sid:source.id,ver:source.updatedAt,url:target,exp,auth:basicAuth,headers:streamHeaders}));
@@ -117,7 +145,7 @@ export default {
           failure.attempts=attempt;
           throw failure;
         }
-        if(response.ok||[301,302,303,307,308].includes(response.status))return response;
+        if(response.ok||[301,302,303,307,308].includes(response.status)){await rememberProviderCookie(source,response.headers.get("Set-Cookie"));return response;}
         const retryable=retryableM3UStatus(response.status);
         const retryAfter=retryAfterMs(response);
         if(retryable&&attempt<3){
@@ -250,6 +278,7 @@ export default {
       }catch{}
       const response=await fetch(url.href,{headers:{"Accept":"application/json","User-Agent":"VLC/3.0.21 LibVLC/3.0.21"},signal:AbortSignal.timeout(30000)});
       if(!response.ok)throw Error("El catálogo Xtream respondió HTTP "+response.status+".");
+      await rememberProviderCookie(source,response.headers.get("Set-Cookie"));
       const clone=response.clone();
       let data;
       try{data=await response.json();}catch{throw Error("El proveedor no devolvió un catálogo Xtream JSON válido.");}
@@ -755,6 +784,7 @@ export default {
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
           const headers=new Headers({"User-Agent":userAgents[agentIndex]});
+          if(streamHeaders.cookie)headers.set("Cookie",String(streamHeaders.cookie));
           if(streamHeaders.referrer){
             headers.set("Referer",streamHeaders.referrer);
             try{headers.set("Origin",new URL(streamHeaders.referrer).origin);}catch{}
@@ -941,6 +971,8 @@ export default {
           if(!selected||!expectedFingerprint||streamFingerprint(selected)!==expectedFingerprint)return json({error:"La lista del proveedor cambió desde que se cargó el catálogo. Actualizá el catálogo."},409);
           target=selected.url;basic=selected.basic;headers=selected.headers;
         }
+        const providerCookie=await readProviderCookie(source);
+        if(providerCookie&&!headers.cookie)headers=Object.assign({},headers,{cookie:providerCookie});
         const {r,url:finalUrl}=await requestStream(target,request,basic,headers);
         if(!r.ok&&r.status!==206)return json({error:"El proveedor respondió HTTP "+r.status+"."},r.status);
         const ct=r.headers.get("Content-Type")||"";
