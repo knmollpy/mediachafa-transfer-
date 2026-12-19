@@ -575,8 +575,8 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
       });
       if (userAgent === "Provider-Specific-Agent") return new Response("blocked", { status: 403 });
       if (userAgent.startsWith("VLC/") &&
-          headers.get("Referer") === "https://media.example.test/" &&
-          headers.get("Origin") === "https://media.example.test") {
+          headers.get("Referer") === SOURCE_URL &&
+          headers.get("Origin") === "https://provider.example.test") {
         return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
       }
     }
@@ -603,8 +603,8 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   assert.equal(await playback.text(), "video bytes");
   assert.deepEqual(userAgents, ["Provider-Specific-Agent", "VLC/3.0.21 LibVLC/3.0.21"]);
   assert.deepEqual(fallbackHeaders, [
-    { referer: "", origin: "" },
-    { referer: "https://media.example.test/", origin: "https://media.example.test" }
+    { referer: SOURCE_URL, origin: "https://provider.example.test" },
+    { referer: SOURCE_URL, origin: "https://provider.example.test" }
   ]);
 });
 
