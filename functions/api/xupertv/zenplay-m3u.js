@@ -41,60 +41,6 @@ function rewritePlaylist(body, origin) {
   return String(body || "").replace(workerStream, match => rewriteStreamUrl(match, origin));
 }
 
-const CATALOG_STREAM_URL =
-  /https:\/\/zenplay-global-m3u\.nxmollpy\.workers\.dev\/stream\?token=([A-Za-z0-9_-]+)(?:&i=(\d+))?(?:&h=([A-Za-z0-9]+))?/g;
-
-function rewriteCatalogChunk(chunk, origin) {
-  const localPrefix = origin + ROUTE + "?path=%2Fstream&token=";
-  return chunk.replace(CATALOG_STREAM_URL, (_match, token, index, fingerprint) =>
-    localPrefix + token +
-    (index !== undefined ? "&i=" + index : "") +
-    (fingerprint ? "&h=" + fingerprint : "")
-  );
-}
-
-// Reescribe el JSON mientras viaja, sin convertir las 80.000+ entradas en
-// objetos ni crear una segunda copia completa al serializarlo.
-function rewriteCatalogStream(body, origin) {
-  if (!body) return null;
-
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  const marker = "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=";
-  const keepTail = 2048;
-  let carry = "";
-
-  const transform = new TransformStream({
-    transform(chunk, controller) {
-      const text = carry + decoder.decode(chunk, { stream: true });
-      const cut = Math.max(0, text.length - keepTail);
-      if (cut === 0) {
-        carry = text;
-        return;
-      }
-
-      // If a provider URL begins in the retained suffix, keep the whole URL
-      // for the next chunk instead of rewriting only part of it.
-      const markerAt = text.lastIndexOf(marker);
-      let safeEnd = cut;
-      if (markerAt >= cut) {
-        safeEnd = markerAt;
-      } else if (markerAt >= 0) {
-        const endFromMarker = text.slice(markerAt).search(/["\s<>]/);
-        if (endFromMarker < 0 || markerAt + endFromMarker >= cut) safeEnd = markerAt;
-      }
-      const safeText = text.slice(0, safeEnd);
-      carry = text.slice(safeEnd);
-      if (safeText) controller.enqueue(encoder.encode(rewriteCatalogChunk(safeText, origin)));
-    },
-    flush(controller) {
-      carry += decoder.decode();
-      if (carry) controller.enqueue(encoder.encode(rewriteCatalogChunk(carry, origin)));
-    }
-  });
-
-  return body.pipeThrough(transform);
-}
 
 function isAllowedPath(path) {
   if (path === "/health" || path === "/catalog" || path === "/playlist" ||
@@ -163,8 +109,10 @@ export async function onRequest({ request }) {
     }
 
     if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("json")) {
-      const body = rewriteCatalogStream(upstream.body, current.origin);
-      return new Response(body || "", { status: upstream.status, headers: responseHeaders });
+      // The Worker already returns CORS-enabled, encrypted playback URLs.
+      // Keep the large catalogue as a byte stream: parsing and rewriting every
+      // item in Pages duplicates memory and can exceed the CPU limit.
+      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     }
 
     if ((path === "/stream" || path === "/playlist") && upstream.ok &&
