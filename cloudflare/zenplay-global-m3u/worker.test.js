@@ -147,7 +147,7 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
   assert.equal(catalog.sources.length, 1);
   assert.equal(catalog.sourceStats[0].status, "ok");
   assert.equal(catalog.sourceStats[0].usableCount, 3);
-  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 2 });
+  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 1 });
 
   const series = catalog.items.find(item => item.title === "Serie Uno");
   assert.ok(series);
