@@ -1082,7 +1082,7 @@ export default {
           const accountInfo = await checkResponse.json().catch(() => null);
           const userInfo = accountInfo && accountInfo.user_info;
           if (!userInfo || String(userInfo.auth) !== "1") {
-            return json({ error: "El usuario o la contraseña no son válidos en el servidor principal configurado." }, 401);
+            return json({ error: "El usuario o la contraseña no son válidos en el servidor de esta cuenta." }, 401);
           }
           const status = String(userInfo.status || "").trim().toLowerCase();
           if (status && !["active", "trial"].includes(status)) {
