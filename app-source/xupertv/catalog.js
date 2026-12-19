@@ -2301,7 +2301,8 @@
     if(input)input.disabled=true;
     if(opts.restore)setStatus("Restaurando tu catálogo M3U guardado en este dispositivo…");
     try{
-      const response=await fetch(url,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store"});
+      const proxyUrl="https://zenplay-m3u-proxy.nxmollpy.workers.dev/m3u?url="+encodeURIComponent(url);
+      const response=await fetch(proxyUrl,{method:"GET",mode:"cors",credentials:"omit",cache:"no-store"});
       if(!response.ok)throw new Error("El proveedor respondió HTTP "+response.status+".");
       let playlist=await response.text();
       if(playlist.length>8*1024*1024)throw new Error("La lista supera el límite de 8 MB.");
