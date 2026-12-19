@@ -80,7 +80,7 @@ function rewriteCatalogStream(body, origin) {
       if (markerAt >= cut) {
         safeEnd = markerAt;
       } else if (markerAt >= 0) {
-        const endFromMarker = text.slice(markerAt).search(/["\\s<>]/);
+        const endFromMarker = text.slice(markerAt).search(/["\s<>]/);
         if (endFromMarker < 0 || markerAt + endFromMarker >= cut) safeEnd = markerAt;
       }
       const safeText = text.slice(0, safeEnd);
