@@ -186,18 +186,23 @@ export default {
     const attr=(s,n)=>{const q=s.match(new RegExp(n+'="([^"]*)"',"i"));if(q)return q[1];const b=s.match(new RegExp(n+"=([^,\\s]+)","i"));return b?b[1]:"";};
     const classify=(group,target,meta={})=>{
       const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-      const g=normalize(group),u=normalize(target);
-      let path="";
-      try{path=decodeURIComponent(new URL(target).pathname).toLowerCase();}catch{path=u;}
+      const g=normalize(group).replace(/[⭐️✨📺]/g,"").trim();
       const attrs=normalize([meta.type,meta.mediaType,meta["tvg-type"],meta.category,meta.contentType].filter(Boolean).join(" "));
-      // Xtream y M3U VOD suelen codificar el tipo en el propio endpoint.
-      if(/(?:^|\/)series(?:\/|$)/.test(path)||/\b(series|serie|episodios|temporadas|anime|tv shows)\b/.test(g+" "+attrs))return "series";
-      if(/(?:^|\/)(?:movie|movies|vod|films?)(?:\/|$)/.test(path)||
-         /\b(movie|movies|peliculas?|cine|films?|vod|video on demand|estrenos)\b/.test(g+" "+attrs))return "movie";
-      if(/(?:^|\/)live(?:\/|$)/.test(path)||/\b(live|tv en vivo|television en vivo|canales en vivo)\b/.test(g+" "+attrs))return "live";
-      // La extensión ayuda cuando el proveedor no informa group-title ni endpoint.
-      if(/\.(mp4|mkv|avi|m4v|mov|webm|flv|wmv)(?:$|[?#])/.test(path))return "movie";
+      let path="";
+      try{path=decodeURIComponent(new URL(target).pathname).toLowerCase();}catch{path=normalize(target);}
+      // Primero prevalece el tipo real del endpoint o del formato: un canal de
+      // un grupo llamado "USA Movies" sigue siendo TV si entrega .m3u8/.ts.
+      if(/(?:^|\/)series(?:\/|$)/.test(path))return "series";
+      if(/(?:^|\/)movie(?:\/|$)/.test(path))return "movie";
+      if(/(?:^|\/)live(?:\/|$)/.test(path))return "live";
       if(/\.(m3u8?|ts)(?:$|[?#])/.test(path))return "live";
+      if(/\b(series|serie|episodios|temporadas|anime|tv shows)\b/.test(attrs+" "+g)||
+         /\bS\d{1,2}\s*E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b/i.test(String(meta.title||"")))return "series";
+      if(/\.(mp4|mkv|avi|m4v|mov|webm|flv|wmv)(?:$|[?#])/.test(path))return "movie";
+      // Solo nombres de grupo inequívocos. "Cine premium" y "USA Movies"
+      // suelen ser categorías de canales lineales, no bibliotecas VOD.
+      if(/^(?:peliculas?|movies?|films?|vod|video on demand)(?:\s*(?:vod|4k|hd))?$/.test(g)||
+         /\b(vod|video on demand|peliculas?\s+vod|movies?\s+vod)\b/.test(g+" "+attrs))return "movie";
       return "live";
     };
     const imageUrl=raw=>{try{const u=parseUrl(raw);for(const p of ["username","password","token","auth","apikey","api_key","key"])u.searchParams.delete(p);return u.href.slice(0,1600);}catch{return "";}};
