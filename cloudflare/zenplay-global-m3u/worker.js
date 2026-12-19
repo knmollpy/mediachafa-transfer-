@@ -162,7 +162,7 @@ export default {
         }
         body=body.replace(/^\uFEFF/,"").replace(/\u0000/g,"").replace(/\r\n?/g,"\n");
         const hasExtinf=/#EXTINF:/i.test(body);
-        const hasUrl=body.split("\n").some(line=>/^https?:\/\//i.test(line.trim().split("|",1)[0]));
+        const hasUrl=/(?:^|\n)\s*https?:\/\//im.test(body);
         if(!/^\s*#EXTM3U/im.test(body)&&!hasExtinf&&!hasUrl){
           throw Error("El proveedor respondió, pero el contenido no parece una lista M3U.");
         }
@@ -244,11 +244,8 @@ export default {
         pending=null;
       };
       const textBody=String(body||"");
-      let lineStart=0;
-      for(let i=0;i<=textBody.length;i++){
-        if(i<textBody.length&&textBody.charCodeAt(i)!==10)continue;
-        const line=textBody.slice(lineStart,i).trim();
-        lineStart=i+1;
+      for(const match of textBody.matchAll(/[^\r\n]+/g)){
+        const line=match[0].trim();
         if(!line)continue;
         if(/^#EXTINF:/i.test(line)){
           const comma=line.indexOf(",");
