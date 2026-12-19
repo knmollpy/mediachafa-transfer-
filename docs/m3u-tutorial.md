@@ -60,6 +60,8 @@ Las fuentes se conservan en KV bajo `zenplay-global-m3u:v1`, binding `GLOBAL_CON
 - La URL original de cada M3U permanece en el KV privado de Cloudflare.
 - `M3U_STREAM_SECRET` es un secreto del Worker. No debe aparecer en el repositorio ni en commits.
 - `OWNER_USER_ID`, `SUPABASE_URL` y `SUPABASE_PUBLISHABLE_KEY` permanecen como bindings del Worker; la autorización se comprueba contra Supabase en el servidor.
+- **La variable `SUPABASE_PUBLISHABLE_KEY` del Worker debe coincidir exactamente con `SUPABASE_KEY` del frontend (`index.html`) y pertenecer al mismo proyecto.** Un solo carácter distinto impide validar la sesión y hace que el dueño aparezca como usuario sin permisos. No se debe copiar a mano sin comparar ambos valores.
+- `OWNER_USER_ID` debe ser el UUID real del usuario propietario en `auth.users.id`; no es el nombre visible ni el correo.
 - Cada URL de reproducción del catálogo contiene un token AES-GCM temporal cifrado. El Worker es quien recupera la URL del proveedor y transmite los datos al reproductor.
 - Los manifiestos HLS se reescriben para que variantes, segmentos y recursos URI continúen pasando por el proxy.
 - Los enlaces temporales pueden ser compartidos mientras sigan vigentes. La capa proxy evita revelar la URL de origen y sus credenciales, pero no reemplaza los límites de conexión simultánea ni los controles propios del proveedor.
@@ -69,6 +71,8 @@ Las fuentes se conservan en KV bajo `zenplay-global-m3u:v1`, binding `GLOBAL_CON
 
 - El Worker global es independiente de `mediachafa-storage`; no mezclar su código con el Worker principal.
 - Antes de restaurar un Worker, comprobar que siguen presentes los bindings `GLOBAL_CONFIG`, `OWNER_USER_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` y el secreto `M3U_STREAM_SECRET`.
+- Comparar `SUPABASE_PUBLISHABLE_KEY` del Worker con `SUPABASE_KEY` del frontend antes de probar permisos de propietario.
+- Confirmar que `OWNER_USER_ID` sea el UUID de la cuenta dueña de Supabase y que el binding `GLOBAL_CONFIG` mantenga el namespace correcto.
 - Para restaurar el frontend, recuperar los archivos `catalog.js` y `tv.css` de esta rama.
 - Tras una recuperación, comprobar `/health`, el acceso de propietario a `/sources` y la lectura pública de `/catalog`.
 
