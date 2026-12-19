@@ -5195,3 +5195,32 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-private-iptv-action{min-width:84px;min-height:30px;padding:0 8px;font-size:8px;letter-spacing:0}
   #xupertv-root .xcat-fcz-tools{gap:6px!important}
 }
+
+
+/* ZenPlay · lista M3U global administrada desde Cuentas */
+#xupertv-root .xcat-global-m3u-card{
+  margin:16px 0 22px;padding:19px 20px;border:1px solid rgba(239,178,75,.25);
+  border-radius:14px;background:linear-gradient(145deg,rgba(42,34,23,.82),rgba(10,25,43,.94));
+  box-shadow:0 12px 30px rgba(0,0,0,.16);color:#edf6ff
+}
+#xupertv-root .xcat-global-m3u-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:15px}
+#xupertv-root .xcat-global-m3u-head h3{margin:5px 0 6px;color:#fff;font:800 19px Manrope,sans-serif;letter-spacing:-.35px}
+#xupertv-root .xcat-global-m3u-head p{margin:0;max-width:720px;color:#a8b9ca;font-size:11px;line-height:1.55}
+#xupertv-root .xcat-global-m3u-owner{flex:0 0 auto;padding:6px 9px;border:1px solid rgba(243,181,76,.28);border-radius:999px;background:rgba(239,167,54,.09);color:#f2c16e;font-size:8px;font-weight:850;letter-spacing:1px}
+#xupertv-root .xcat-global-m3u-card label{display:block;margin:0 0 7px;color:#d8e5f1;font-size:10px;font-weight:750}
+#xupertv-root .xcat-global-m3u-card textarea{display:block;width:100%;min-height:78px;max-height:150px;resize:vertical;padding:12px 13px;border:1px solid rgba(131,168,198,.27);border-radius:10px;background:rgba(3,10,19,.75);color:#f2f7fc;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;outline:none}
+#xupertv-root .xcat-global-m3u-card textarea:focus{border-color:rgba(242,183,78,.8);box-shadow:0 0 0 3px rgba(242,183,78,.09)}
+#xupertv-root .xcat-global-m3u-card textarea:disabled{opacity:.65}
+#xupertv-root .xcat-global-m3u-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:11px}
+#xupertv-root .xcat-global-m3u-actions>span{min-width:0;color:#96aabd;font-size:9px;line-height:1.4}
+#xupertv-root .xcat-global-m3u-actions button{flex:0 0 auto}
+#xupertv-root .xcat-global-m3u-note{margin:12px 0 0;color:#8fa4b8;font-size:9px;line-height:1.55}
+#xupertv-root .xcat-global-m3u-readonly{border-color:rgba(113,173,216,.2);background:linear-gradient(145deg,rgba(14,36,58,.88),rgba(7,20,36,.96))}
+#xupertv-root .xcat-global-m3u-readonly .xcat-global-m3u-owner{border-color:rgba(113,173,216,.25);background:rgba(65,138,192,.09);color:#9bcdf1}
+@media(max-width:720px){
+  #xupertv-root .xcat-global-m3u-card{padding:14px;margin:13px 0 18px}
+  #xupertv-root .xcat-global-m3u-head{gap:9px;flex-direction:column}
+  #xupertv-root .xcat-global-m3u-head h3{font-size:17px}
+  #xupertv-root .xcat-global-m3u-actions{align-items:stretch;flex-direction:column}
+  #xupertv-root .xcat-global-m3u-actions button{width:100%;min-height:40px}
+}
