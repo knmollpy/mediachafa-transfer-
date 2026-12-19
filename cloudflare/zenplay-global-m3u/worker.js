@@ -499,7 +499,7 @@ export default {
             const headers={userAgent:pipeHeaders.userAgent||meta.userAgent||"",referrer:pipeHeaders.referrer||meta.referrer||""};
             const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
             const group=String(meta.group||"Sin categoría").slice(0,120);
-            const type=classify(group,u.href,attrs),index=validIndex++;
+            const type=classify(group,u.href,meta),index=validIndex++;
             counts[type]=(counts[type]||0)+1;
             items.push({
               id:source.id+":"+index,index,sourceId:source.id,sourceLabel:source.label,
