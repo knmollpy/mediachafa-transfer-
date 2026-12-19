@@ -16,7 +16,7 @@ function localStreamUrl(token, origin, sourceParams) {
   const url = new URL(ROUTE, origin);
   url.searchParams.set("path", "/stream");
   url.searchParams.set("token", token);
-  for (const key of ["i", "h"]) {
+  for (const key of ["i", "h", "o"]) {
     const value = sourceParams && sourceParams.get(key);
     if (value !== null && value !== undefined && value !== "") {
       url.searchParams.set(key, value);
