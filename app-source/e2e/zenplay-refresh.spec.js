@@ -201,7 +201,7 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
   await seriesCard.click();
   await expect(page.locator("#xcat-detail")).toContainText("Capítulo uno");
   await expect(page.locator("#xcat-detail")).toContainText("Capítulo dos");
-  await expect(page.locator("#xcat-detail [data-play-episode]")).toHaveCount(2);
+  await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toHaveCount(1);
   expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }, { offset: 250, index: 2 }]);
 });
 
