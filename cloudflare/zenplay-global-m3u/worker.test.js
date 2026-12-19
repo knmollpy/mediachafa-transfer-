@@ -172,6 +172,41 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
   assert.equal(mediaRequest.headers.get("Referer"), "https://player.example.test/");
 });
 
+test("classifies Xtream movie, series and live paths even when group-title is generic", async t => {
+  const originalFetch = globalThis.fetch;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Otros",Película por ruta',
+    "https://media.example.test/movie/user/pass/101.mp4",
+    '#EXTINF:-1 group-title="Otros",Serie por ruta S01E01',
+    "https://media.example.test/series/user/pass/202.mkv",
+    '#EXTINF:-1 group-title="Otros",Canal por ruta',
+    "https://media.example.test/live/user/pass/303.ts"
+  ].join("\n");
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response(playlist, { status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST", headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Xtream por ruta", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+  const catalog = await readCatalog(env, 10);
+  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 1 });
+  assert.equal(catalog.items.find(item => item.title === "Película por ruta").type, "movie");
+  assert.equal(catalog.items.find(item => item.title === "Serie por ruta S01E01").type, "series");
+  assert.equal(catalog.items.find(item => item.title === "Canal por ruta").type, "live");
+});
+
 test("does not save a playlist that contains no usable stream links", async t => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async input => {
