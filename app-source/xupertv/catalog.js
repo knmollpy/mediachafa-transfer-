@@ -1861,6 +1861,10 @@
 
       data.items=entries;
       data.totalCount=entries.length;
+      data.counts=entries.reduce((counts,entry)=>{
+        const type=entry.type==="movie"?"movie":entry.type==="series"?"series":"live";
+        counts[type]=(counts[type]||0)+1;return counts;
+      },{movie:0,series:0,live:0});
       data.sourceStats=sourceStats;
       data.errors=errors;
       const entriesForCatalog=Array.isArray(data.items)?data.items:[];
