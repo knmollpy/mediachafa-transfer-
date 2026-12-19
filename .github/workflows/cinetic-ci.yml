@@ -58,7 +58,7 @@ jobs:
           PY
       - name: Create a deterministic smoke project
         run: |
-          cat > "\${RUNNER_TEMP}/cinetic-smoke.json" <<'JSON'
+          cat > "${RUNNER_TEMP}/cinetic-smoke.json" <<'JSON'
           {
             "title": "Cinetic engine smoke test",
             "subtitle": "Composición, tipografía, movimiento y sonido",
@@ -107,16 +107,16 @@ jobs:
         env:
           PYTHONPATH: app-source/cinetic/engine
         run: |
-          python app-source/cinetic/render.py "\${RUNNER_TEMP}/cinetic-smoke.json" --out "\${RUNNER_TEMP}/cinetic-smoke-out" --smoke
-          test -s "\${RUNNER_TEMP}/cinetic-smoke-out/cinetic.mp4"
-          test -s "\${RUNNER_TEMP}/cinetic-smoke-out/poster.png"
-          test -s "\${RUNNER_TEMP}/cinetic-smoke-out/storyboard.png"
-          test -s "\${RUNNER_TEMP}/cinetic-smoke-out/review.json"
+          python app-source/cinetic/render.py "${RUNNER_TEMP}/cinetic-smoke.json" --out "${RUNNER_TEMP}/cinetic-smoke-out" --smoke
+          test -s "${RUNNER_TEMP}/cinetic-smoke-out/cinetic.mp4"
+          test -s "${RUNNER_TEMP}/cinetic-smoke-out/poster.png"
+          test -s "${RUNNER_TEMP}/cinetic-smoke-out/storyboard.png"
+          test -s "${RUNNER_TEMP}/cinetic-smoke-out/review.json"
       - name: Upload smoke render for inspection
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: cinetic-engine-smoke
-          path: "\${{ runner.temp }}/cinetic-smoke-out/*"
+          path: "${{ runner.temp }}/cinetic-smoke-out/*"
           if-no-files-found: ignore
           retention-days: 3
