@@ -1441,6 +1441,9 @@
     return session.token;
   }
 
+  let globalM3USettingsLoadVersion=0;
+  let globalM3UPlaylistLoadVersion=0;
+
   function renderGlobalM3USection() {
     const updated=state.globalM3UUpdatedAt?"Última actualización: "+new Date(state.globalM3UUpdatedAt).toLocaleString("es-AR"):"Las listas se comparten automáticamente entre dispositivos.";
     if(state.accountsCanEdit){
@@ -1483,18 +1486,22 @@
 
   async function loadGlobalM3USettings(force) {
     if(!state.accountsCanEdit||(state.globalM3USettingsLoading&&!force))return;
+    const requestVersion=++globalM3USettingsLoadVersion;
     state.globalM3USettingsLoading=true;state.globalM3UError="";
     if(state.screen==="accounts")renderContentOnly();
     try{
       const data=await globalM3URequest("/sources",{},true);
+      if(requestVersion!==globalM3USettingsLoadVersion)return;
       state.globalM3USources=Array.isArray(data.sources)?data.sources:[];
       state.globalM3UUpdatedAt=data.updatedAt||null;
       state.globalM3UConfigured=state.globalM3USources.length>0;
     }catch(error){
-      state.globalM3UError=error.message||"No se pudieron cargar las listas M3U.";
+      if(requestVersion===globalM3USettingsLoadVersion)state.globalM3UError=error.message||"No se pudieron cargar las listas M3U.";
     }finally{
-      state.globalM3USettingsLoading=false;
-      if(state.screen==="accounts")renderContentOnly();
+      if(requestVersion===globalM3USettingsLoadVersion){
+        state.globalM3USettingsLoading=false;
+        if(state.screen==="accounts")renderContentOnly();
+      }
     }
   }
 
@@ -1584,10 +1591,12 @@
   }
 
   async function loadGlobalM3UPlaylist(force) {
-    if(state.globalM3UPlaylistBusy)return false;
+    if(state.globalM3UPlaylistBusy&&!force)return false;
+    const requestVersion=++globalM3UPlaylistLoadVersion;
     state.globalM3UPlaylistBusy=true;
     try{
       const data=await globalM3URequest("/catalog");
+      if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
       const entries=Array.isArray(data.items)?data.items:[];
       if(Array.isArray(data.sources)){
         if(!state.accountsCanEdit)state.globalM3USources=data.sources;
@@ -1636,12 +1645,15 @@
       if(live.length)void loadEpgPrograms();
       return true;
     }catch(error){
+      if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
       setStatus(error.message||"No se pudo sincronizar el catálogo M3U.");
       if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
       return false;
     }finally{
-      state.globalM3UPlaylistBusy=false;
-      if(state.screen==="accounts")renderContentOnly();
+      if(requestVersion===globalM3UPlaylistLoadVersion){
+        state.globalM3UPlaylistBusy=false;
+        if(state.screen==="accounts")renderContentOnly();
+      }
     }
   }
 
