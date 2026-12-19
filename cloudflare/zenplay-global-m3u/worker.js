@@ -250,7 +250,7 @@ export default {
           };
           const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
           const group=String(meta.group||"Sin categoría").slice(0,120);
-          const type=classify(group,u.href,attrs);
+          const type=classify(group,u.href,meta);
           const index=validCount++;
           counts[type]=(counts[type]||0)+1;
           const item={
