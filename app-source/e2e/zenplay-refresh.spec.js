@@ -195,7 +195,7 @@ test("ZenPlay muestra la administración de M3U global solo a la cuenta propieta
   await page.locator("#xcat-global-m3u-url").fill(testUrl);
   await page.locator("[data-global-m3u-save]").click();
   await expect.poll(() => publishedUrl).toBe(testUrl);
-  await expect(page.locator("#xcat-status-top")).toContainText("publicada para todos", { timeout: 10000 });
+  await expect(page.locator("#xcat-status-top")).toContainText("Catálogo M3U compartido actualizado", { timeout: 10000 });
 });
 
 test("ZenPlay deja la M3U global en solo lectura para otros usuarios", async ({ page }) => {
