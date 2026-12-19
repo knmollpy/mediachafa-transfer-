@@ -43,7 +43,7 @@ function rewritePlaylist(body, origin) {
 
 
 function isAllowedPath(path) {
-  if (path === "/health" || path === "/catalog" || path === "/playlist" ||
+  if (path === "/health" || path === "/catalog" || path === "/catalog/page" || path === "/playlist" ||
       path === "/stream" || path === "/sources") return true;
   if (!path.startsWith("/sources/")) return false;
   return /^[a-f0-9-]{8,80}$/i.test(path.slice("/sources/".length));
