@@ -804,12 +804,20 @@ export default {
         const data=await xtreamJson(source,action);
         if(!Array.isArray(data))return json({error:"El proveedor no devolvió una lista de "+(kind==="movie"?"películas":"series")+" válida."},502);
         const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
+        const categoryAction=kind==="movie"?"get_vod_categories":"get_series_categories";
+        let categoryMap=new Map();
+        try{
+          const categories=await xtreamJson(source,categoryAction);
+          if(Array.isArray(categories))categoryMap=new Map(categories.map(category=>[
+            String(category.category_id||category.id||""),String(category.category_name||category.name||"")
+          ]));
+        }catch{}
         const selected=data.slice(offset,offset+limit),items=[];
         for(const entry of selected){
           const id=String(kind==="movie"?(entry.stream_id||entry.id||""):(entry.series_id||entry.id||""));
           const title=String(entry.name||entry.title||"").trim();
           if(!id||!title)continue;
-          const group=String(entry.category_name||entry.category|| (kind==="movie"?"Películas":"Series")).slice(0,120);
+          const group=String(entry.category_name||entry.category||categoryMap.get(String(entry.category_id||""))|| (kind==="movie"?"Películas":"Series")).slice(0,120);
           const logo=imageUrl(entry.stream_icon||entry.cover||entry.cover_big||entry.movie_image||"");
           let streamUrl="";
           if(kind==="movie"){
@@ -819,7 +827,7 @@ export default {
           }
           items.push({
             id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
-            title,group,tvgId:"",logo,type:kind,streamUrl,
+            title,group,tvgId:"",logo,type:kind,streamUrl,synopsis:String(entry.plot||entry.description||""),year:String(entry.releaseDate||entry.releasedate||entry.year||""),rating:String(entry.rating||""),
             providerType:kind==="series"?"global-xtream-series":"global-xtream-movie",
             seriesId:kind==="series"?id:""
           });
