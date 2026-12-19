@@ -8,7 +8,7 @@
   const systemClockFormatter = new Intl.DateTimeFormat("es-AR", {hour:"2-digit",minute:"2-digit",hour12:false});
   const CINEMETA = "https://v3-cinemeta.strem.io";
   const ACCOUNT_NOTES_API = "https://mediachafa-storage.nxmollpy.workers.dev/accounts";
-  const GLOBAL_M3U_API = "https://zenplay-global-m3u.nxmollpy.workers.dev";
+  const GLOBAL_M3U_API = "/api/xupertv/zenplay-m3u";
   const XUPER_IPTV_API = "https://mediachafa-storage.nxmollpy.workers.dev/xupertv";
   const M3U_SOURCE_STORAGE_KEY = "mediachafa-zenplay-m3u-source";
   // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de ZenPlay.
@@ -1532,7 +1532,9 @@
     if(ownerOnly)headers.set("Authorization","Bearer "+await accountAuthToken());
     if(requestOptions.body&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
     requestOptions.headers=headers;
-    const response=await fetch(GLOBAL_M3U_API+path,requestOptions);
+    const endpoint=new URL(GLOBAL_M3U_API,location.origin);
+    endpoint.searchParams.set("path",path);
+    const response=await fetch(endpoint.href,requestOptions);
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
       const error=new Error(data.error||"No se pudo completar la operación con los servidores M3U.");
@@ -1646,7 +1648,6 @@
       if(direct)return startM3UServer({url:direct,sourceLabel:item.sourceName||"Servidor M3U",sourceId:"legacy"},item,isLive);
       setStatus("No hay servidores M3U disponibles para este contenido.");return false;
     }
-    if(sources.length===1)return startM3UServer(sources[0],item,isLive);
     state.m3uPendingPlayback={item,isLive,sources};
     const modal='<div class="xcat-m3u-server-overlay" id="xcat-m3u-server-modal" role="dialog" aria-modal="true" aria-labelledby="xcat-m3u-server-title">'+
       '<div class="xcat-m3u-server-dialog"><button type="button" class="xcat-m3u-server-close" data-m3u-server-close aria-label="Cerrar">×</button>'+
