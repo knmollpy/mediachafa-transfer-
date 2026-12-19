@@ -8,6 +8,7 @@
   const systemClockFormatter = new Intl.DateTimeFormat("es-AR", {hour:"2-digit",minute:"2-digit",hour12:false});
   const CINEMETA = "https://v3-cinemeta.strem.io";
   const ACCOUNT_NOTES_API = "https://mediachafa-storage.nxmollpy.workers.dev/accounts";
+  const GLOBAL_M3U_API = "https://mediachafa-storage.nxmollpy.workers.dev/zenplay/global-m3u";
   const XUPER_IPTV_API = "https://mediachafa-storage.nxmollpy.workers.dev/xupertv";
   const M3U_SOURCE_STORAGE_KEY = "mediachafa-zenplay-m3u-source";
   // Señales oficiales de emisión pública. Se reproducen dentro del mismo panel de ZenPlay.
@@ -717,6 +718,7 @@
     cloudStreamProviders:[],cloudStreamProvidersReady:false,
     epgChannels:[],epgProgrammes:{},epgByName:{},epgReady:false,epgBusy:false,epgError:"",epgUpdatedAt:"",
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
+    globalM3UUrl:"",globalM3UConfigured:false,globalM3UUpdatedAt:null,globalM3USettingsLoading:false,globalM3USaving:false,globalM3UPlaylistBusy:false,globalM3UError:"",
     savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvManualBusy:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
     userMedia:readUserMedia(),    animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
@@ -1428,6 +1430,108 @@
     if(!session||!session.token||session.anonymous)throw new Error("Iniciá sesión con tu cuenta de MediaChafa para ver Cuentas.");
     return session.token;
   }
+
+  function renderGlobalM3USection() {
+    const updated=state.globalM3UUpdatedAt
+      ? "Último cambio: "+new Date(state.globalM3UUpdatedAt).toLocaleString("es-AR")
+      : "Todavía no se guardó una lista global.";
+    if(state.accountsCanEdit) {
+      return '<section class="xcat-global-m3u-card"><div class="xcat-global-m3u-head"><div><span class="xcat-kicker">FUENTE COMPARTIDA · ZENPLAY</span><h3>Lista M3U global</h3><p>La lista que guardes acá se carga automáticamente en todos los dispositivos de los usuarios registrados.</p></div><span class="xcat-global-m3u-owner">ADMINISTRADOR</span></div>'+
+        '<label for="xcat-global-m3u-url">Enlace M3U / M3U8 del proveedor</label>'+
+        '<textarea id="xcat-global-m3u-url" rows="3" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="http://servidor:puerto/get.php?username=...&password=...">'+esc(state.globalM3UUrl)+'</textarea>'+
+        '<div class="xcat-global-m3u-actions"><span>'+esc(state.globalM3USettingsLoading?"Leyendo configuración…":updated)+'</span><button type="button" class="xcat-account-save" data-global-m3u-save '+(state.globalM3USaving||state.globalM3USettingsLoading?"disabled":"")+'>'+(state.globalM3USaving?"Validando y guardando…":"Guardar y publicar para todos")+'</button></div>'+
+        (state.globalM3UError?'<div class="xcat-account-error" role="alert">'+esc(state.globalM3UError)+'</div>':"")+
+        '<p class="xcat-global-m3u-note">El enlace y sus credenciales se guardan en el servidor privado de MediaChafa, no en el almacenamiento local de cada dispositivo. Solo la cuenta propietaria puede modificarlo.</p></section>';
+    }
+    return '<section class="xcat-global-m3u-card xcat-global-m3u-readonly"><div class="xcat-global-m3u-head"><div><span class="xcat-kicker">FUENTE COMPARTIDA · ZENPLAY</span><h3>Lista M3U global</h3><p>'+(state.globalM3UConfigured?"La lista oficial de ZenPlay se carga automáticamente en este dispositivo.":"La lista compartida se sincroniza automáticamente cuando está disponible.")+'</p></div><span class="xcat-global-m3u-owner">SOLO LECTURA</span></div>'+
+      '<div class="xcat-global-m3u-actions"><span>'+esc(state.globalM3UUpdatedAt?"Último cambio: "+new Date(state.globalM3UUpdatedAt).toLocaleString("es-AR"):"Administrada por la cuenta propietaria.")+'</span><button type="button" class="xcat-secondary" data-global-m3u-refresh '+(state.globalM3UPlaylistBusy?"disabled":"")+'>'+(state.globalM3UPlaylistBusy?"Actualizando…":"↻ Actualizar catálogo")+'</button></div>'+
+      '<p class="xcat-global-m3u-note">La dirección y las credenciales no se muestran. Solo la cuenta propietaria de MediaChafa puede cambiar la fuente compartida.</p></section>';
+  }
+
+  async function loadGlobalM3USettings() {
+    if(!state.accountsCanEdit||state.globalM3USettingsLoading)return;
+    state.globalM3USettingsLoading=true;state.globalM3UError="";
+    if(state.screen==="accounts")renderContentOnly();
+    try {
+      const token=await accountAuthToken();
+      const response=await fetch(GLOBAL_M3U_API,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"No se pudo leer la configuración M3U global.");
+      state.globalM3UUrl=typeof data.url==="string"?data.url:"";
+      state.globalM3UUpdatedAt=data.updatedAt||null;
+      state.globalM3UConfigured=Boolean(state.globalM3UUrl);
+    } catch(error) {
+      state.globalM3UError=error&&error.message?error.message:"No se pudo leer la configuración M3U global.";
+    } finally {
+      state.globalM3USettingsLoading=false;
+      if(state.screen==="accounts")renderContentOnly();
+    }
+  }
+
+  async function saveGlobalM3USettings(value) {
+    if(!state.accountsCanEdit){setStatus("Solo la cuenta propietaria puede cambiar la lista M3U global.");return false;}
+    const field=$("xcat-global-m3u-url");
+    const source=String(value!==undefined?value:(field?field.value:state.globalM3UUrl)||"").trim();
+    const normalized=safeHttp(source);
+    if(!normalized){state.globalM3UError="Pegá un enlace M3U válido que comience con http:// o https://.";renderContentOnly();return false;}
+    state.globalM3USaving=true;state.globalM3UError="";
+    if(field)field.disabled=true;
+    if(state.screen==="accounts")renderContentOnly();
+    try {
+      const token=await accountAuthToken();
+      const response=await fetch(GLOBAL_M3U_API,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({url:normalized})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||"No se pudo guardar la lista M3U global.");
+      state.globalM3UUrl=normalized;
+      state.globalM3UUpdatedAt=data.updatedAt||new Date().toISOString();
+      state.globalM3UConfigured=true;
+      setStatus("Lista M3U validada y publicada para todos los dispositivos.");
+      await loadGlobalM3UPlaylist(true);
+      return true;
+    } catch(error) {
+      state.globalM3UError=error&&error.message?error.message:"No se pudo guardar la lista M3U global.";
+      setStatus(state.globalM3UError);
+      return false;
+    } finally {
+      state.globalM3USaving=false;
+      if(state.screen==="accounts")renderContentOnly();
+    }
+  }
+
+  async function loadGlobalM3UPlaylist() {
+    if(state.globalM3UPlaylistBusy)return false;
+    state.globalM3UPlaylistBusy=true;
+    try {
+      const token=await accountAuthToken();
+      const response=await fetch(GLOBAL_M3U_API+"/playlist",{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/vnd.apple.mpegurl"},cache:"no-store"});
+      if(response.status===404){
+        state.globalM3UConfigured=false;
+        await restoreSavedM3USource();
+        return false;
+      }
+      if(!response.ok){
+        const data=await response.json().catch(()=>({}));
+        throw new Error(data.error||"No se pudo descargar la lista M3U compartida.");
+      }
+      let playlist=await response.text();
+      if(playlist.length>32*1024*1024)throw new Error("La lista M3U compartida supera el límite de 32 MB.");
+      playlist=playlist.replace(/^\\uFEFF/,"");
+      if(!/^\\s*#EXTM3U/i.test(playlist))throw new Error("El servidor no devolvió una lista M3U válida.");
+      const baseUrl=response.headers.get("X-M3U-Base-URL")||location.origin+"/";
+      importM3U(playlist,"ZenPlay · Lista compartida",baseUrl);
+      state.globalM3UConfigured=true;
+      setStatus("Catálogo M3U compartido actualizado en este dispositivo.");
+      return true;
+    } catch(error) {
+      setStatus(error&&error.message?error.message:"No se pudo sincronizar el catálogo M3U compartido.");
+      if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
+      return false;
+    } finally {
+      state.globalM3UPlaylistBusy=false;
+      if(state.screen==="accounts")renderContentOnly();
+    }
+  }
+
   function renderAccountsPage() {
     const selected=XUPER_ACCOUNT_PROVIDERS.find(item=>item.id===state.accountSelectedProvider)||XUPER_ACCOUNT_PROVIDERS[0];
     const note=state.accountNotes[selected.id]||{text:"",updatedAt:null};
@@ -1445,6 +1549,7 @@
       '<header class="xcat-accounts-heading"><div><span class="xcat-kicker">BIBLIOTECA COMPARTIDA</span><h2>Cuentas</h2><p>Notas compartidas de los servicios. Elegí un logo para abrir su archivo TXT.</p></div>'+
       '<button type="button" class="xcat-secondary xcat-account-refresh" data-account-refresh>↻ Actualizar</button></header>'+
       '<div class="xcat-account-access">'+(state.accountsCanEdit?"✎ EDICIÓN DE DUEÑO":"▣ LECTURA COMPARTIDA")+' · '+esc(accessText)+'</div>'+
+      renderGlobalM3USection()+
       (state.accountsError?'<div class="xcat-account-error" role="alert">'+esc(state.accountsError)+'</div>':"")+
       (state.accountsBusy?'<div class="xcat-account-loading"><span class="xcat-spinner"></span>Sincronizando los archivos…</div>':"")+
       '<div class="xcat-account-grid">'+cards+'</div>'+
@@ -1464,6 +1569,7 @@
       if(!response.ok)throw new Error(data.error||"No se pudieron cargar los archivos de Cuentas.");
       state.accountNotes=data.accounts&&typeof data.accounts==="object"?data.accounts:{};
       state.accountsCanEdit=data.canEdit===true;
+      if(state.accountsCanEdit)void loadGlobalM3USettings();
       if(state.accountsCanEdit){
         state.savedIptvOwner=true;
         void loadSavedIptvAccounts();
@@ -2191,9 +2297,7 @@
     });
   }
 
-  function renderSavedIptvHeaderAction() {
-    return '<button class="xcat-private-iptv-action" type="button" data-open-source title="Añadir una lista M3U" aria-label="Añadir una lista M3U">＋ AÑADIR M3U</button>';
-  }
+  function renderSavedIptvHeaderAction() { return ""; }
   function syncSavedIptvHeaderAction() {
     const slot=$("xcat-private-iptv-action");
     if(slot)slot.innerHTML=renderSavedIptvHeaderAction();
@@ -2272,12 +2376,12 @@
   function bindContentInputs() {
     const genre=$("xcat-genre");
     if(genre)genre.onchange=()=>{state.genre=genre.value;renderContentOnly();};
+    const globalUrl=$("xcat-global-m3u-url");
+    if(globalUrl)globalUrl.oninput=()=>{state.globalM3UUrl=globalUrl.value;};
   }
   function showSource() {
-    const sheet=$("xcat-source-sheet");
-    if(sheet)sheet.classList.remove("hidden");
-    const input=$("xcat-m3u-url");
-    if(input){input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(_error){}}
+    setStatus("La lista M3U se administra desde Cuentas y se comparte automáticamente con todos los dispositivos.");
+    setScreen("accounts");
   }
   function closeSource() {
     const sheet=$("xcat-source-sheet");
@@ -2901,10 +3005,8 @@ async function activateVideoFullscreen() {
     });
   }
   function showSource() {
-    const sheet=$("xcat-source-sheet");
-    if(sheet)sheet.classList.remove("hidden");
-    const input=$("xcat-m3u-url");
-    if(input){input.focus();try{input.setSelectionRange(input.value.length,input.value.length);}catch(_error){}}
+    setStatus("La lista M3U se administra desde Cuentas y se comparte automáticamente con todos los dispositivos.");
+    setScreen("accounts");
   }
   function closeSource() {
     const sheet=$("xcat-source-sheet");
@@ -3209,6 +3311,8 @@ async function activateVideoFullscreen() {
       if(button.dataset.accountProvider){state.accountSelectedProvider=button.dataset.accountProvider;renderContentOnly();return;}
       if(button.hasAttribute("data-account-refresh")){void loadAccountNotes();return;}
       if(button.hasAttribute("data-account-save")){void saveAccountNote();return;}
+      if(button.hasAttribute("data-global-m3u-save")){void saveGlobalM3USettings();return;}
+      if(button.hasAttribute("data-global-m3u-refresh")){void loadGlobalM3UPlaylist();return;}
       if(button.dataset.animeProviderSource!==undefined){
         state.animeProviderSource=button.dataset.animeProviderSource;
         renderContentOnly();
@@ -3579,8 +3683,8 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     window.__mediaChafaZenplayEpgTimer=window.setInterval(()=>{
       if(document.visibilityState!=="hidden")void loadEpgPrograms();
     },60000);
-    // Restaurar la lista M3U del usuario o, si todavía no agregó una, cargar la TV pública predeterminada.
-    void restoreSavedM3USource();
+    // La lista central de ZenPlay se sincroniza desde el servidor en cada dispositivo.
+    void loadGlobalM3UPlaylist();
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});
   else init();
