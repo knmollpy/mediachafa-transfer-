@@ -384,6 +384,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   const playlist = [
     "#EXTM3U",
     '#EXTINF:-1 group-title="Películas",Canal con bloqueo de User-Agent',
+    "#EXTVLCOPT:http-user-agent=Provider-Specific-Agent",
     "https://media.example.test/protected.mp4"
   ].join("\n");
 
@@ -400,7 +401,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
     if (url.hostname === "media.example.test") {
       const userAgent = new Headers(init.headers || {}).get("User-Agent") || "";
       userAgents.push(userAgent);
-      if (userAgent === "ZenPlay/1.0") return new Response("blocked", { status: 403 });
+      if (userAgent === "Provider-Specific-Agent") return new Response("blocked", { status: 403 });
       if (userAgent.startsWith("VLC/")) {
         return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
       }
@@ -426,7 +427,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
     "&o=" + encodeURIComponent(stream.searchParams.get("o")));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
-  assert.deepEqual(userAgents, ["ZenPlay/1.0", "VLC/3.0.21 LibVLC/3.0.21"]);
+  assert.deepEqual(userAgents, ["Provider-Specific-Agent", "VLC/3.0.21 LibVLC/3.0.21"]);
 });
 
 test("streams an 84652-entry shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
