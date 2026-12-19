@@ -76,31 +76,56 @@
   }
   function sanitizeProject(raw) {
     const palette = raw?.palette || {};
-    const sourceScenes = Array.isArray(raw?.scenes) ? raw.scenes.slice(0, 4) : [];
-    const scenes = sourceScenes.map((scene, index) => ({
-      kicker: safeText(scene?.kicker || (index === 0 ? 'PRESENTA' : 'DESCUBRÍ'), 46),
-      heading: safeText(scene?.heading || scene?.title || 'Una nueva idea', 54),
-      body: safeText(scene?.body || scene?.description || '', 105),
-      motif: motifs.has(scene?.motif) ? scene.motif : ['orb','rings','bars','waves'][index % 4],
-      transition: ['fade','cut','slide','zoom'].includes(scene?.transition) ? scene.transition : 'fade'
-    }));
-    while (scenes.length < 2) scenes.push({
+    const safeAspect = ['16:9','9:16','1:1','4:5'].includes(raw?.settings?.aspectRatio) ? raw.settings.aspectRatio : '16:9';
+    const safeFps = [30,60].includes(Number(raw?.settings?.fps)) ? Number(raw.settings.fps) : 60;
+    const sourceScenes = Array.isArray(raw?.scenes) ? raw.scenes.slice(0, 6) : [];
+    const sceneCount = Math.max(1, sourceScenes.length || 3);
+    const totalDuration = Math.max(8, Math.min(26, Number(raw?.durationSeconds) || 18));
+    const scenes = sourceScenes.map((scene, index) => {
+      const layers = (Array.isArray(scene?.layers) ? scene.layers : []).slice(0,10).map(layer => ({
+        kind: ['text','shape','card','metric','line','image'].includes(layer?.kind) ? layer.kind : 'text',
+        text: safeText(layer?.text || layer?.label || '',100),
+        shape: safeText(layer?.shape || 'orb',24),
+        x: Math.max(.05,Math.min(.95,Number(layer?.x) || .5)),
+        y: Math.max(.05,Math.min(.95,Number(layer?.y) || .5)),
+        size: Math.max(.1,Math.min(2.2,Number(layer?.size) || 1)),
+        color: safeColor(layer?.color,'#43caff'),
+        enter: ['rise','fade','pop','focus','wipe','type','tracking','scale'].includes(layer?.enter) ? layer.enter : 'rise',
+        start: Math.max(0,Math.min(8,Number(layer?.start) || .2))
+      }));
+      return {
+        kicker: safeText(scene?.kicker || (index === 0 ? 'PRESENTA' : 'DESCUBRÍ'),48),
+        heading: safeText(scene?.heading || scene?.title || 'Una nueva idea',76),
+        body: safeText(scene?.body || scene?.description || '',130),
+        motif: ['orb','rings','grid','bars','waves','cards','particles','orbit','planet','portal','data','phone','globe'].includes(scene?.motif) ? scene.motif : ['orb','rings','particles','waves','cards','data'][index],
+        transition: ['fade','cut','resolution_cut','bands','seam','ink_transfer'].includes(scene?.transition) ? scene.transition : (index ? 'resolution_cut' : 'fade'),
+        layout: ['center','product','demo','showcase'].includes(scene?.layout) ? scene.layout : 'center',
+        layers
+      };
+    });
+    while (scenes.length < 3) scenes.push({
       kicker: scenes.length ? 'EL RESULTADO' : 'HECHO PARA VOS',
       heading: scenes.length ? 'Todo en movimiento' : 'Una idea cobra vida',
       body: 'Diseñado para destacar.',
-      motif: scenes.length ? 'waves' : 'rings',
-      transition: 'fade'
+      motif: scenes.length ? 'waves' : 'particles',
+      transition: scenes.length ? 'resolution_cut' : 'fade',
+      layout: 'center',
+      layers: []
     });
+    const rawAudio = raw?.audio && typeof raw.audio === 'object' ? raw.audio : {};
     return {
-      title: safeText(raw?.title || 'Nueva creación', 70),
-      subtitle: safeText(raw?.subtitle || 'Una historia en movimiento', 110),
-      durationSeconds: Math.max(6, Math.min(18, Number(raw?.durationSeconds) || 10)),
+      title: safeText(raw?.title || 'Nueva creación',72),
+      subtitle: safeText(raw?.subtitle || 'Una historia en movimiento',180),
+      durationSeconds: totalDuration,
+      settings: { aspectRatio: safeAspect, fps: safeFps },
       palette: {
-        background: safeColor(palette.background, '#06152d'),
-        accent: safeColor(palette.accent, '#43caff'),
-        secondary: safeColor(palette.secondary, '#8c7bff'),
-        text: safeColor(palette.text, '#f3f8ff')
+        background: safeColor(palette.background,'#06152d'),
+        accent: safeColor(palette.accent,'#43caff'),
+        secondary: safeColor(palette.secondary,'#8c7bff'),
+        text: safeColor(palette.text,'#f3f8ff'),
+        muted: safeColor(palette.muted,'#b8cbe4')
       },
+      audio: { mood: ['cinematic','energetic','calm','dark'].includes(rawAudio.mood) ? rawAudio.mood : 'cinematic' },
       scenes
     };
   }
@@ -182,7 +207,9 @@
     $('cinetic-preview-empty').hidden=true;
     $('cinetic-preview').classList.add('has-project');
     $('cinetic-project-name').textContent=project.title;
-    $('cinetic-project-description').textContent=project.subtitle+' · '+project.durationSeconds+' segundos · '+project.scenes.length+' escenas.';
+    $('cinetic-project-description').textContent=project.subtitle+' · '+project.durationSeconds+' segundos · '+project.scenes.length+' escenas · '+project.settings.aspectRatio+' · '+project.settings.fps+' fps.';
+    if($('cinetic-aspect'))$('cinetic-aspect').value=project.settings.aspectRatio;
+    if($('cinetic-fps'))$('cinetic-fps').value=String(project.settings.fps);
     previewButton.disabled=false;renderButton.disabled=false;projectDownload.disabled=false;
     output.classList.remove('visible');
     if(currentVideoUrl){URL.revokeObjectURL(currentVideoUrl);currentVideoUrl='';}
@@ -202,12 +229,13 @@
   function buildDirectorPrompt(userText) {
     const current=project?JSON.stringify(project):'Todavía no existe un proyecto.';
     return [
-      'Sos el director creativo y diseñador de motion graphics de Cinetic Studio dentro de MediaChafa.',
-      'Conversá en español rioplatense, con tono natural, como una persona creativa. Entendé correcciones cortas como “más azul”, “más rápido”, “sacá ese texto” o “hacé el logo más grande”.',
-      'Tu tarea es traducir el pedido a una secuencia de motion design que después dibujará un renderizador 2D. Pensá en ritmo, composición, jerarquía tipográfica, contraste, transiciones y una transformación visual clara. La primera escena debe tener un cambio visible desde el primer instante; no uses introducciones vacías.',
-      'Respondé SIEMPRE con un único objeto JSON válido, sin Markdown ni bloques de código, con esta forma exacta: {"reply":"respuesta breve y conversacional","project":{"title":"...","subtitle":"...","durationSeconds":10,"palette":{"background":"#06152d","accent":"#43caff","secondary":"#8c7bff","text":"#f3f8ff"},"scenes":[{"kicker":"...","heading":"...","body":"...","motif":"orb","transition":"fade"},{"kicker":"...","heading":"...","body":"...","motif":"waves","transition":"slide"}]}}.',
-      'Reglas: duración entre 6 y 18 segundos; entre 2 y 4 escenas; textos cortos y legibles; solo colores hexadecimales de seis dígitos; motif debe ser uno de orb, rings, grid, bars, waves, cards o particles; transition uno de fade, cut, slide o zoom. No incluyas HTML, CSS, JavaScript, enlaces ni instrucciones de ejecución.',
-      'Mantené el proyecto actual y modificalo según la última corrección, no empieces de cero salvo que el usuario lo pida.',
+      'Sos el director creativo y artista de motion design de Cinetic Studio en MediaChafa. No sos un generador de diapositivas.',
+      'Conversá en español rioplatense, natural y creativo. Entendé correcciones cortas y conservá el proyecto actual. El objetivo es una pieza cinematográfica original, con ritmo, jerarquía, transformación visual, profundidad y un final deliberado.',
+      'Diseñá primero la historia: promesa visible en los primeros dos segundos, tres consecuencias visuales conectadas, un cambio de composición importante cerca de la mitad y un cierre que se lea y respire. No llenes el metraje con halos o movimiento de fondo sin sentido. Cada corte debe mostrar una consecuencia.',
+      'Usá las herramientas del motor Cinetic: composición por capas, tipografía legible, reveals, material y luz, transición por resolución, bandas, seam y transferencia de tinta, ritmo temporal, movimiento con exposición y mezcla estéreo. Las capas deben apoyar la acción, no convertirse en adornos.',
+      'Respondé SIEMPRE con un único JSON válido y sin Markdown: {"reply":"explicación breve y conversacional","project":{"title":"...","subtitle":"...","durationSeconds":18,"settings":{"aspectRatio":"16:9","fps":60},"palette":{"background":"#06152d","accent":"#43caff","secondary":"#8c7bff","text":"#f3f8ff","muted":"#b8cbe4"},"audio":{"mood":"cinematic"},"scenes":[{"kicker":"...","heading":"...","body":"...","motif":"particles","transition":"fade","layout":"center","layers":[{"kind":"shape","shape":"rings","x":0.5,"y":0.5,"size":1,"color":"#43caff","enter":"focus","start":0.1},{"kind":"text","text":"...","x":0.5,"y":0.78,"size":1,"color":"#f3f8ff","enter":"tracking","start":0.25}]},{"kicker":"...","heading":"...","body":"...","motif":"data","transition":"bands","layout":"product","layers":[]},{"kicker":"...","heading":"...","body":"...","motif":"orb","transition":"ink_transfer","layout":"center","layers":[]}]}}.',
+      'Reglas técnicas: durationSeconds 16–22 por defecto (8–26 permitido); 3–6 escenas; settings.aspectRatio solo 16:9, 9:16, 1:1 o 4:5; fps 60 por defecto o 30. palette usa hex #RRGGBB. audio.mood solo cinematic, energetic, calm o dark. motif solo orb, rings, grid, bars, waves, cards, particles, orbit, planet, portal, data, phone o globe. transition solo cut, fade, resolution_cut, bands, seam o ink_transfer. layout solo center, product, demo o showcase. layers admite máximo 10 por escena y kind text, shape, card, metric o line; cada capa debe usar coordenadas relativas x/y de 0.05 a 0.95, size entre 0.1 y 2.2, enter rise/fade/pop/focus/wipe/type/tracking/scale y start en segundos. Usá pocas capas con intención. No incluyas código, scripts, HTML ni comandos.',
+      'Componé para la proporción seleccionada; no recortes una pieza horizontal para volverla vertical. Preservá márgenes, contraste y lectura móvil. Si el usuario pide una corrección, no cambies elementos que no mencionó.',
       'PROYECTO ACTUAL: '+current,
       'PEDIDO DEL USUARIO: '+userText
     ].join('\n\n');
@@ -264,30 +292,85 @@
     $('cinetic-project-name').textContent='Todavía no hay un proyecto';$('cinetic-project-description').textContent='Describí tu idea para preparar una animación.';
     previewButton.disabled=true;renderButton.disabled=true;projectDownload.disabled=true;output.classList.remove('visible');saveLocal();drawAt(0);
   });
-  renderButton.addEventListener('click',()=>{
+  renderButton.addEventListener('click',async()=>{
     if(!project||busy)return;
-    if(!canvas.captureStream||!window.MediaRecorder){setStatus('Este navegador no permite exportar video. Podés guardar el proyecto JSON.','error');return;}
-    const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
-    if(!mime){setStatus('Este navegador no ofrece un formato WebM compatible.','error');return;}
-    busy=true;renderButton.disabled=true;previewButton.disabled=true;setStatus('Renderizando el video en este dispositivo… mantené la pantalla abierta.','working');
-    try{
-      const stream=canvas.captureStream(30),chunks=[];
-      const recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:6500000});
-      const duration=project.durationSeconds;
-      playbackLoop=false;playbackStart=performance.now();exportMode=true;
-      recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data);};
-      recorder.onerror=()=>{stream.getTracks().forEach(track=>track.stop());busy=false;renderButton.disabled=false;previewButton.disabled=false;setStatus('El navegador interrumpió la exportación. Intentá otra vez.','error');};
-      recorder.onstop=()=>{
-        stream.getTracks().forEach(track=>track.stop());exportMode=false;busy=false;renderButton.disabled=false;previewButton.disabled=false;
-        const blob=new Blob(chunks,{type:mime});
-        if(!blob.size){setStatus('El navegador no generó datos de video.','error');return;}
-        if(currentVideoUrl)URL.revokeObjectURL(currentVideoUrl);
-        currentVideoUrl=URL.createObjectURL(blob);video.src=currentVideoUrl;videoDownload.href=currentVideoUrl;videoDownload.download=(project.title||'cinetic').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.webm';
-        output.classList.add('visible');setStatus('Video creado · '+(blob.size/1024/1024).toFixed(1)+' MB');
-      };
-      recorder.start(250);
-      setTimeout(()=>{if(recorder.state==='recording')recorder.stop();},duration*1000+350);
-    }catch(error){busy=false;renderButton.disabled=false;previewButton.disabled=false;exportMode=false;setStatus('No se pudo iniciar el render: '+(error.message||'error desconocido'),'error');}
+    if(!auth) {
+      try { auth=await getAuth(); }
+      catch(error) { setStatus(error.message||'No se pudo comprobar la sesión.','error');return; }
+    }
+    const aspect=$('cinetic-aspect')?.value || project.settings.aspectRatio || '16:9';
+    const fps=Number($('cinetic-fps')?.value || project.settings.fps || 60);
+    project.settings={aspectRatio:aspect,fps:[30,60].includes(fps)?fps:60};
+    busy=true;renderButton.disabled=true;previewButton.disabled=true;sendButton.disabled=true;
+    output.classList.remove('visible');
+    setStatus('Enviando el proyecto al motor Cinetic remoto…','working');
+    try {
+      const startResponse=await fetch(API+'/cinetic/render',{
+        method:'POST',
+        headers:{Authorization:'Bearer '+auth.token,'Content-Type':'application/json'},
+        body:JSON.stringify({project})
+      });
+      const started=await startResponse.json().catch(()=>({}));
+      if(!startResponse.ok||!started.jobId)throw new Error(started.error||'No se pudo iniciar el render Cinetic (HTTP '+startResponse.status+').');
+      const jobId=String(started.jobId);
+      let job=null;
+      const deadline=Date.now()+29*60*1000;
+      let attempt=0;
+      while(Date.now()<deadline){
+        attempt++;
+        const response=await fetch(API+'/cinetic/jobs/'+encodeURIComponent(jobId),{
+          headers:{Authorization:'Bearer '+auth.token}
+        });
+        job=await response.json().catch(()=>({}));
+        if(!response.ok)throw new Error(job.error||'Falló la consulta del render (HTTP '+response.status+').');
+        if(['completed','failed','error'].includes(String(job.status).toLowerCase()))break;
+        setStatus(job.message||('Cinetic renderizando · comprobación '+attempt+'…'),'working');
+        await new Promise(resolve=>setTimeout(resolve,3500));
+      }
+      if(!job||!['completed'].includes(String(job.status).toLowerCase())){
+        if(job&&['failed','error'].includes(String(job.status).toLowerCase()))throw new Error(job.error||'Cinetic no pudo terminar el render.');
+        throw new Error('El render continúa en segundo plano. Volvé a consultar el trabajo desde Cinetic.');
+      }
+      if(!job.videoUrl)throw new Error('El motor terminó, pero no devolvió el enlace privado del MP4.');
+      video.src=job.videoUrl;
+      video.load();
+      videoDownload.href=job.videoUrl+(job.videoUrl.includes('?')?'&':'?')+'download=1';
+      videoDownload.textContent='Descargar MP4 H.264';
+      videoDownload.download=(project.title||'cinetic').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'.mp4';
+      output.classList.add('visible');
+      const poster=$('cinetic-poster'); if(poster)poster.remove();
+      const storyboard=$('cinetic-storyboard'); if(storyboard)storyboard.remove();
+      if(job.posterData){
+        const img=document.createElement('img');img.id='cinetic-poster';img.src='data:image/png;base64,'+job.posterData;
+        img.alt='Fotograma final del render Cinetic';img.loading='lazy';
+        img.style.cssText='display:block;width:min(100%,520px);max-height:360px;object-fit:contain;border:1px solid #28496e;border-radius:10px;margin:14px 0';
+        output.append(img);
+      }
+      if(job.storyboardData){
+        const img=document.createElement('img');img.id='cinetic-storyboard';img.src='data:image/png;base64,'+job.storyboardData;
+        img.alt='Plancha de revisión del video';img.loading='lazy';
+        img.style.cssText='display:block;width:100%;max-height:460px;object-fit:contain;border:1px solid #28496e;border-radius:10px;margin:14px 0';
+        output.append(img);
+      }
+      const review=job.review||{};
+      const detail=$('cinetic-review'); if(detail)detail.remove();
+      const note=document.createElement('div');note.id='cinetic-review';note.className='cinetic-review-card';
+      const format=(review.width&&review.height?review.width+'×'+review.height:'MP4')+' · '+(review.fps||project.settings.fps)+' fps'+(review.videoCodec?' · '+review.videoCodec:'')+(review.audioCodec?' · '+review.audioCodec:'');
+      const pace=review.paceReview||{};
+      note.textContent='Render verificado: '+format+'. '+(pace.inspect?.length?'La revisión marcó '+pace.inspect.length+' pasaje(s) para mirar. ':'')+'El análisis de movimiento es una ayuda de montaje, no una puntuación automática.';
+      output.append(note);
+      if(job.runUrl){
+        const run=document.createElement('a');run.href=job.runUrl;run.target='_blank';run.rel='noopener noreferrer';
+        run.className='beta-link';run.textContent='Ver ejecución del motor Cinetic en GitHub Actions ↗';output.append(run);
+      }
+      setStatus('MP4 terminado · '+format+'. Podés reproducirlo o descargarlo.');
+      saveLocal();
+    }catch(error){
+      setStatus(error.message||'No se pudo completar el render Cinetic.','error');
+      appendMessage('system',error.message||'Error del motor de render.');
+    }finally{
+      busy=false;renderButton.disabled=!project;previewButton.disabled=!project;sendButton.disabled=false;
+    }
   });
   async function initialize(){
     if(initialized)return;initialized=true;
