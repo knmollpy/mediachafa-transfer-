@@ -232,10 +232,16 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
       assert.equal(url.searchParams.get("username"), "testuser");
       assert.equal(url.searchParams.get("password"), "testpass");
       if (action === "get_vod_streams") {
-        return Response.json([{ stream_id: 55, name: "Película Xtream", container_extension: "mp4", category_name: "Acción" }]);
+        return Response.json([{ stream_id: 55, name: "Película Xtream", container_extension: "mp4", category_id: "2" }]);
+      }
+      if (action === "get_vod_categories") {
+        return Response.json([{ category_id: "2", category_name: "Acción" }]);
       }
       if (action === "get_series") {
-        return Response.json([{ series_id: 77, name: "Serie Xtream", cover: "https://image.example.test/serie.jpg", category_name: "Series" }]);
+        return Response.json([{ series_id: 77, name: "Serie Xtream", cover: "https://image.example.test/serie.jpg", category_id: "3" }]);
+      }
+      if (action === "get_series_categories") {
+        return Response.json([{ category_id: "3", category_name: "Series" }]);
       }
       if (action === "get_series_info") {
         return Response.json({
@@ -290,7 +296,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   const playback = await call(env, streamUrl.pathname + streamUrl.search);
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "episode bytes");
-  assert.deepEqual(requestedActions, ["get_vod_streams", "get_series", "get_series_info"]);
+  assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_series_info"]);
 });
 
 test("does not save a playlist that contains no usable stream links", async t => {
