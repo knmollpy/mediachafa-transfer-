@@ -53,3 +53,6 @@ Un error HTTP 401/403 significa que el proveedor no autorizó la descarga. Revis
 ## Privacidad y permisos
 
 Solo la cuenta propietaria puede añadir, editar o eliminar las fuentes. El catálogo público contiene títulos, categorías, logos y URLs de reproducción proxy con tokens cifrados temporales; no devuelve el enlace M3U original ni sus credenciales. No compartas capturas que muestren URLs privadas completas.
+## Configuración de autenticación del Worker
+
+El binding `SUPABASE_URL` debe apuntar al mismo proyecto Supabase que utiliza MediaChafa y `SUPABASE_PUBLISHABLE_KEY` debe coincidir exactamente con la clave pública `SUPABASE_KEY` del frontend. Si estas claves pertenecen a proyectos distintos o no coinciden, la sesión puede funcionar en la sección Cuentas y fallar únicamente en la administración M3U con un error 401. El binding `OWNER_USER_ID` debe contener el UUID del usuario propietario de ese mismo proyecto; no debe reemplazarse por el nombre visible.
