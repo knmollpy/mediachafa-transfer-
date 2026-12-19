@@ -261,7 +261,7 @@ export default {
       u.searchParams.set("username",credentials.username);
       u.searchParams.set("password",credentials.password);
       u.searchParams.delete("type");u.searchParams.delete("output");
-      u.searchParams.set("action",action);
+      if(action)u.searchParams.set("action",action);else u.searchParams.delete("action");
       for(const [key,value] of Object.entries(extra))u.searchParams.set(key,String(value));
       return {url:u,credentials};
     };
@@ -885,6 +885,24 @@ export default {
         }
         return json({items,kind,offset,nextOffset:offset+selected.length,totalCount:data.length,done:offset+selected.length>=data.length});
       }catch(e){return json({error:safeDiagnostic(e&&e.message||"No se pudo leer el catálogo Xtream.")},Number(e&&e.status)||502);}
+    }
+    if(reqUrl.pathname==="/catalog/xtream/status"&&request.method==="GET"){
+      try{
+        const c=await config(),sourceId=String(reqUrl.searchParams.get("sourceId")||"");
+        const source=c.sources.find(item=>item.id===sourceId);
+        if(!source)return json({error:"No se encontró el servidor M3U solicitado."},404);
+        const data=await xtreamJson(source,"");
+        const user=data&&data.user_info||{},server=data&&data.server_info||{};
+        const expiration=Number(user.exp_date||0);
+        return json({
+          authenticated:Number(user.auth)===1,
+          status:String(user.status||""),
+          expiration:expiration>0?new Date(expiration*1000).toISOString():null,
+          activeConnections:Number(user.active_cons||0),
+          maxConnections:Number(user.max_connections||0),
+          serverTime:String(server.time_now||"")
+        });
+      }catch(e){return json({error:safeDiagnostic(e&&e.message||"No se pudo consultar el estado Xtream.")},502);}
     }
     if(reqUrl.pathname==="/catalog/xtream/detail"&&request.method==="GET"){
       try{
