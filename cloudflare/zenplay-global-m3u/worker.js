@@ -662,11 +662,12 @@ export default {
 
     const requestStream=async(target,incoming,basic,streamHeaders={})=>{
       let current=parseUrl(target,true),auth=basic;
-      const hasExplicitUserAgent=Boolean(String(streamHeaders.userAgent||"").trim());
-      const userAgents=hasExplicitUserAgent
-        ?[String(streamHeaders.userAgent).trim()]
-        :["ZenPlay/1.0","VLC/3.0.21 LibVLC/3.0.21",
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"];
+      const explicitUserAgent=String(streamHeaders.userAgent||"").trim();
+      const userAgents=Array.from(new Set([
+        ...(explicitUserAgent?[explicitUserAgent]:["ZenPlay/1.0"]),
+        "VLC/3.0.21 LibVLC/3.0.21",
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+      ]));
       for(let n=0;n<8;n++){
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
@@ -676,7 +677,7 @@ export default {
           const accept=incoming.headers.get("Accept");if(accept)headers.set("Accept",accept);
           if(auth)headers.set("Authorization",auth);
           r=await fetch(current,{method:incoming.method==="HEAD"?"HEAD":"GET",headers,redirect:"manual",signal:AbortSignal.timeout(60000)});
-          if(r.status===403&&!hasExplicitUserAgent&&agentIndex<userAgents.length-1){
+          if(r.status===403&&agentIndex<userAgents.length-1){
             try{await r.body?.cancel();}catch{}
             continue;
           }
