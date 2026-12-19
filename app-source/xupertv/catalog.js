@@ -1477,7 +1477,9 @@
   }
 
   function renderGlobalM3UCatalogPanel() {
-    const total=state.m3uMovies.length+state.m3uSeries.length+state.m3uLive.length;
+    const uniqueCount=items=>new Set((items||[]).map(item=>norm(item&&item.title)).filter(Boolean)).size;
+    const movieCount=uniqueCount(state.m3uMovies),seriesCount=uniqueCount(state.m3uSeries),liveCount=uniqueCount(state.m3uLive);
+    const total=movieCount+seriesCount+liveCount;
     const fmt=value=>Number(value||0).toLocaleString("es-AR");
     const labels={idle:"SIN ACTUALIZAR",loading:"CARGANDO",ready:"ACTUALIZADO",partial:"CARGA PARCIAL",empty:"SIN CONTENIDO",error:"ERROR DE CARGA"};
     const status=labels[state.globalM3UStatus]||labels.idle;
@@ -1505,9 +1507,9 @@
       '<button type="button" class="xcat-secondary" data-global-m3u-refresh '+(state.globalM3UPlaylistBusy?"disabled":"")+'>'+buttonText+'</button></div></header>'+
       '<div class="xcat-m3u-catalog-metrics">'+
         '<div><strong>'+fmt(total)+'</strong><small>Contenidos totales</small></div>'+
-        '<div><strong>'+fmt(state.m3uMovies.length)+'</strong><small>Películas</small></div>'+
-        '<div><strong>'+fmt(state.m3uSeries.length)+'</strong><small>Series / anime</small></div>'+
-        '<div><strong>'+fmt(state.m3uLive.length)+'</strong><small>Canales en vivo</small></div>'+
+        '<div><strong>'+fmt(movieCount)+'</strong><small>Películas</small></div>'+
+        '<div><strong>'+fmt(seriesCount)+'</strong><small>Series / anime</small></div>'+
+        '<div><strong>'+fmt(liveCount)+'</strong><small>Canales en vivo</small></div>'+
         '<div><strong>'+fmt(state.globalM3URawCount)+'</strong><small>Entradas de listas</small></div>'+
         '<div><strong>'+fmt(sourceCount)+'</strong><small>Servidores</small></div>'+
       '</div>'+
@@ -1738,7 +1740,7 @@
       const total=movies.length+series.length+live.length;
       state.globalM3UStatus=failed.length?(total?"partial":"error"):(total?"ready":"empty");
       state.globalM3UStatusMessage=total
-        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+movies.length+" películas, "+series.length+" series y "+live.length+" canales.")
+        ?(fmtM3UTotal(total)+" contenidos únicos listos: "+fmtM3UTotal(uniqueCount(movies))+" películas, "+fmtM3UTotal(uniqueCount(series))+" series y "+fmtM3UTotal(uniqueCount(live))+" canales.")
         :(state.globalM3USources.length?"La lista se pudo consultar, pero no se encontró ningún contenido válido. Revisá el detalle por servidor.":"No hay servidores M3U guardados todavía.");
       if(partial&&state.globalM3UStatus==="ready")state.globalM3UStatus="partial";
       updateChannelRail();renderContentOnly();
