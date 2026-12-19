@@ -61,13 +61,75 @@ export default {
       return {sources:[],updatedAt:null};
     };
     const persist=async(c)=>{c.updatedAt=new Date().toISOString();await kv.put(configKey,JSON.stringify(c));return c;};
+    const retryableM3UStatus=status=>status===408||status===425||status===429||(status>=500&&status<=599);
+    const retryAfterMs=response=>{
+      const value=response.headers.get("Retry-After");
+      if(!value)return null;
+      const seconds=Number(value);
+      if(Number.isFinite(seconds)&&value.trim()!=="")return Math.max(0,Math.min(5000,seconds*1000));
+      const date=Date.parse(value);
+      return Number.isFinite(date)?Math.max(0,Math.min(5000,date-Date.now())):null;
+    };
+    const waitM3U=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+    const m3UHttpError=(status,attempts,retryAfter)=>{
+      let reason="El proveedor respondió HTTP "+status+" al descargar la M3U.";
+      if(status===401||status===403)reason+=" El proveedor no autorizó la descarga; revisá el acceso y que el enlace completo siga vigente.";
+      else if(status===404)reason+=" No se encontró el archivo o endpoint M3U indicado.";
+      else if(status===429)reason+=" El proveedor está limitando las solicitudes.";
+      else if(status===503)reason+=" Su servidor está temporalmente no disponible, saturado o en mantenimiento.";
+      else if(status===502||status===504)reason+=" Hubo un problema temporal entre el proveedor y su servidor de contenido.";
+      else if(status>=500)reason+=" Es un problema del servidor del proveedor, no un error del formato M3U.";
+      if(retryableM3UStatus(status)){
+        reason+=" ZenPlay reintentó "+attempts+" veces";
+        if(retryAfter!==null)reason+="; el proveedor indicó esperar aproximadamente "+Math.ceil(retryAfter/1000)+" segundo(s)";
+        reason+=". La fuente queda conservada y se puede volver a consultar al actualizar el catálogo.";
+      }
+      const error=new Error(reason);
+      error.status=status;
+      error.retryable=retryableM3UStatus(status);
+      error.attempts=attempts;
+      return error;
+    };
+    const fetchM3UResponse=async url=>{
+      let lastNetworkError=null;
+      for(let attempt=1;attempt<=3;attempt++){
+        let response;
+        try{
+          response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:{
+            "User-Agent":"ZenPlay/1.0",
+            "Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,application/x-mpegurl,text/plain,*/*"
+          }});
+        }catch(error){
+          lastNetworkError=error;
+          if(attempt<3){
+            await waitM3U(attempt===1?800:1800);
+            continue;
+          }
+          const failure=new Error("No se pudo conectar con el proveedor después de 3 intentos. Puede estar fuera de servicio, bloquear la conexión o no responder a tiempo.");
+          failure.retryable=true;
+          failure.networkError=String(error&&error.name||"NetworkError");
+          failure.attempts=attempt;
+          throw failure;
+        }
+        if(response.ok||[301,302,303,307,308].includes(response.status))return response;
+        const retryable=retryableM3UStatus(response.status);
+        const retryAfter=retryAfterMs(response);
+        if(retryable&&attempt<3){
+          try{await response.body?.cancel();}catch{}
+          await waitM3U(retryAfter===null?(attempt===1?800:1800):retryAfter);
+          continue;
+        }
+        throw m3UHttpError(response.status,attempt,retryAfter);
+      }
+      const failure=new Error("No se pudo conectar con el proveedor después de varios intentos.");
+      failure.retryable=true;
+      failure.cause=lastNetworkError;
+      throw failure;
+    };
     const getM3U=async(raw)=>{
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
-        const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:{
-          "User-Agent":"ZenPlay/1.0",
-          "Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,application/x-mpegurl,text/plain,*/*"
-        }});
+        const r=await fetchM3UResponse(u);
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");
           if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
@@ -76,7 +138,7 @@ export default {
           u=parseUrl(new URL(loc,u).href);
           continue;
         }
-        if(!r.ok)throw Error("El proveedor respondió HTTP "+r.status+" al descargar la M3U.");
+        if(!r.ok)throw m3UHttpError(r.status,1,null);
         const len=Number(r.headers.get("Content-Length")||0);
         if(len>33554432)throw Error("La lista supera 32 MB.");
         const bytes=new Uint8Array(await r.arrayBuffer());
@@ -248,7 +310,9 @@ export default {
             return {safe,stat:{sourceId:source.id,sourceLabel:source.label,status:warning?"partial":"ok",entryCount:Math.max(parsed.totalEntries,parsed.streamLines),streamLines:parsed.streamLines,usableCount:safe.length,skippedCount:parsed.skipped,counts,warning,error:"",durationMs:Date.now()-started}};
           }catch(e){
             const message=safeDiagnostic(e&&e.message);
-            return {safe:[],stat:{sourceId:source.id,sourceLabel:source.label,status:"error",entryCount:0,streamLines:0,usableCount:0,skippedCount:0,counts:{movie:0,series:0,live:0},warning:"",error:message,durationMs:Date.now()-started},error:{sourceId:source.id,sourceLabel:source.label,message}};
+            const retryable=Boolean(e&&e.retryable);
+            const errorCode=Number(e&&e.status||0)||null;
+            return {safe:[],stat:{sourceId:source.id,sourceLabel:source.label,status:retryable?"retry":"error",errorCode,retryable,attempts:Number(e&&e.attempts||0),entryCount:0,streamLines:0,usableCount:0,skippedCount:0,counts:{movie:0,series:0,live:0},warning:"",error:message,durationMs:Date.now()-started},error:{sourceId:source.id,sourceLabel:source.label,code:errorCode,retryable,message}};
           }
         }));
         for(const result of batch){
@@ -354,30 +418,38 @@ export default {
       const input=await request.json().catch(()=>({})),label=String(input.label||"").trim().slice(0,80),raw=String(input.url||"").trim();
       if(!label)return json({error:"Escribí un nombre para identificar el servidor."},400);
       if(!raw||raw.length>4096)return json({error:"Pegá un enlace M3U válido."},400);
-      let u,validation;
+      let u,validation,pending=false;
       try{
         u=parseUrl(raw).href;
         validation=await validateM3U(u,{id:"preview",label});
-      }catch(e){return json({error:e.message||"No se pudo validar la lista."},400);}
+      }catch(e){
+        if(!e||!e.retryable)return json({error:e&&e.message||"No se pudo validar la lista."},400);
+        pending=true;
+        validation={usableCount:0,entryCount:0,streamLines:0,skippedCount:0,counts:{movie:0,series:0,live:0},retryable:true,error:safeDiagnostic(e.message)};
+      }
       const c=await config(),s={id:crypto.randomUUID(),label,url:u,updatedAt:new Date().toISOString()};
       c.sources.push(s);await persist(c);
-      return json({ok:true,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},total:c.sources.length,validation});
+      return json({ok:true,pending,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},total:c.sources.length,validation},pending?202:200);
     }
     const match=reqUrl.pathname.match(/^\/sources\/([^/]+)$/);
     if(match&&request.method==="PUT"){
       const c=await config(),s=c.sources.find(x=>x.id===decodeURIComponent(match[1]));if(!s)return json({error:"No se encontró esa lista."},404);
       const input=await request.json().catch(()=>({})),label=input.label===undefined?s.label:String(input.label||"").trim().slice(0,80);
       if(!label)return json({error:"El nombre del servidor no puede quedar vacío."},400);
-      let validation=null;
+      let validation=null,pending=false;
       if(input.url!==undefined){
+        const nextUrl=parseUrl(String(input.url).trim()).href;
         try{
-          const nextUrl=parseUrl(String(input.url).trim()).href;
           validation=await validateM3U(nextUrl,{id:s.id,label});
           s.url=nextUrl;
-        }catch(e){return json({error:e.message||"No se pudo validar la lista."},400);}
+        }catch(e){
+          if(!e||!e.retryable)return json({error:e&&e.message||"No se pudo validar la lista."},400);
+          s.url=nextUrl;pending=true;
+          validation={usableCount:0,entryCount:0,streamLines:0,skippedCount:0,counts:{movie:0,series:0,live:0},retryable:true,error:safeDiagnostic(e.message)};
+        }
       }
       s.label=label;s.updatedAt=new Date().toISOString();await persist(c);
-      return json({ok:true,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},validation});
+      return json({ok:true,pending,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},validation},pending?202:200);
     }
     if(match&&request.method==="DELETE"){
       const c=await config(),before=c.sources.length;c.sources=c.sources.filter(x=>x.id!==decodeURIComponent(match[1]));
