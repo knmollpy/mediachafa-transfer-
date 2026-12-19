@@ -5224,3 +5224,83 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
   #xupertv-root .xcat-global-m3u-actions{align-items:stretch;flex-direction:column}
   #xupertv-root .xcat-global-m3u-actions button{width:100%;min-height:40px}
 }
+
+
+/* Multi-source M3U management and contextual server picker */
+.xcat-global-m3u-manager .xcat-m3u-add-form{
+  display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin-top:18px;
+  padding:15px;border:1px solid rgba(82,164,226,.2);border-radius:14px;
+  background:linear-gradient(145deg,rgba(15,42,73,.72),rgba(7,20,39,.72));
+}
+.xcat-global-m3u-manager .xcat-m3u-add-form label,
+.xcat-m3u-source-row label{
+  display:grid;gap:6px;color:#9eb8d4;font-size:11px;font-weight:700;letter-spacing:.02em;
+}
+.xcat-global-m3u-manager .xcat-m3u-add-form input,
+.xcat-global-m3u-manager .xcat-m3u-add-form textarea,
+.xcat-m3u-source-row input,
+.xcat-m3u-source-row textarea{
+  width:100%;min-width:0;border:1px solid rgba(111,167,216,.25);border-radius:9px;
+  padding:10px 12px;background:#061326;color:#eaf4ff;font:500 12px/1.5 inherit;
+  outline:none;resize:vertical;
+}
+.xcat-global-m3u-manager .xcat-m3u-add-form input:focus,
+.xcat-global-m3u-manager .xcat-m3u-add-form textarea:focus,
+.xcat-m3u-source-row input:focus,
+.xcat-m3u-source-row textarea:focus{border-color:#35aaf2;box-shadow:0 0 0 3px rgba(53,170,242,.11)}
+.xcat-m3u-source-list{display:grid;gap:12px;margin-top:18px}
+.xcat-m3u-list-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#eaf4ff;font-size:13px}
+.xcat-m3u-list-heading span{color:#8fa9c6;font-size:11px}
+.xcat-m3u-source-row{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;
+  padding:14px;border:1px solid rgba(105,166,218,.18);border-radius:13px;
+  background:rgba(5,17,34,.65);
+}
+.xcat-m3u-source-title{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.xcat-m3u-source-title strong{color:#edf7ff;font-size:13px}
+.xcat-m3u-source-title small{color:#85a2c1;font-size:10px;text-align:right}
+.xcat-m3u-source-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.xcat-m3u-source-actions button{min-height:36px}
+.xcat-global-m3u-manager .xcat-global-m3u-note{line-height:1.6}
+.xcat-m3u-server-overlay{
+  position:fixed;inset:0;z-index:100500;display:grid;place-items:center;
+  padding:18px;background:rgba(2,8,18,.82);backdrop-filter:blur(10px);
+}
+.xcat-m3u-server-dialog{
+  position:relative;width:min(480px,100%);max-height:min(82vh,720px);overflow:auto;
+  padding:25px;border:1px solid rgba(69,176,245,.35);border-radius:20px;
+  background:radial-gradient(ellipse at 90% 0%,rgba(0,151,255,.16),transparent 44%),linear-gradient(160deg,#0d203b,#071225 72%);
+  box-shadow:0 24px 90px rgba(0,0,0,.6);color:#eaf4ff;
+}
+.xcat-m3u-server-dialog h3{margin:8px 35px 7px 0;font-size:20px;line-height:1.25;letter-spacing:-.4px}
+.xcat-m3u-server-dialog>p{margin:0 0 18px;color:#91abc8;font-size:12px}
+.xcat-m3u-server-close{
+  position:absolute;right:14px;top:12px;width:34px;height:34px;border:1px solid rgba(137,185,224,.2);
+  border-radius:10px;background:rgba(10,29,52,.75);color:#dff3ff;font-size:23px;cursor:pointer;
+}
+.xcat-m3u-server-options{display:grid;gap:9px}
+.xcat-m3u-server-option{
+  display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:12px;
+  border:1px solid rgba(98,162,213,.22);border-radius:12px;text-align:left;
+  background:rgba(11,33,58,.82);color:#eaf4ff;cursor:pointer;transition:border-color .16s,background .16s,transform .16s;
+}
+.xcat-m3u-server-option:hover,.xcat-m3u-server-option:focus-visible{
+  border-color:rgba(53,183,255,.75);background:rgba(14,58,91,.8);transform:translateY(-1px);outline:none;
+}
+.xcat-m3u-server-icon{
+  width:34px;height:34px;display:grid;place-items:center;flex:0 0 34px;
+  border:1px solid rgba(55,178,255,.32);border-radius:10px;background:rgba(0,137,229,.13);color:#6dccff;
+}
+.xcat-m3u-server-option>span:nth-child(2){display:grid;gap:4px;min-width:0;flex:1}
+.xcat-m3u-server-option strong{font-size:12px}
+.xcat-m3u-server-option small{font-size:10px;color:#8da8c4}
+.xcat-m3u-server-arrow{font-size:22px;color:#76cfff}
+@media(max-width:640px){
+  .xcat-m3u-source-row{grid-template-columns:minmax(0,1fr)}
+  .xcat-m3u-source-title{align-items:flex-start;flex-direction:column;gap:5px}
+  .xcat-m3u-source-title small{text-align:left}
+  .xcat-m3u-source-actions{justify-content:stretch}
+  .xcat-m3u-source-actions button{flex:1}
+  .xcat-m3u-server-dialog{padding:21px 17px;border-radius:16px}
+  .xcat-global-m3u-manager .xcat-m3u-add-form{padding:12px}
+}
