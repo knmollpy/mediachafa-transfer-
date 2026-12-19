@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import json
+from functools import lru_cache
+from io import BytesIO
 import math
 import os
 import random
@@ -19,11 +21,13 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+import skia
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "engine"))
 import fx
+import kinetic
 import motion
 import stage
 import tempo
@@ -167,6 +171,52 @@ def ease(t):
 def enter_progress(t, start, duration=.72):
     # Cinetic's motion.sweep gives a quick, continuous attack and a controlled settle.
     return float(motion.sweep(t, [start + duration], [duration])[0])
+
+
+@lru_cache(maxsize=384)
+def vector_text_layer(value, width, height, size, center_x, center_y, fill_rgb):
+    """Shape and cache actual Cinetic/HarfBuzz glyph outlines as a transparent Skia layer."""
+    try:
+        run = kinetic.title(
+            FONT_REGULAR, value, size=size,
+            frame=(width, height), center=(center_x, center_y), margin=.055
+        )
+        left, top, right, bottom = run.ink
+        x0, y0 = math.floor(left), math.floor(top)
+        layer_w = max(1, math.ceil(right) - x0 + 2)
+        layer_h = max(1, math.ceil(bottom) - y0 + 2)
+        surface = skia.Surface(layer_w, layer_h)
+        canvas = surface.getCanvas()
+        canvas.clear(0)
+        canvas.translate(-x0, -y0)
+        r, g, b = fill_rgb
+        paint = skia.Paint(AntiAlias=True, Color=0xFF000000 | (r << 16) | (g << 8) | b)
+        canvas.drawPath(run.path, paint)
+        encoded = surface.makeImageSnapshot().encodeToData(skia.kPNG, 100)
+        if not encoded:
+            return None
+        layer = Image.open(BytesIO(bytes(encoded))).convert("RGBA")
+        layer.load()
+        return (x0, y0, layer)
+    except Exception:
+        return None
+
+
+def draw_vector_line(image, value, center_y, size_px, scale, center_x, fill_rgb, alpha, shift=0):
+    """Place real shaped glyph outlines; keep an optical center while text enters."""
+    size_ref = max(1, round(size_px / scale))
+    cached = vector_text_layer(value, image.width, image.height, size_ref,
+                               round(center_x, 4), round(center_y / image.height, 5),
+                               tuple(fill_rgb))
+    if not cached:
+        return False
+    left, top, original = cached
+    layer = original
+    if alpha < 255:
+        layer = original.copy()
+        layer.putalpha(original.getchannel("A").point(lambda p: p * alpha // 255))
+    image.alpha_composite(layer, (left, top - round(shift)))
+    return True
 
 
 def fit_lines(draw, value, face, max_width, max_lines=3):
@@ -327,15 +377,22 @@ def render_shot(project, scene, scene_index, local_t, width, height):
     body_font = font(body_size, False)
     def center_text(value, y, face, fill, max_width, line_gap=1.13, max_lines=2, stroke=0):
         lines = fit_lines(d, value, face, max_width, max_lines=max_lines)
-        total_h = sum(d.textbbox((0,0), line, font=face)[3] - d.textbbox((0,0), line, font=face)[1] for line in lines)
-        total_h += max(0, len(lines)-1) * (face.size * (line_gap-1))
+        metrics = [d.textbbox((0,0), line, font=face) for line in lines]
+        heights = [box[3] - box[1] for box in metrics]
+        total_h = sum(heights) + max(0, len(lines)-1) * (face.size * (line_gap-1))
         yy = y - total_h/2
-        for line in lines:
-            box = d.textbbox((0,0), line, font=face, stroke_width=stroke)
-            tw, th = box[2]-box[0], box[3]-box[1]
-            d.text((text_cx - tw/2, yy - box[1]), line, font=face, fill=fill,
-                   stroke_width=stroke, stroke_fill=(3, 12, 27, alpha))
-            yy += th * line_gap
+        for line, box, line_height in zip(lines, metrics, heights):
+            line_center = yy + line_height/2
+            fill_rgb = tuple(fill[:3])
+            drawn = draw_vector_line(
+                image, line, line_center, face.size, scale,
+                text_cx/width, fill_rgb, alpha, shift=move
+            )
+            if not drawn:
+                tw = box[2]-box[0]
+                d.text((text_cx - tw/2, yy - box[1]), line, font=face, fill=fill,
+                       stroke_width=stroke, stroke_fill=(3, 12, 27, alpha))
+            yy += line_height * line_gap
     y_top = height*(.35 if is_right else .39) + shift
     d.text((text_cx, y_top - height*.105), scene["kicker"].upper(), font=kicker_font,
            anchor="mm", fill=(*accent, alpha))
