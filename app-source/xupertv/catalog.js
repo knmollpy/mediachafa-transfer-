@@ -1436,9 +1436,9 @@
     {id:"hbomax",name:"HBO Max",file:"hbomax.txt",logo:"https://cdn.simpleicons.org/hbomax/FFFFFF",brand:"HBO MAX"},
     {id:"primevideo",name:"Prime Video",file:"primevideo.txt",logo:"https://cdn.simpleicons.org/primevideo/00A8E1",brand:"prime video"}
   ];
-  async function accountAuthToken() {
+  async function accountAuthToken(forceRefresh) {
     if(typeof window.mediaChafaBetaAuth!=="function")throw new Error("No se pudo comprobar la sesión de MediaChafa.");
-    const session=await window.mediaChafaBetaAuth();
+    const session=await window.mediaChafaBetaAuth(Boolean(forceRefresh));
     if(!session||!session.token||session.anonymous)throw new Error("Iniciá sesión con tu cuenta de MediaChafa para ver Cuentas.");
     return session.token;
   }
@@ -1475,6 +1475,7 @@
       :"ZenPlay está comprobando los permisos de tu cuenta para mostrar las opciones de administración.";
     return '<section class="xcat-global-m3u-card xcat-global-m3u-readonly"><div class="xcat-global-m3u-head"><div><span class="xcat-kicker">FUENTES COMPARTIDAS · ZENPLAY</span><h3>Servidores M3U</h3><p>El catálogo reúne el contenido de las listas compartidas. Cuando un título está en más de un servidor, podés elegir desde cuál reproducirlo.</p></div><span class="xcat-global-m3u-owner">'+permissionLabel+'</span></div>'+
       '<div class="xcat-global-m3u-actions"><span>'+esc(state.globalM3USources.length+" servidores disponibles · "+updated)+'</span><button type="button" class="xcat-secondary" data-global-m3u-refresh '+(state.globalM3UPlaylistBusy?"disabled":"")+'>'+(state.globalM3UPlaylistBusy?"Actualizando…":"↻ Actualizar catálogo")+'</button></div>'+
+      (state.globalM3UError?'<div class="xcat-account-error" role="alert">'+esc(state.globalM3UError)+'</div>':"")+
       '<p class="xcat-global-m3u-note">'+esc(permissionText)+' Al reproducir, solo aparecen las fuentes que contienen ese contenido.</p></section>';
   }
 
@@ -1528,13 +1529,19 @@
 
   async function globalM3URequest(path,options,ownerOnly) {
     const requestOptions=Object.assign({method:"GET",credentials:"omit",cache:"no-store"},options||{});
-    const headers=new Headers(requestOptions.headers||{});
-    if(ownerOnly)headers.set("Authorization","Bearer "+await accountAuthToken());
-    if(requestOptions.body&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
-    requestOptions.headers=headers;
     const endpoint=new URL(GLOBAL_M3U_API,location.origin);
     endpoint.searchParams.set("path",path);
-    const response=await fetch(endpoint.href,requestOptions);
+    const send=async(token)=>{
+      const headers=new Headers(requestOptions.headers||{});
+      if(ownerOnly)headers.set("Authorization","Bearer "+token);
+      if(requestOptions.body&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
+      return fetch(endpoint.href,Object.assign({},requestOptions,{headers}));
+    };
+    let response;
+    if(ownerOnly){
+      response=await send(await accountAuthToken());
+      if(response.status===401)response=await send(await accountAuthToken(true));
+    }else response=await send("");
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
       const error=new Error(data.error||"No se pudo completar la operación con los servidores M3U.");
@@ -1563,8 +1570,10 @@
       if(requestVersion!==globalM3USettingsLoadVersion)return;
       state.globalM3UAdminChecked=true;
       state.globalM3UCanEdit=false;
-      if(error.status===403||error.status===401){
-        state.globalM3UError="";
+      if(error.status===403){
+        state.globalM3UError="La sesión autenticada no coincide con la cuenta propietaria de ZenPlay. Cerrá sesión y volvé a ingresar como nxmollpy.";
+      }else if(error.status===401){
+        state.globalM3UError="No se pudo validar la sesión de MediaChafa con Supabase. Cerrá sesión y volvé a ingresar como nxmollpy.";
       }else{
         state.globalM3UError=error.message||"No se pudo comprobar el permiso para administrar las listas M3U.";
       }
