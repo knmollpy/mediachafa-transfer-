@@ -29,6 +29,7 @@ on:
       - "beta-agent/**"
     paths:
       - "app-source/beta-ai/**"
+      - "app-source/cinetic/**"
       - "app-source/beta.js"
       - "app-source/beta-visual-check.js"
       - "app-source/index.html"
