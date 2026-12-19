@@ -234,7 +234,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
       assert.equal(url.searchParams.get("username"), "testuser");
       assert.equal(url.searchParams.get("password"), "testpass");
       if (action === "get_vod_streams") {
-        return Response.json([{ stream_id: 55, name: "Película Xtream", container_extension: "mp4", category_id: "2" }]);
+        return new Response(JSON.stringify([{ stream_id: 55, name: "Película Xtream", container_extension: "mp4", category_id: "2" }]), { status: 200, headers: { "Content-Type": "application/json", "Set-Cookie": "session=abc123; Path=/; HttpOnly" } });
       }
       if (action === "get_vod_categories") {
         return Response.json([{ category_id: "2", category_name: "Acción" }]);
