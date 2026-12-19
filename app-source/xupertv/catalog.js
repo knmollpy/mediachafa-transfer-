@@ -1648,7 +1648,6 @@
       if(direct)return startM3UServer({url:direct,sourceLabel:item.sourceName||"Servidor M3U",sourceId:"legacy"},item,isLive);
       setStatus("No hay servidores M3U disponibles para este contenido.");return false;
     }
-    if(sources.length===1)return startM3UServer(sources[0],item,isLive);
     state.m3uPendingPlayback={item,isLive,sources};
     const modal='<div class="xcat-m3u-server-overlay" id="xcat-m3u-server-modal" role="dialog" aria-modal="true" aria-labelledby="xcat-m3u-server-title">'+
       '<div class="xcat-m3u-server-dialog"><button type="button" class="xcat-m3u-server-close" data-m3u-server-close aria-label="Cerrar">×</button>'+
