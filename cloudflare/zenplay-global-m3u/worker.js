@@ -195,14 +195,13 @@ export default {
       if(/(?:^|\/)series(?:\/|$)/.test(path))return "series";
       if(/(?:^|\/)movie(?:\/|$)/.test(path))return "movie";
       if(/(?:^|\/)live(?:\/|$)/.test(path))return "live";
-      if(/\.(m3u8?|ts)(?:$|[?#])/.test(path))return "live";
-      if(/\b(series|serie|episodios|temporadas|anime|tv shows)\b/.test(attrs+" "+g)||
-         /\bS\d{1,2}\s*E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b/i.test(String(meta.title||"")))return "series";
-      if(/\.(mp4|mkv|avi|m4v|mov|webm|flv|wmv)(?:$|[?#])/.test(path))return "movie";
-      // Solo nombres de grupo inequívocos. "Cine premium" y "USA Movies"
-      // suelen ser categorías de canales lineales, no bibliotecas VOD.
-      if(/^(?:peliculas?|movies?|films?|vod|video on demand)(?:\s*(?:vod|4k|hd))?$/.test(g)||
+      if(/\bS\d{1,2}\s*E\d{1,3}\b|\b\d{1,2}x\d{1,3}\b/i.test(String(meta.title||"")))return "series";
+      if(/^(?:series?|serie|anime|episodios?|temporadas?|tv shows)$/.test(g)||
+         /\b(series|serie|anime)\b/.test(attrs))return "series";
+      if(/^(?:peliculas?|movies?|films?|vod|video on demand)$/.test(g)||
          /\b(vod|video on demand|peliculas?\s+vod|movies?\s+vod)\b/.test(g+" "+attrs))return "movie";
+      if(/\.(m3u8?|ts)(?:$|[?#])/.test(path))return "live";
+      if(/\.(mp4|mkv|avi|m4v|mov|webm|flv|wmv)(?:$|[?#])/.test(path))return "movie";
       return "live";
     };
     const imageUrl=raw=>{try{const u=parseUrl(raw);for(const p of ["username","password","token","auth","apikey","api_key","key"])u.searchParams.delete(p);return u.href.slice(0,1600);}catch{return "";}};
