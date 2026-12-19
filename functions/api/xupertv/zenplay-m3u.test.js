@@ -59,7 +59,7 @@ test("catalog streams large JSON and preserves encrypted playback parameters", a
 
   const response = await onRequest({ request: makeRequest("/catalog") });
   assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type"), /application\\/json/i);
+  assert.match(response.headers.get("content-type"), /application\/json/i);
   const data = await response.json();
   assert.equal(data.totalCount, count);
   assert.equal(data.items.length, count);
@@ -105,8 +105,8 @@ test("stream proxy forwards token, item index and fingerprint to the Worker", as
 });
 
 test("playlist proxy preserves index and fingerprint when rewriting stream URLs", async t => {
-  const upstream = "#EXTM3U\\n#EXTINF:-1,Canal\\n" +
-    WORKER_ORIGIN + "/stream?token=abc_DEF-9&i=18&h=1z7\\n";
+  const upstream = "#EXTM3U\n#EXTINF:-1,Canal\n" +
+    WORKER_ORIGIN + "/stream?token=abc_DEF-9&i=18&h=1z7\n";
   withFetch(t, async () => new Response(upstream, {
     status: 200,
     headers: { "Content-Type": "application/vnd.apple.mpegurl" }
@@ -115,7 +115,7 @@ test("playlist proxy preserves index and fingerprint when rewriting stream URLs"
   const response = await onRequest({ request: makeRequest("/playlist") });
   assert.equal(response.status, 200);
   const body = await response.text();
-  const rewritten = body.split("\\n").find(line => line.includes(ROUTE));
+  const rewritten = body.split("\n").find(line => line.includes(ROUTE));
   assert.ok(rewritten);
   const parsed = new URL(rewritten);
   assert.equal(parsed.searchParams.get("path"), "/stream");
