@@ -1,0 +1,221 @@
+export default {
+  async fetch(request, env) {
+    const cors = {
+      "Access-Control-Allow-Origin":"*",
+      "Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,HEAD,OPTIONS",
+      "Access-Control-Allow-Headers":"Authorization,Content-Type,Range,apikey",
+      "Access-Control-Expose-Headers":"Content-Length,Content-Range,Accept-Ranges,Content-Type",
+      "Access-Control-Max-Age":"86400"
+    };
+    const json=(data,status=200,headers={})=>new Response(JSON.stringify(data),{
+      status,headers:{...cors,...headers,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}
+    });
+    if(request.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
+    const reqUrl=new URL(request.url),kv=env.GLOBAL_CONFIG;
+    if(!kv)return json({error:"El almacenamiento de ZenPlay no está configurado."},503);
+    const configKey="zenplay-global-m3u:v1",ttl=86400000;
+    const blocked=host=>{
+      const h=String(host||"").toLowerCase().replace(/^\[|\]$/g,"");
+      if(!h||h==="localhost"||h.endsWith(".localhost")||h.endsWith(".local")||h.endsWith(".lan")||h.endsWith(".internal")||h==="::1"||h==="::"||h==="0.0.0.0")return true;
+      if(h.includes(":"))return /^(fc|fd|fe80:)/.test(h);
+      const p=h.split(".");
+      if(p.length===4&&p.every(x=>/^\d{1,3}$/.test(x)&&+x<=255)){
+        const [a,b]=p.map(Number);
+        return a===0||a===10||a===127||a>=224||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127);
+      }
+      return false;
+    };
+    const parseUrl=(raw,allowAuth=false)=>{
+      let u;try{u=new URL(String(raw||""));}catch{throw Error("El enlace no es válido.");}
+      if(!["http:","https:"].includes(u.protocol)||u.hash||blocked(u.hostname)||(!allowAuth&&(u.username||u.password)))throw Error("El servidor indicado no está permitido.");
+      return u;
+    };
+    const secret=String(env.M3U_STREAM_SECRET||"");
+    const key=async()=>{
+      if(!/^[a-f0-9]{64}$/i.test(secret))throw Error("Falta configurar el cifrado seguro del reproductor.");
+      const bytes=new Uint8Array(32);for(let i=0;i<32;i++)bytes[i]=parseInt(secret.slice(i*2,i*2+2),16);
+      return crypto.subtle.importKey("raw",bytes,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+    };
+    const b64url=bytes=>{let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
+    const un64=s=>{const x=String(s||"").replace(/-/g,"+").replace(/_/g,"/");const b=atob(x+"===".slice((x.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));};
+    const seal=async(k,source,target,exp,basicAuth="")=>{
+      const iv=crypto.getRandomValues(new Uint8Array(12));
+      const plain=new TextEncoder().encode(JSON.stringify({sid:source.id,ver:source.updatedAt,url:target,exp,auth:basicAuth}));
+      const enc=new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode("zenplay-m3u-v1")},k,plain));
+      const all=new Uint8Array(iv.length+enc.length);all.set(iv);all.set(enc,iv.length);return b64url(all);
+    };
+    const unseal=async(k,token)=>{
+      const all=un64(token);if(all.length<29||all.length>16000)throw Error("Enlace de reproducción inválido.");
+      const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:all.slice(0,12),additionalData:new TextEncoder().encode("zenplay-m3u-v1")},k,all.slice(12));
+      const p=JSON.parse(new TextDecoder().decode(plain));
+      if(!p.sid||!p.url||Number(p.exp)<Date.now())throw Error("El enlace de reproducción venció. Actualizá el catálogo.");
+      return p;
+    };
+    const config=async()=>{
+      const old=await kv.get(configKey,"json");
+      if(old&&Array.isArray(old.sources))return {sources:old.sources.filter(s=>s&&s.id&&s.label&&s.url),updatedAt:old.updatedAt||null};
+      if(old&&typeof old.url==="string"&&old.url){
+        const migrated={sources:[{id:crypto.randomUUID(),label:"Lista M3U principal",url:old.url,updatedAt:old.updatedAt||new Date().toISOString()}],updatedAt:old.updatedAt||new Date().toISOString()};
+        await kv.put(configKey,JSON.stringify(migrated));return migrated;
+      }
+      return {sources:[],updatedAt:null};
+    };
+    const persist=async(c)=>{c.updatedAt=new Date().toISOString();await kv.put(configKey,JSON.stringify(c));return c;};
+    const getM3U=async(raw)=>{
+      let u=parseUrl(raw),origin=u.origin;
+      for(let n=0;n<4;n++){
+        const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(25000),headers:{Accept:"audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain,*/*"}});
+        if([301,302,303,307,308].includes(r.status)){
+          const loc=r.headers.get("Location");if(!loc)throw Error("Redirección incompleta.");
+          const next=parseUrl(new URL(loc,u).href);if(next.origin!==origin)throw Error("El proveedor redirigió a otro servidor; bloqueado por seguridad.");u=next;continue;
+        }
+        if(!r.ok)throw Error("El proveedor respondió HTTP "+r.status+".");
+        const len=Number(r.headers.get("Content-Length")||0);if(len>33554432)throw Error("La lista supera 32 MB.");
+        const bytes=await r.arrayBuffer();if(bytes.byteLength>33554432)throw Error("La lista supera 32 MB.");
+        const body=new TextDecoder().decode(bytes).replace(/^\uFEFF/,"");if(!/^\s*#EXTM3U/i.test(body))throw Error("El enlace no devolvió una lista M3U válida.");
+        return {body,base:new URL(".",u).href};
+      }
+      throw Error("Demasiadas redirecciones del proveedor.");
+    };
+    const attr=(s,n)=>{const q=s.match(new RegExp(n+'="([^"]*)"',"i"));if(q)return q[1];const b=s.match(new RegExp(n+"=([^,\\s]+)","i"));return b?b[1]:"";};
+    const classify=(group,target)=>{
+      const x=(group+" "+target).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+      if(/series|serie|anime|episodio|temporada/.test(x)||/\/series\//.test(x))return "series";
+      if(/movie|movies|pelicula|peliculas|cine|film|vod|\/movie\//.test(x)||/\.(mp4|mkv|avi|m4v|mov|webm)(?:$|\?)/.test(x))return "movie";
+      return "live";
+    };
+    const imageUrl=raw=>{try{const u=parseUrl(raw);for(const p of ["username","password","token","auth","apikey","api_key","key"])u.searchParams.delete(p);return u.href.slice(0,1600);}catch{return "";}};
+    const sourceEntries=(body,source,base)=>{
+      let info="";const out=[];
+      for(const raw of body.split(/\r?\n/)){
+        const line=raw.trim();if(!line)continue;
+        if(/^#EXTINF:/i.test(line)){info=line;continue;}
+        if(line.startsWith("#")||!info)continue;
+        try{
+          const u=parseUrl(new URL(line,base).href,true);
+          let basic="";
+          if(u.username||u.password){
+            const user=decodeURIComponent(u.username),pass=decodeURIComponent(u.password);
+            basic="Basic "+btoa(unescape(encodeURIComponent(user+":"+pass)));
+            u.username="";u.password="";
+          }
+          const comma=info.indexOf(","),title=(comma>=0?info.slice(comma+1):"").trim().slice(0,200)||"Contenido";
+          const group=attr(info,"group-title").slice(0,120)||"Sin categoría";
+          out.push({id:source.id+":"+out.length,sourceId:source.id,sourceLabel:source.label,title,group,tvgId:attr(info,"tvg-id").slice(0,160),logo:imageUrl(attr(info,"tvg-logo")),type:classify(group,u.href),url:u.href,basic});
+        }catch{}
+        info="";
+      }
+      return out;
+    };
+    const proxyUrl=async(k,source,target,exp,origin,basic="")=>origin+"/stream?token="+encodeURIComponent(await seal(k,source,target,exp,basic));
+    const buildCatalog=async(c,origin)=>{
+      const k=await key(),exp=Date.now()+ttl,items=[],errors=[];
+      for(let i=0;i<c.sources.length;i+=4){
+        const batch=await Promise.all(c.sources.slice(i,i+4).map(async source=>{
+          try{
+            const m=await getM3U(source.url),entries=sourceEntries(m.body,source,m.base),safe=[];
+            for(const e of entries)safe.push({id:e.id,sourceId:e.sourceId,sourceLabel:e.sourceLabel,title:e.title,group:e.group,tvgId:e.tvgId,logo:e.logo,type:e.type,streamUrl:await proxyUrl(k,source,e.url,exp,origin,e.basic)});
+            return {safe};
+          }catch(e){return {safe:[],error:{sourceId:source.id,sourceLabel:source.label,message:e.message||"No se pudo leer la lista."}};}
+        }));
+        for(const b of batch){items.push(...b.safe);if(b.error)errors.push(b.error);}
+      }
+      return {updatedAt:c.updatedAt,sources:c.sources.map(s=>({id:s.id,label:s.label,updatedAt:s.updatedAt})),items,errors};
+    };
+    const requestStream=async(target,incoming,basic)=>{
+      let current=parseUrl(target,true),auth=basic;
+      for(let n=0;n<6;n++){
+        const headers=new Headers({ "User-Agent":"ZenPlay/1.0" });
+        const range=incoming.headers.get("Range");if(range)headers.set("Range",range);
+        const accept=incoming.headers.get("Accept");if(accept)headers.set("Accept",accept);
+        if(auth)headers.set("Authorization",auth);
+        const r=await fetch(current,{method:incoming.method==="HEAD"?"HEAD":"GET",headers,redirect:"manual",signal:AbortSignal.timeout(60000)});
+        if([301,302,303,307,308].includes(r.status)){
+          const loc=r.headers.get("Location");if(!loc)throw Error("Redirección de video incompleta.");
+          const next=parseUrl(new URL(loc,current).href,true);if(next.origin!==current.origin)auth="";current=next;continue;
+        }
+        return {r,url:current.href};
+      }
+      throw Error("Demasiadas redirecciones del servidor.");
+    };
+    const rewriteHls=async(body,base,source,k,exp,origin)=>{
+      const proxy=async(raw)=>{
+        try{const u=parseUrl(new URL(raw.trim(),base).href,true);let basic="";if(u.username||u.password){basic="Basic "+btoa(unescape(encodeURIComponent(decodeURIComponent(u.username)+":"+decodeURIComponent(u.password))));u.username="";u.password="";}return await proxyUrl(k,source,u.href,exp,origin,basic);}
+        catch{return "";}
+      };
+      let output=body;
+      const attrs=Array.from(output.matchAll(/URI=(["'])(.*?)\1/gi));
+      for(let i=attrs.length-1;i>=0;i--){const m=attrs[i],replacement=await proxy(m[2]);output=output.slice(0,m.index)+"URI="+m[1]+replacement+m[1]+output.slice(m.index+m[0].length);}
+      const lines=[];for(const line of output.split(/\r?\n/)){const t=line.trim();lines.push(t&&!t.startsWith("#")?await proxy(t):line);}
+      return lines.join("\n");
+    };
+
+    if(reqUrl.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"zenplay-global-m3u",mode:"multi-source-secure"});
+    if(reqUrl.pathname==="/catalog"&&request.method==="GET"){
+      try{return json(await buildCatalog(await config(),reqUrl.origin),200,{"Cache-Control":"public, max-age=30"});}
+      catch(e){return json({error:e.message||"No se pudo cargar el catálogo M3U."},502);}
+    }
+    if(reqUrl.pathname==="/playlist"&&request.method==="GET"){
+      try{
+        const c=await buildCatalog(await config(),reqUrl.origin),lines=["#EXTM3U"];
+        for(const x of c.items){lines.push('#EXTINF:-1 group-title="'+String(x.group).replace(/"/g,"")+'",'+String(x.title).replace(/[\r\n]/g," "));lines.push(x.streamUrl);}
+        return new Response(lines.join("\n"),{headers:{...cors,"Content-Type":"application/vnd.apple.mpegurl; charset=utf-8","Cache-Control":"public, max-age=30"}});
+      }catch(e){return json({error:e.message||"No se pudo generar la lista."},502);}
+    }
+    if(reqUrl.pathname==="/stream"&&(request.method==="GET"||request.method==="HEAD")){
+      try{
+        const k=await key(),p=await unseal(k,reqUrl.searchParams.get("token")),c=await config(),source=c.sources.find(s=>s.id===p.sid);
+        if(!source||source.updatedAt!==p.ver)return json({error:"Esta fuente cambió o fue eliminada. Actualizá el catálogo."},410);
+        const {r,url:finalUrl}=await requestStream(p.url,request,p.auth||"");
+        if(!r.ok&&r.status!==206)return json({error:"El proveedor respondió HTTP "+r.status+"."},r.status);
+        const ct=r.headers.get("Content-Type")||"";
+        if(request.method!=="HEAD"&&(/mpegurl/i.test(ct)||/\.m3u8?$/i.test(new URL(finalUrl).pathname))){
+          const body=await r.text();if(body.length>4194304)return json({error:"La lista HLS supera 4 MB."},502);
+          if(/^\s*#EXTM3U/i.test(body))return new Response(await rewriteHls(body,finalUrl,source,k,p.exp,reqUrl.origin),{status:r.status,headers:{...cors,"Content-Type":"application/vnd.apple.mpegurl; charset=utf-8","Cache-Control":"no-store"}});
+        }
+        const h=new Headers(cors);for(const n of ["Content-Type","Content-Length","Content-Range","Accept-Ranges","Last-Modified","ETag"]){const v=r.headers.get(n);if(v)h.set(n,v);}h.set("Cache-Control","no-store");
+        return new Response(request.method==="HEAD"?null:r.body,{status:r.status,headers:h});
+      }catch(e){return json({error:e.message||"No se pudo reproducir desde este servidor."},502);}
+    }
+    const adminRoute=reqUrl.pathname==="/"||reqUrl.pathname==="/sources"||/^\/sources\/[^/]+$/.test(reqUrl.pathname);
+    if(adminRoute){
+      const auth=request.headers.get("Authorization")||"";
+      if(!auth.startsWith("Bearer "))return json({error:"Iniciá sesión con la cuenta propietaria para administrar las M3U."},401);
+      try{
+        const res=await fetch(env.SUPABASE_URL+"/auth/v1/user",{headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:auth},signal:AbortSignal.timeout(12000)});
+        if(!res.ok)return json({error:"La sesión venció. Volvé a iniciar sesión."},401);
+        const user=await res.json();if(!user.id||user.is_anonymous||user.id!==env.OWNER_USER_ID)return json({error:"Solo la cuenta propietaria puede administrar las listas M3U."},403);
+      }catch(e){if(e instanceof Error&&e.message.includes("Solo la cuenta"))return json({error:e.message},403);return json({error:"No se pudo comprobar la sesión."},502);}
+      try{await key();}catch(e){return json({error:e.message},503);}
+    }
+    if((reqUrl.pathname==="/"||reqUrl.pathname==="/sources")&&request.method==="GET"){
+      const c=await config();return json({sources:c.sources.map(s=>({id:s.id,label:s.label,url:s.url,updatedAt:s.updatedAt})),updatedAt:c.updatedAt,canEdit:true});
+    }
+    if(reqUrl.pathname==="/sources"&&request.method==="POST"){
+      const input=await request.json().catch(()=>({})),label=String(input.label||"").trim().slice(0,80),raw=String(input.url||"").trim();
+      if(!label)return json({error:"Escribí un nombre para identificar el servidor."},400);
+      if(!raw||raw.length>4096)return json({error:"Pegá un enlace M3U válido."},400);
+      let u;try{u=parseUrl(raw).href;await getM3U(u);}catch(e){return json({error:e.message||"No se pudo validar la lista."},400);}
+      const c=await config(),s={id:crypto.randomUUID(),label,url:u,updatedAt:new Date().toISOString()};c.sources.push(s);await persist(c);
+      return json({ok:true,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},total:c.sources.length});
+    }
+    const match=reqUrl.pathname.match(/^\/sources\/([^/]+)$/);
+    if(match&&request.method==="PUT"){
+      const c=await config(),s=c.sources.find(x=>x.id===decodeURIComponent(match[1]));if(!s)return json({error:"No se encontró esa lista."},404);
+      const input=await request.json().catch(()=>({})),label=input.label===undefined?s.label:String(input.label||"").trim().slice(0,80);
+      if(!label)return json({error:"El nombre del servidor no puede quedar vacío."},400);
+      if(input.url!==undefined){try{s.url=parseUrl(String(input.url).trim()).href;await getM3U(s.url);}catch(e){return json({error:e.message||"No se pudo validar la lista."},400);}}
+      s.label=label;s.updatedAt=new Date().toISOString();await persist(c);return json({ok:true,source:{id:s.id,label:s.label,updatedAt:s.updatedAt}});
+    }
+    if(match&&request.method==="DELETE"){
+      const c=await config(),before=c.sources.length;c.sources=c.sources.filter(x=>x.id!==decodeURIComponent(match[1]));
+      if(before===c.sources.length)return json({error:"No se encontró esa lista."},404);await persist(c);return json({ok:true,total:c.sources.length});
+    }
+    if(reqUrl.pathname==="/"&&request.method==="PUT"){
+      const input=await request.json().catch(()=>({})),raw=String(input.url||"").trim();if(!raw)return json({error:"Pegá un enlace M3U válido."},400);
+      try{const u=parseUrl(raw).href;await getM3U(u);const c=await config();const first={id:c.sources[0]?.id||crypto.randomUUID(),label:c.sources[0]?.label||"Lista M3U principal",url:u,updatedAt:new Date().toISOString()};c.sources=[first,...c.sources.slice(1)];await persist(c);return json({ok:true,total:c.sources.length});}
+      catch(e){return json({error:e.message||"No se pudo guardar la lista."},400);}
+    }
+    return json({error:"Ruta o método no encontrado."},404);
+  }
+};
