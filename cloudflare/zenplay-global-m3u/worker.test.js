@@ -245,6 +245,12 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
       if (action === "get_series_categories") {
         return Response.json([{ category_id: "3", category_name: "Series" }]);
       }
+      if (action === "get_live_streams") {
+        return Response.json([{ stream_id: 99, name: "Canal Xtream", container_extension: "ts", category_id: "4", direct_source: "https://media.example.test/live-direct.ts" }]);
+      }
+      if (action === "get_live_categories") {
+        return Response.json([{ category_id: "4", category_name: "Noticias" }]);
+      }
       if (action === "get_series_info") {
         return Response.json({
           info: { name: "Serie Xtream", plot: "Ficha de prueba" },
@@ -293,6 +299,13 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   assert.equal(series.items[0].providerType, "global-xtream-series");
   assert.equal(series.items[0].seriesId, "77");
 
+  const liveResponse = await call(env, "/catalog/xtream/page?sourceId=" + sourceId + "&kind=live&offset=0&limit=10");
+  assert.equal(liveResponse.status, 200);
+  const live = await liveResponse.json();
+  assert.equal(live.items[0].providerType, "global-xtream-live");
+  assert.equal(live.items[0].type, "live");
+  assert.equal(live.items[0].directSourceAvailable, true);
+
   const detailResponse = await call(env, "/catalog/xtream/detail?sourceId=" + sourceId + "&seriesId=77");
   assert.equal(detailResponse.status, 200);
   const detail = await detailResponse.json();
@@ -309,7 +322,7 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   const playback = await call(env, streamUrl.pathname + streamUrl.search, { headers: { Accept: "text/html,application/xhtml+xml" } });
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "episode bytes");
-  assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_series_info", null]);
+  assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_live_streams", "get_live_categories", "get_series_info", null]);
 });
 
 test("does not save a playlist that contains no usable stream links", async t => {
