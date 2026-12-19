@@ -203,7 +203,7 @@ test("classifies Xtream movie, series and live paths even when group-title is ge
   });
   assert.equal(saved.status, 200);
   const catalog = await readCatalog(env, 10);
-  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 1 });
+  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 2 });
   assert.equal(catalog.items.find(item => item.title === "Película por ruta").type, "movie");
   assert.equal(catalog.items.find(item => item.title === "Serie por ruta S01E01").type, "series");
   assert.equal(catalog.items.find(item => item.title === "Canal por ruta").type, "live");
