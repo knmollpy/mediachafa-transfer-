@@ -64,7 +64,7 @@ export default {
     const getM3U=async(raw)=>{
       let u=parseUrl(raw),origin=u.origin;
       for(let n=0;n<4;n++){
-        const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(25000),headers:{Accept:"audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain,*/*"}});
+        const r=await fetch(u,{redirect:"manual",signal:AbortSignal.timeout(25000),headers:{"User-Agent":"ZenPlay/1.0","Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain,*/*"}});
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");if(!loc)throw Error("Redirección incompleta.");
           const next=parseUrl(new URL(loc,u).href);if(next.origin!==origin)throw Error("El proveedor redirigió a otro servidor; bloqueado por seguridad.");u=next;continue;
@@ -86,11 +86,13 @@ export default {
     };
     const imageUrl=raw=>{try{const u=parseUrl(raw);for(const p of ["username","password","token","auth","apikey","api_key","key"])u.searchParams.delete(p);return u.href.slice(0,1600);}catch{return "";}};
     const sourceEntries=(body,source,base)=>{
-      let info="";const out=[];
+      let info="",totalEntries=0,streamLines=0,skipped=0;
+      const out=[],invalidExamples=[];
       for(const raw of body.split(/\r?\n/)){
         const line=raw.trim();if(!line)continue;
-        if(/^#EXTINF:/i.test(line)){info=line;continue;}
+        if(/^#EXTINF:/i.test(line)){info=line;totalEntries++;continue;}
         if(line.startsWith("#")||!info)continue;
+        streamLines++;
         try{
           const u=parseUrl(new URL(line,base).href,true);
           let basic="";
@@ -102,25 +104,59 @@ export default {
           const comma=info.indexOf(","),title=(comma>=0?info.slice(comma+1):"").trim().slice(0,200)||"Contenido";
           const group=attr(info,"group-title").slice(0,120)||"Sin categoría";
           out.push({id:source.id+":"+out.length,sourceId:source.id,sourceLabel:source.label,title,group,tvgId:attr(info,"tvg-id").slice(0,160),logo:imageUrl(attr(info,"tvg-logo")),type:classify(group,u.href),url:u.href,basic});
-        }catch{}
+        }catch(e){
+          skipped++;
+          if(invalidExamples.length<3)invalidExamples.push(String(e&&e.message||"Enlace no válido").slice(0,160));
+        }
         info="";
       }
-      return out;
+      return {items:out,totalEntries,streamLines,skipped,invalidExamples};
     };
+    const safeDiagnostic=message=>String(message||"No se pudo leer la lista.")
+      .replace(/https?:\/\/[^\s)]+/gi,"[enlace privado]")
+      .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\s]*/gi,"$1[oculto]")
+      .slice(0,240);
     const proxyUrl=async(k,source,target,exp,origin,basic="")=>origin+"/stream?token="+encodeURIComponent(await seal(k,source,target,exp,basic));
     const buildCatalog=async(c,origin)=>{
-      const k=await key(),exp=Date.now()+ttl,items=[],errors=[];
+      const k=await key(),exp=Date.now()+ttl,items=[],errors=[],sourceStats=[];
       for(let i=0;i<c.sources.length;i+=4){
         const batch=await Promise.all(c.sources.slice(i,i+4).map(async source=>{
+          const started=Date.now();
           try{
-            const m=await getM3U(source.url),entries=sourceEntries(m.body,source,m.base),safe=[];
-            for(const e of entries)safe.push({id:e.id,sourceId:e.sourceId,sourceLabel:e.sourceLabel,title:e.title,group:e.group,tvgId:e.tvgId,logo:e.logo,type:e.type,streamUrl:await proxyUrl(k,source,e.url,exp,origin,e.basic)});
-            return {safe};
-          }catch(e){return {safe:[],error:{sourceId:source.id,sourceLabel:source.label,message:e.message||"No se pudo leer la lista."}};}
+            const m=await getM3U(source.url),parsed=sourceEntries(m.body,source,m.base),entries=parsed.items,safe=[];
+            if(!entries.length){
+              const reason=parsed.totalEntries===0
+                ?"La lista respondió correctamente, pero no contiene entradas #EXTINF reconocibles."
+                :"La lista tiene "+parsed.totalEntries+" entradas, pero ningún enlace pudo procesarse. "+(parsed.invalidExamples[0]||"Revisá el formato de los enlaces.");
+              return {safe,stat:{sourceId:source.id,sourceLabel:source.label,status:"empty",entryCount:parsed.totalEntries,streamLines:parsed.streamLines,usableCount:0,skippedCount:parsed.skipped,counts:{movie:0,series:0,live:0},warning:"",error:reason,durationMs:Date.now()-started},error:{sourceId:source.id,sourceLabel:source.label,message:reason}};
+            }
+            const counts={movie:0,series:0,live:0};
+            for(const e of entries){
+              counts[e.type]=(counts[e.type]||0)+1;
+              safe.push({id:e.id,sourceId:e.sourceId,sourceLabel:e.sourceLabel,title:e.title,group:e.group,tvgId:e.tvgId,logo:e.logo,type:e.type,streamUrl:await proxyUrl(k,source,e.url,exp,origin,e.basic)});
+            }
+            const warning=parsed.skipped
+              ?parsed.skipped+" enlace(s) se omitieron por tener una dirección no permitida o inválida"+(parsed.invalidExamples.length?": "+parsed.invalidExamples.join("; "):".")
+              :"";
+            return {safe,stat:{sourceId:source.id,sourceLabel:source.label,status:warning?"partial":"ok",entryCount:parsed.totalEntries,streamLines:parsed.streamLines,usableCount:safe.length,skippedCount:parsed.skipped,counts,warning,error:"",durationMs:Date.now()-started}};
+          }catch(e){
+            const message=safeDiagnostic(e&&e.message);
+            return {safe:[],stat:{sourceId:source.id,sourceLabel:source.label,status:"error",entryCount:0,streamLines:0,usableCount:0,skippedCount:0,counts:{movie:0,series:0,live:0},warning:"",error:message,durationMs:Date.now()-started},error:{sourceId:source.id,sourceLabel:source.label,message}};
+          }
         }));
-        for(const b of batch){items.push(...b.safe);if(b.error)errors.push(b.error);}
+        for(const result of batch){
+          items.push(...result.safe);
+          sourceStats.push(result.stat);
+          if(result.error)errors.push(result.error);
+        }
       }
-      return {updatedAt:c.updatedAt,sources:c.sources.map(s=>({id:s.id,label:s.label,updatedAt:s.updatedAt})),items,errors};
+      const counts={movie:0,series:0,live:0};
+      for(const item of items)counts[item.type]=(counts[item.type]||0)+1;
+      return {
+        updatedAt:c.updatedAt,fetchedAt:new Date().toISOString(),
+        sources:c.sources.map(s=>({id:s.id,label:s.label,updatedAt:s.updatedAt})),
+        totalCount:items.length,counts,sourceStats,items,errors
+      };
     };
     const requestStream=async(target,incoming,basic)=>{
       let current=parseUrl(target,true),auth=basic;
@@ -152,7 +188,7 @@ export default {
 
     if(reqUrl.pathname==="/health"&&request.method==="GET")return json({ok:true,service:"zenplay-global-m3u",mode:"multi-source-secure"});
     if(reqUrl.pathname==="/catalog"&&request.method==="GET"){
-      try{return json(await buildCatalog(await config(),reqUrl.origin),200,{"Cache-Control":"public, max-age=30"});}
+      try{return json(await buildCatalog(await config(),reqUrl.origin),200,{"Cache-Control":"no-store"});}
       catch(e){return json({error:e.message||"No se pudo cargar el catálogo M3U."},502);}
     }
     if(reqUrl.pathname==="/playlist"&&request.method==="GET"){
