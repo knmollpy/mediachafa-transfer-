@@ -839,7 +839,7 @@ export default {
           }
           items.push({
             id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
-            title,group,tvgId:"",logo,type:kind,streamUrl,synopsis:String(entry.plot||entry.description||""),year:String(entry.releaseDate||entry.releasedate||entry.year||""),rating:String(entry.rating||""),
+            title,group,tvgId:"",logo,type:kind,streamUrl,directSourceAvailable:Boolean(entry.direct_source),synopsis:String(entry.plot||entry.description||""),year:String(entry.releaseDate||entry.releasedate||entry.year||""),rating:String(entry.rating||""),
             providerType:kind==="series"?"global-xtream-series":"global-xtream-movie",
             seriesId:kind==="series"?id:""
           });
@@ -869,7 +869,7 @@ export default {
             episodes[season].push({
               id,title:String(episode.title||episode.name||("Episodio "+(episode.episode_num||""))),
               episode_num:Number(episode.episode_num||0),container_extension:ext,
-              info:episode.info||{},streamUrl:await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"})
+              info:episode.info||{},directSourceAvailable:Boolean(episode.direct_source),streamUrl:await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"})
             });
           }
         }
