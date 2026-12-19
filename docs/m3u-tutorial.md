@@ -1,0 +1,55 @@
+# Guía de importación M3U de ZenPlay
+
+## Qué hace el sistema
+
+ZenPlay usa un Worker de Cloudflare para guardar las fuentes M3U de forma compartida. El enlace original de cada proveedor queda en el almacenamiento privado del Worker. Los demás dispositivos consultan el catálogo normalizado, no reciben las credenciales originales.
+
+El flujo correcto es:
+
+1. La cuenta propietaria añade el enlace M3U completo.
+2. El Worker descarga la lista y sigue hasta ocho redirecciones HTTP(S), validando cada destino para bloquear hosts locales o privados.
+3. El analizador lee EXTINF, EXTGRP, EXTVLCOPT, tvg-logo y también enlaces HTTP(S) que no tengan una línea EXTINF.
+4. Solo se guarda la fuente si se encontró al menos un enlace de reproducción utilizable.
+5. El catálogo se actualiza y muestra cuántas películas, series y señales en vivo encontró cada servidor.
+6. Al reproducir un título, ZenPlay permite elegir el servidor que contiene ese contenido.
+
+## Qué enlace se debe pegar
+
+Pegá el enlace M3U/M3U8 completo que entrega el proveedor. Por ejemplo, puede ser una URL get.php que incluya sus parámetros de usuario, contraseña y formato, o un enlace directo a un archivo .m3u/.m3u8.
+
+No pegues solamente la dirección base del panel del proveedor si esa dirección no devuelve una lista M3U. Tampoco pegues una URL de player_api.php si el proveedor requiere una URL get.php para descargar la lista.
+
+## Formatos que admite el analizador
+
+Formato clásico:
+
+    #EXTM3U
+    #EXTINF:-1 group-title="Películas",Película de ejemplo
+    https://proveedor.example/pelicula.mp4
+    #EXTINF:-1 group-title="Series",Serie de ejemplo
+    https://proveedor.example/serie/episodio.m3u8
+
+Formato con encabezados de reproducción:
+
+    #EXTM3U
+    #EXTINF:-1 group-title="Series",Serie de ejemplo
+    #EXTVLCOPT:http-user-agent=MiReproductor/1.0
+    #EXTVLCOPT:http-referrer=https://sitio.example/
+    https://proveedor.example/serie/episodio.m3u8
+
+También se admiten listas que enumeran enlaces HTTP(S) sin EXTINF; se importan con un nombre genérico y se clasifican como señales en vivo cuando no hay una categoría que indique películas o series.
+
+## Cómo comprobar la importación
+
+Después de guardar, la interfaz muestra el número de enlaces válidos, películas, series y canales. En la pestaña CATÁLOGO, el detalle de cada servidor indica su estado, entradas detectadas, contenidos procesados y errores.
+
+- OK: el servidor respondió y se encontraron enlaces utilizables.
+- PARCIAL: se procesó parte de la lista y se omitieron algunas líneas no válidas.
+- VACÍO: el enlace respondió, pero no produjo enlaces de reproducción reconocibles.
+- ERROR: el proveedor rechazó la solicitud, la URL no devolvió M3U, se agotó el tiempo o hubo otro error de descarga.
+
+Un error HTTP 401/403 significa que el proveedor no autorizó la descarga. Revisá que el enlace sea completo y que la cuenta todavía tenga acceso. Un error de formato indica que el endpoint no devolvió una lista M3U, aunque haya respondido HTTP 200.
+
+## Privacidad y permisos
+
+Solo la cuenta propietaria puede añadir, editar o eliminar las fuentes. El catálogo público contiene títulos, categorías, logos y URLs de reproducción proxy con tokens cifrados temporales; no devuelve el enlace M3U original ni sus credenciales. No compartas capturas que muestren URLs privadas completas.
