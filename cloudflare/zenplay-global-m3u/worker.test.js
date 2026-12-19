@@ -147,7 +147,7 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
   assert.equal(catalog.sources.length, 1);
   assert.equal(catalog.sourceStats[0].status, "ok");
   assert.equal(catalog.sourceStats[0].usableCount, 3);
-  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 1 });
+  assert.deepEqual(catalog.counts, { movie: 1, series: 1, live: 2 });
 
   const series = catalog.items.find(item => item.title === "Serie Uno");
   assert.ok(series);
@@ -181,7 +181,9 @@ test("classifies Xtream movie, series and live paths even when group-title is ge
     '#EXTINF:-1 group-title="Otros",Serie por ruta S01E01',
     "https://media.example.test/series/user/pass/202.mkv",
     '#EXTINF:-1 group-title="Otros",Canal por ruta',
-    "https://media.example.test/live/user/pass/303.ts"
+    "https://media.example.test/live/user/pass/303.ts",
+    '#EXTINF:-1 group-title="USA Movies",Canal de cine en vivo',
+    "https://media.example.test/linear/channel.m3u8"
   ].join("\n");
   globalThis.fetch = async input => {
     const url = new URL(String(input));
@@ -205,6 +207,7 @@ test("classifies Xtream movie, series and live paths even when group-title is ge
   assert.equal(catalog.items.find(item => item.title === "Película por ruta").type, "movie");
   assert.equal(catalog.items.find(item => item.title === "Serie por ruta S01E01").type, "series");
   assert.equal(catalog.items.find(item => item.title === "Canal por ruta").type, "live");
+  assert.equal(catalog.items.find(item => item.title === "Canal de cine en vivo").type, "live");
 });
 
 test("does not save a playlist that contains no usable stream links", async t => {
