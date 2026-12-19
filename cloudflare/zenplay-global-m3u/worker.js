@@ -282,7 +282,7 @@ export default {
           totalEntries++;
           pending={
             title:(comma>=0?line.slice(comma+1).trim():"")||attrs["tvg-name"]||attrs["tvg-id"]||"Contenido",
-            group:attrs["group-title"]||groupFallback||"Sin categoría",
+            type:attrs["tvg-type"]||attrs.type||"",\n            group:attrs["group-title"]||groupFallback||"Sin categoría",
             tvgId:attrs["tvg-id"]||"",
             logo:attrs["tvg-logo"]||"",
             userAgent:cleanHeader(attrs["http-user-agent"]||""),
