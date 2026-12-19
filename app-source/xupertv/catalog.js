@@ -1697,6 +1697,29 @@
     return true;
   }
 
+  function parseM3USeriesEntry(title,group) {
+    const raw=String(title||"Contenido").trim();
+    const genericGroup=/^(?:series?|series?\s*(?:hd|4k)|anime|episodios?|temporadas?|vod)$/i.test(String(group||"").replace(/[⭐️✨📺]/g,"").trim());
+    const patterns=[
+      /^(.*?)\s+[\[(]?S(\d{1,2})\s*E(\d{1,3})[\])]?(?:\s*[-_.:|]\s*(.*))?$/i,
+      /^(.*?)\s+(\d{1,2})x(\d{1,3})(?:\s*[-_.:|]\s*(.*))?$/i,
+      /^(.*?)\s+(?:temporada|season)\s*(\d{1,2})\s*(?:episodio|episode|capitulo|capítulo|ep)?\s*(\d{1,3})(?:\s*[-_.:|]\s*(.*))?$/i
+    ];
+    for(const pattern of patterns){
+      const match=raw.match(pattern);
+      if(match&&match[1].trim()){
+        return {
+          seriesTitle:match[1].replace(/[\[({\s_-]+$/,"").trim(),
+          season:String(Number(match[2])||1),
+          episodeNumber:Number(match[3])||1,
+          episodeTitle:String(match[4]||"").trim()||("Episodio "+(Number(match[3])||1))
+        };
+      }
+    }
+    const seriesTitle=!genericGroup&&String(group||"").trim()?String(group).replace(/[⭐️✨📺]/g,"").trim():raw;
+    return {seriesTitle,season:"1",episodeNumber:1,episodeTitle:genericGroup?"Reproducir":raw};
+  }
+
   function fmtM3UTotal(value) { return Number(value||0).toLocaleString("es-AR"); }
 
   async function loadGlobalM3UPlaylist(force) {
@@ -1818,7 +1841,7 @@
       state.globalM3UErrors=Array.isArray(data.errors)?data.errors:[];
       state.globalM3UConfigured=state.globalM3USources.length>0;
 
-      const movies=[],series=[],live=[],liveByName=new Map();
+      const movies=[],series=[],live=[],liveByName=new Map(),seriesByName=new Map();
       for(const entry of entriesForCatalog){
         const type=entry.type==="series"?"series":entry.type==="movie"?"movie":"live";
         const title=String(entry.title||"Contenido").trim(),streamUrl=safeHttp(entry.streamUrl);
@@ -1834,8 +1857,35 @@
           group:String(entry.group||"TV en vivo"),tvgId:String(entry.tvgId||"")
         };
         if(type==="movie")movies.push(item);
-        else if(type==="series")series.push(item);
-        else{
+        else if(type==="series"){
+          const parsed=parseM3USeriesEntry(title,entry.group);
+          const key=norm(parsed.seriesTitle);
+          let grouped=seriesByName.get(key);
+          if(!grouped){
+            grouped={
+              id:"global-m3u:series:"+key,type:"series",title:parsed.seriesTitle,
+              poster:item.poster,backdrop:item.backdrop,synopsis:"",year:"",rating:"",
+              genres:[String(entry.group||"Series")],runtime:"",director:[],cast:[],
+              source:"Lista M3U",sourceName:option.sourceLabel,sourceType:"global-m3u",
+              sourceLabel:option.sourceLabel,providerData:{providerType:"global-m3u-series"},
+              m3uSources:[],m3uEpisodes:{}
+            };
+            seriesByName.set(key,grouped);series.push(grouped);
+          }
+          const season=String(parsed.season||"1");
+          if(!Array.isArray(grouped.m3uEpisodes[season]))grouped.m3uEpisodes[season]=[];
+          const episode={
+            id:String(entry.id||key+":"+season+":"+parsed.episodeNumber),
+            title:parsed.episodeTitle,episode_num:parsed.episodeNumber,
+            streamUrl,sourceId:option.sourceId,sourceLabel:option.sourceLabel
+          };
+          if(!grouped.m3uEpisodes[season].some(ep=>norm(ep.title)===norm(episode.title)&&Number(ep.episode_num)===Number(episode.episode_num))){
+            grouped.m3uEpisodes[season].push(episode);
+          }
+          grouped.m3uEpisodes[season].sort((a,b)=>Number(a.episode_num)-Number(b.episode_num));
+          grouped.m3uSources=uniqueM3UOptions(grouped.m3uSources,item.m3uSources);
+          if(!grouped.poster&&item.poster)grouped.poster=item.poster;
+        }else{
           const key=norm(title);
           if(liveByName.has(key)){
             const existing=live[liveByName.get(key)];
