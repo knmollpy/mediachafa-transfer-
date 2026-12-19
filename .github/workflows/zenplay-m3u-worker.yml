@@ -1,0 +1,31 @@
+name: ZenPlay M3U Worker regression tests
+
+on:
+  push:
+    branches: [main, backup/m3u-tutorial]
+    paths:
+      - "cloudflare/zenplay-global-m3u/**"
+      - "package.json"
+      - ".github/workflows/zenplay-m3u-worker.yml"
+  pull_request:
+    paths:
+      - "cloudflare/zenplay-global-m3u/**"
+      - "package.json"
+      - ".github/workflows/zenplay-m3u-worker.yml"
+
+jobs:
+  m3u-worker-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Worker syntax
+        run: node --check cloudflare/zenplay-global-m3u/worker.js
+      - name: Check regression test syntax
+        run: node --check cloudflare/zenplay-global-m3u/worker.test.js
+      - name: Run M3U Worker regression tests
+        run: node --test cloudflare/zenplay-global-m3u/worker.test.js
