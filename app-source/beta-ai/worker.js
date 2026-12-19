@@ -2384,6 +2384,168 @@ export default {
       await env.BETA_LIMITS.put(key, JSON.stringify(items));
       return json({ ok: true, items: items.length }, 201, origin);
     }
+
+    if (url.pathname === "/cinetic/render" && request.method === "POST") {
+      const user = await requireOwner(request);
+      if (!user) return json({ error: "Cinetic Studio está disponible solo para la cuenta dueña." }, 403, origin);
+      const github = await storedToken(env, user.id, "github");
+      if (!github) return json({ error: "Conectá GitHub en Beta → Integraciones. Se necesita Actions: Read and write para renderizar el MP4." }, 409, origin);
+      let payload;
+      try { payload = await request.json(); } catch { return json({ error: "El proyecto enviado no es un JSON válido." }, 400, origin); }
+      const project = payload?.project;
+      if (!project || typeof project !== "object" || !Array.isArray(project.scenes) || project.scenes.length < 1 || project.scenes.length > 6) {
+        return json({ error: "El proyecto Cinetic debe contener entre 1 y 6 escenas." }, 400, origin);
+      }
+      const projectText = JSON.stringify(project);
+      if (projectText.length > 58000) return json({ error: "El proyecto es demasiado grande. Reducí la cantidad de escenas o capas." }, 413, origin);
+      const aspect = project?.settings?.aspectRatio || "16:9";
+      if (!["16:9", "9:16", "1:1", "4:5"].includes(aspect)) return json({ error: "El formato del proyecto no está admitido." }, 400, origin);
+      const jobId = crypto.randomUUID().replace(/-/g, "");
+      const headers = { Authorization: "Bearer " + github, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "MediaChafa-Cinetic", "Content-Type": "application/json" };
+      try {
+        const response = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/workflows/cinetic-render.yml/dispatches", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({ ref: "main", inputs: { job_id: jobId, project: projectText } }),
+          signal: AbortSignal.timeout(20000)
+        });
+        if (!response.ok) {
+          const detail = await response.text().catch(() => "");
+          if (response.status === 403 || response.status === 404) return json({ error: "GitHub rechazó el inicio del render. Revisá que la conexión tenga permiso Actions: Read and write y que el workflow Cinetic esté habilitado." }, 403, origin);
+          return json({ error: "GitHub Actions respondió HTTP " + response.status + ": " + detail.slice(0, 260) }, 502, origin);
+        }
+        await env.BETA_LIMITS.put("beta-cinetic-job:" + user.id + ":" + jobId, JSON.stringify({ project, createdAt: Date.now() }), { expirationTtl: 86400 });
+        return json({ jobId, status: "queued", message: "Cinetic está preparando el proyecto y el motor de render…" }, 202, origin);
+      } catch (error) {
+        return json({ error: String(error?.message || "No se pudo iniciar el render Cinetic.").slice(0, 500) }, 502, origin);
+      }
+    }
+
+    const cineticVideo = url.pathname.match(/^\/cinetic\/jobs\/([a-f0-9]{32})\/video$/i);
+    if (cineticVideo && ["GET", "HEAD"].includes(request.method)) {
+      const jobId = cineticVideo[1];
+      const ticket = String(url.searchParams.get("ticket") || "");
+      const ticketRaw = await env.BETA_LIMITS.get("beta-cinetic-ticket:" + jobId);
+      let ticketRecord = null;
+      try { ticketRecord = ticketRaw ? JSON.parse(ticketRaw) : null; } catch {}
+      if (!ticket || !ticketRecord || ticketRecord.ticket !== ticket || !ticketRecord.key) {
+        return json({ error: "El enlace privado del video venció. Volvé a consultar el proyecto desde Cinetic." }, 403, origin);
+      }
+      if (!env.CINETIC_BUCKET) return json({ error: "El almacenamiento de videos Cinetic no está disponible." }, 503, origin);
+      const object = await env.CINETIC_BUCKET.get(ticketRecord.key);
+      if (!object) return json({ error: "El MP4 ya no está disponible. Volvé a renderizar el proyecto." }, 404, origin);
+      const headers = new Headers(corsHeaders(origin));
+      headers.set("Content-Type", "video/mp4");
+      headers.set("Content-Length", String(object.size));
+      headers.set("Content-Disposition", "inline; filename=\"cinetic-render.mp4\"");
+      headers.set("Cache-Control", "private, no-store");
+      headers.set("Accept-Ranges", "none");
+      return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+    }
+
+    const cineticJob = url.pathname.match(/^\/cinetic\/jobs\/([a-f0-9]{32})$/i);
+    if (cineticJob && request.method === "GET") {
+      const user = await requireOwner(request);
+      if (!user) return json({ error: "Solo la cuenta dueña puede consultar los renders Cinetic." }, 403, origin);
+      const jobId = cineticJob[1];
+      const storedJob = await env.BETA_LIMITS.get("beta-cinetic-job:" + user.id + ":" + jobId);
+      if (!storedJob) return json({ error: "No existe ese render o ya venció." }, 404, origin);
+      const cachedRaw = await env.BETA_LIMITS.get("beta-cinetic-result:" + user.id + ":" + jobId);
+      if (cachedRaw) {
+        try { return json(JSON.parse(cachedRaw), 200, origin); } catch {}
+      }
+      const github = await storedToken(env, user.id, "github");
+      if (!github) return json({ error: "La conexión GitHub ya no está disponible." }, 409, origin);
+      const headers = { Authorization: "Bearer " + github, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "MediaChafa-Cinetic" };
+      try {
+        const runsResponse = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/workflows/cinetic-render.yml/runs?branch=main&event=workflow_dispatch&per_page=20", {
+          headers, signal: AbortSignal.timeout(15000)
+        });
+        const runsData = await runsResponse.json().catch(() => ({}));
+        if (!runsResponse.ok) return json({ error: runsResponse.status === 403 ? "GitHub no permite consultar Actions. La conexión necesita Actions: Read and write." : "No se pudo consultar GitHub Actions (HTTP " + runsResponse.status + ")." }, 502, origin);
+        const run = (runsData.workflow_runs || []).find(item => String(item.display_title || item.name || "").includes(jobId));
+        if (!run) return json({ jobId, status: "queued", message: "Esperando que GitHub inicie el render Cinetic…" }, 200, origin);
+        if (run.status !== "completed") return json({ jobId, status: "running", message: run.status === "queued" ? "En cola de render…" : "Cinetic está componiendo fotogramas, movimiento y sonido…" }, 200, origin);
+        if (run.conclusion !== "success") return json({ jobId, status: "failed", error: "El render terminó con estado " + (run.conclusion || "desconocido") + ".", runUrl: run.html_url }, 200, origin);
+        const artifactsResponse = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/runs/" + run.id + "/artifacts", {
+          headers, signal: AbortSignal.timeout(15000)
+        });
+        const artifactsData = await artifactsResponse.json().catch(() => ({}));
+        if (!artifactsResponse.ok) return json({ error: "No se pudieron consultar los archivos del render (HTTP " + artifactsResponse.status + ")." }, 502, origin);
+        const artifact = (artifactsData.artifacts || []).find(item => item.name === "cinetic-" + jobId);
+        if (!artifact) return json({ jobId, status: "running", message: "El video terminó; GitHub está preparando el archivo descargable…" }, 200, origin);
+        const zipResponse = await fetch("https://api.github.com/repos/" + GITHUB_REPO + "/actions/artifacts/" + artifact.id + "/zip", {
+          headers: { ...headers, Accept: "application/vnd.github+json" }, redirect: "follow", signal: AbortSignal.timeout(25000)
+        });
+        if (!zipResponse.ok) return json({ error: "No se pudo descargar el paquete del render (HTTP " + zipResponse.status + ")." }, 502, origin);
+        const zip = new Uint8Array(await zipResponse.arrayBuffer());
+        const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+        let central = -1;
+        for (let i = zip.length - 22; i >= Math.max(0, zip.length - 65557); i--) {
+          if (view.getUint32(i, true) === 0x06054b50) { central = view.getUint32(i + 16, true); break; }
+        }
+        if (central < 0) throw new Error("El ZIP de GitHub no contiene un directorio central válido.");
+        const files = {};
+        while (central + 46 <= zip.length && view.getUint32(central, true) === 0x02014b50) {
+          const method = view.getUint16(central + 10, true);
+          const compressedSize = view.getUint32(central + 20, true);
+          const nameLength = view.getUint16(central + 28, true);
+          const extraLength = view.getUint16(central + 30, true);
+          const commentLength = view.getUint16(central + 32, true);
+          const localOffset = view.getUint32(central + 42, true);
+          const name = new TextDecoder().decode(zip.subarray(central + 46, central + 46 + nameLength)).toLowerCase();
+          const wanted = name.endsWith("/cinetic.mp4") || name === "cinetic.mp4" ||
+            name.endsWith("/poster.png") || name === "poster.png" ||
+            name.endsWith("/storyboard.png") || name === "storyboard.png" ||
+            name.endsWith("/review.json") || name === "review.json" ||
+            name.endsWith("/project.json") || name === "project.json";
+          if (wanted) {
+            if (view.getUint32(localOffset, true) !== 0x04034b50) throw new Error("El ZIP contiene un archivo local inválido.");
+            const localNameLength = view.getUint16(localOffset + 26, true);
+            const localExtraLength = view.getUint16(localOffset + 28, true);
+            const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+            const dataEnd = dataStart + compressedSize;
+            if (dataEnd > zip.length) throw new Error("El archivo del render está incompleto.");
+            let bytes = zip.slice(dataStart, dataEnd);
+            if (method === 8) {
+              const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+              bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+            } else if (method !== 0) throw new Error("El ZIP usa un método de compresión no compatible.");
+            const leaf = name.split("/").pop();
+            if (leaf === "cinetic.mp4") files.mp4 = bytes;
+            else if (leaf === "poster.png") files.poster = bytes;
+            else if (leaf === "storyboard.png") files.storyboard = bytes;
+            else if (leaf === "review.json") files.review = bytes;
+            else if (leaf === "project.json") files.project = bytes;
+          }
+          central += 46 + nameLength + extraLength + commentLength;
+        }
+        if (!files.mp4 || files.mp4.length < 100000) throw new Error("GitHub terminó el trabajo, pero no se encontró un MP4 válido.");
+        if (!env.CINETIC_BUCKET) throw new Error("Falta el binding R2 CINETIC_BUCKET en el Worker de Beta.");
+        const objectKey = "cinetic/" + user.id + "/" + jobId + "/cinetic.mp4";
+        await env.CINETIC_BUCKET.put(objectKey, files.mp4, { httpMetadata: { contentType: "video/mp4" }, customMetadata: { ownerId: user.id, jobId } });
+        const ticket = crypto.randomUUID() + crypto.randomUUID();
+        const ticketRecord = { ticket, key: objectKey, userId: user.id };
+        await env.BETA_LIMITS.put("beta-cinetic-ticket:" + jobId, JSON.stringify(ticketRecord), { expirationTtl: 3600 });
+        let reviewReport = null, projectData = null;
+        try { if (files.review) reviewReport = JSON.parse(new TextDecoder().decode(files.review)); } catch {}
+        try { if (files.project) projectData = JSON.parse(new TextDecoder().decode(files.project)); } catch {}
+        const result = {
+          jobId, status: "completed",
+          videoUrl: url.origin + "/cinetic/jobs/" + jobId + "/video?ticket=" + encodeURIComponent(ticket),
+          posterData: files.poster && files.poster.length <= 5000000 ? base64(files.poster) : null,
+          storyboardData: files.storyboard && files.storyboard.length <= 7000000 ? base64(files.storyboard) : null,
+          review: reviewReport,
+          project: projectData,
+          runUrl: run.html_url
+        };
+        await env.BETA_LIMITS.put("beta-cinetic-result:" + user.id + ":" + jobId, JSON.stringify(result), { expirationTtl: 3600 });
+        return json(result, 200, origin);
+      } catch (error) {
+        return json({ error: String(error?.message || "No se pudo recuperar el MP4 Cinetic.").slice(0, 500) }, 502, origin);
+      }
+    }
+
     if (url.pathname === "/blender/config" && ["GET", "POST"].includes(request.method)) {
       const user = await requireOwner(request);
       if (!user) return json({ error: "La conexión de Blender está disponible solo para la cuenta dueña." }, 403, origin);
