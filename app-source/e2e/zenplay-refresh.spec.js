@@ -1,13 +1,10 @@
 import { test, expect } from "@playwright/test";
 
-async function openZenPlay(page) {
-  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/playlist", route => route.fulfill({
+async function openZenPlay(page, sharedCatalog = { sources: [], items: [], errors: [] }) {
+  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/catalog", route => route.fulfill({
     status: 200,
-    contentType: "application/vnd.apple.mpegurl",
-    headers: { "X-M3U-Base-URL": "https://provider.example.test/" },
-    body: `#EXTM3U
-#EXTINF:-1 group-title="Noticias",Canal compartido de prueba
-https://provider.example.test/live/test.m3u8`
+    contentType: "application/json",
+    body: JSON.stringify(sharedCatalog)
   }));
 
   await page.route("**/api/xupertv/epg", route => route.fulfill({
@@ -155,9 +152,15 @@ test("ZenPlay muestra títulos de fuentes reales y no inventa disponibilidad des
   await expect(page.locator("#xcat-detail")).toContainText("Película recuperada de PeliculasFlix");
 });
 
-test("ZenPlay muestra la administración de M3U global solo a la cuenta propietaria", async ({ page }) => {
+test("ZenPlay permite que solo el propietario añada listas M3U ilimitadas", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  let publishedUrl = "";
+  const sources = [{
+    id: "m3u-source-1",
+    label: "Servidor anterior",
+    url: "https://provider.example.test/first.m3u",
+    updatedAt: "2026-12-19T08:00:00.000Z"
+  }];
+  let createdSource = null;
   await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({ accounts: {}, canEdit: true })
@@ -166,39 +169,45 @@ test("ZenPlay muestra la administración de M3U global solo a la cuenta propieta
     contentType: "application/json",
     body: JSON.stringify({ accounts: [] })
   }));
-  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/", route => {
-    if (route.request().method() === "PUT") {
-      publishedUrl = route.request().postDataJSON().url;
+  await page.route("https://zenplay-global-m3u.nxmollpy.workers.dev/sources", async route => {
+    if (route.request().method() === "POST") {
+      createdSource = route.request().postDataJSON();
+      sources.push({
+        id: "m3u-source-2",
+        label: createdSource.label,
+        url: createdSource.url,
+        updatedAt: "2026-12-19T08:30:00.000Z"
+      });
       return route.fulfill({
         contentType: "application/json",
-        body: JSON.stringify({ ok: true, updatedAt: "2026-12-19T08:00:00.000Z" })
+        body: JSON.stringify({ ok: true, source: { id: "m3u-source-2", label: createdSource.label }, total: sources.length })
       });
     }
     return route.fulfill({
       contentType: "application/json",
-      body: JSON.stringify({ url: "", updatedAt: null, canEdit: true })
+      body: JSON.stringify({ sources, updatedAt: "2026-12-19T08:30:00.000Z", canEdit: true })
     });
   });
   await openZenPlay(page);
   await page.evaluate(() => {
-    window.mediaChafaBetaAuth = async () => ({
-      token: "e2e-owner-token",
-      owner: true,
-      anonymous: false
-    });
+    window.mediaChafaBetaAuth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
   });
   await page.locator('[data-go-screen="accounts"]').click();
-  await expect(page.locator("#xcat-global-m3u-url")).toBeVisible();
-  await expect(page.locator("[data-global-m3u-save]")).toContainText("Guardar y publicar para todos");
+  await expect(page.locator("#xcat-global-m3u-add-form")).toBeVisible();
+  await expect(page.locator(".xcat-m3u-source-row")).toHaveCount(1);
 
-  const testUrl = "https://provider.example.test/get.php?username=e2e&password=not-a-real-secret";
+  const testUrl = "https://provider.example.test/second.m3u?user=e2e&pass=sample";
+  await page.locator("#xcat-global-m3u-label").fill("Servidor secundario");
   await page.locator("#xcat-global-m3u-url").fill(testUrl);
-  await page.locator("[data-global-m3u-save]").click();
-  await expect.poll(() => publishedUrl).toBe(testUrl);
-  await expect(page.locator("#xcat-status-top")).toContainText("Catálogo M3U compartido actualizado", { timeout: 10000 });
+  await page.locator("#xcat-global-m3u-add-form button[type=submit]").click();
+
+  await expect.poll(() => createdSource && createdSource.url).toBe(testUrl);
+  await expect.poll(() => sources.length).toBe(2);
+  await expect(page.locator(".xcat-m3u-source-row")).toHaveCount(2);
+  await expect(page.locator(".xcat-m3u-source-list")).toContainText("Servidor secundario");
 });
 
-test("ZenPlay deja la M3U global en solo lectura para otros usuarios", async ({ page }) => {
+test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
     contentType: "application/json",
@@ -208,25 +217,61 @@ test("ZenPlay deja la M3U global en solo lectura para otros usuarios", async ({ 
     contentType: "application/json",
     body: JSON.stringify({ accounts: [] })
   }));
-  await openZenPlay(page);
+  await openZenPlay(page, {
+    sources: [{ id: "one", label: "Servidor visible", updatedAt: "2026-12-19T08:00:00Z" }],
+    items: [],
+    errors: []
+  });
   await page.evaluate(() => {
-    window.mediaChafaBetaAuth = async () => ({
-      token: "e2e-viewer-token",
-      owner: false,
-      anonymous: false
-    });
+    window.mediaChafaBetaAuth = async () => ({ token: "e2e-viewer-token", owner: false, anonymous: false });
   });
   await page.locator('[data-go-screen="accounts"]').click();
   await expect(page.locator(".xcat-global-m3u-readonly")).toBeVisible();
-  await expect(page.locator("#xcat-global-m3u-url")).toHaveCount(0);
-  await expect(page.locator("[data-global-m3u-save]")).toHaveCount(0);
+  await expect(page.locator("#xcat-global-m3u-add-form")).toHaveCount(0);
+  await expect(page.locator("[data-global-m3u-edit]")).toHaveCount(0);
+  await expect(page.locator("[data-global-m3u-delete]")).toHaveCount(0);
   await expect(page.locator(".xcat-global-m3u-readonly")).toContainText("SOLO LECTURA");
 });
 
-test("ZenPlay carga la misma M3U pública en el catálogo de cualquier dispositivo", async ({ page }) => {
+test("ZenPlay muestra al reproducir solo los servidores que contienen el título", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await openZenPlay(page);
-  await expect(page.locator(".xcat-channel-item").filter({
-    hasText: "Canal compartido de prueba"
-  })).toBeVisible({ timeout: 10000 });
+  await openZenPlay(page, {
+    updatedAt: "2026-12-19T08:00:00Z",
+    sources: [
+      { id: "north", label: "Servidor Norte", updatedAt: "2026-12-19T08:00:00Z" },
+      { id: "south", label: "Servidor Sur", updatedAt: "2026-12-19T08:00:00Z" }
+    ],
+    items: [
+      {
+        id: "north:0", sourceId: "north", sourceLabel: "Servidor Norte",
+        title: "Película compartida de prueba", type: "movie", group: "Películas",
+        logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=opaque-north"
+      },
+      {
+        id: "south:0", sourceId: "south", sourceLabel: "Servidor Sur",
+        title: "Película compartida de prueba", type: "movie", group: "Cine",
+        logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=opaque-south"
+      },
+      {
+        id: "south:1", sourceId: "south", sourceLabel: "Servidor Sur",
+        title: "Película exclusiva del Sur", type: "movie", group: "Películas",
+        logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=opaque-solo"
+      }
+    ]
+  });
+
+  await page.locator('[data-go-screen="movies"]').click();
+  const movie = page.locator(".xcat-card-title").filter({ hasText: "Película compartida de prueba" });
+  await expect(movie).toBeVisible();
+  await movie.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Película compartida de prueba");
+  await expect(page.locator("#xcat-m3u-server-modal")).toHaveCount(0);
+
+  await page.locator("#xcat-detail [data-play-detail]").click();
+  const picker = page.locator("#xcat-m3u-server-modal");
+  await expect(picker).toBeVisible();
+  await expect(picker).toContainText("Servidor Norte");
+  await expect(picker).toContainText("Servidor Sur");
+  await expect(picker.locator("[data-m3u-server-select]")).toHaveCount(2);
+  await expect(picker).not.toContainText("Película exclusiva del Sur");
 });
