@@ -98,7 +98,7 @@ export async function onRequest({ request }) {
       return new Response(null, { status: upstream.status, headers: responseHeaders });
     }
 
-    if (path === "/catalog" && upstream.ok && /application\\/json/i.test(contentType)) {
+    if (path === "/catalog" && upstream.ok && contentType.toLowerCase().includes("json")) {
       const data = await upstream.json();
       if (Array.isArray(data.items)) {
         data.items = data.items.map(item => ({
