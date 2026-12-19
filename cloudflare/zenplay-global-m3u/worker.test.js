@@ -381,6 +381,7 @@ test("keeps a source pending after persistent HTTP 503 and continues loading hea
 test("retries IPTV stream playback with compatible User-Agent after provider HTTP 403", async t => {
   const originalFetch = globalThis.fetch;
   const userAgents = [];
+  const fallbackHeaders = [];
   const playlist = [
     "#EXTM3U",
     '#EXTINF:-1 group-title="Películas",Canal con bloqueo de User-Agent',
@@ -401,8 +402,15 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
     if (url.hostname === "media.example.test") {
       const userAgent = new Headers(init.headers || {}).get("User-Agent") || "";
       userAgents.push(userAgent);
+      const headers = new Headers(init.headers || {});
+      fallbackHeaders.push({
+        referer: headers.get("Referer") || "",
+        origin: headers.get("Origin") || ""
+      });
       if (userAgent === "Provider-Specific-Agent") return new Response("blocked", { status: 403 });
-      if (userAgent.startsWith("VLC/")) {
+      if (userAgent.startsWith("VLC/") &&
+          headers.get("Referer") === "https://media.example.test/" &&
+          headers.get("Origin") === "https://media.example.test") {
         return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
       }
     }
@@ -428,6 +436,10 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
   assert.deepEqual(userAgents, ["Provider-Specific-Agent", "VLC/3.0.21 LibVLC/3.0.21"]);
+  assert.deepEqual(fallbackHeaders, [
+    { referer: "", origin: "" },
+    { referer: "https://media.example.test/", origin: "https://media.example.test" }
+  ]);
 });
 
 test("streams an 84652-entry shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
