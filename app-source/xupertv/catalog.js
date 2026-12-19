@@ -1527,24 +1527,41 @@
       '</section>';
   }
 
+  const GLOBAL_M3U_WORKER_ORIGIN="https://zenplay-global-m3u.nxmollpy.workers.dev";
+  const GLOBAL_M3U_PAGES_ORIGIN="https://mediachafa-transfer.pages.dev";
+
   async function globalM3URequest(path,options,ownerOnly) {
-    const requestOptions=Object.assign({method:"GET",credentials:"omit",cache:"no-store"},options||{});
-    const endpoint=new URL(GLOBAL_M3U_API,location.origin);
-    endpoint.searchParams.set("path",path);
-    const send=async(token)=>{
+    const requestOptions=Object.assign({method:"GET",credentials:"omit",cache:"no-store",mode:"cors"},options||{});
+    const workerEndpoint=new URL(GLOBAL_M3U_WORKER_ORIGIN+path);
+    const pagesEndpoint=new URL(GLOBAL_M3U_API,GLOBAL_M3U_PAGES_ORIGIN);
+    pagesEndpoint.searchParams.set("path",path);
+    const send=async(endpoint,token)=>{
       const headers=new Headers(requestOptions.headers||{});
       if(ownerOnly)headers.set("Authorization","Bearer "+token);
       if(requestOptions.body&&!headers.has("Content-Type"))headers.set("Content-Type","application/json");
       return fetch(endpoint.href,Object.assign({},requestOptions,{headers}));
     };
-    let response;
-    if(ownerOnly){
-      response=await send(await accountAuthToken());
-      if(response.status===401)response=await send(await accountAuthToken(true));
-    }else response=await send("");
+    const token=ownerOnly?await accountAuthToken():"";
+    let response=null,lastNetworkError=null;
+    for(const endpoint of [workerEndpoint,pagesEndpoint]){
+      try{
+        response=await send(endpoint,token);
+        if(response.status===401&&ownerOnly){
+          const refreshedToken=await accountAuthToken(true);
+          response=await send(endpoint,refreshedToken);
+        }
+        break;
+      }catch(error){
+        lastNetworkError=error;
+      }
+    }
+    if(!response){
+      const detail=lastNetworkError&&lastNetworkError.message?lastNetworkError.message:"error de red";
+      throw new Error("No se pudo conectar con el servicio M3U de ZenPlay por sus dos rutas. Revisá tu conexión y volvé a intentar. Detalle: "+detail);
+    }
     const data=await response.json().catch(()=>({}));
     if(!response.ok){
-      const error=new Error(data.error||"No se pudo completar la operación con los servidores M3U.");
+      const error=new Error(data.error||("El servicio M3U respondió HTTP "+response.status+"."));
       error.status=response.status;
       throw error;
     }
