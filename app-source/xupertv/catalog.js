@@ -1503,45 +1503,51 @@
   async function loadGlobalM3UPlaylist() {
     if(state.globalM3UPlaylistBusy)return false;
     state.globalM3UPlaylistBusy=true;
+    let ownerCanManage=false;
     try {
-      const token=await accountAuthToken();
-      const headers={Authorization:"Bearer "+token,Accept:"application/vnd.apple.mpegurl"};
       const playlistUrl=GLOBAL_M3U_API+"/playlist";
-      let response=await fetch(playlistUrl,{method:"GET",headers,cache:"no-store"});
+      const publicHeaders={Accept:"application/vnd.apple.mpegurl"};
+      let response=await fetch(playlistUrl,{method:"GET",headers:publicHeaders,cache:"default"});
       if(response.status===404){
-        // Si el propietario ya tenía una M3U guardada localmente, migrarla una sola vez al servidor.
-        const settingsResponse=await fetch(GLOBAL_M3U_API,{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},cache:"no-store"});
-        if(settingsResponse.ok){
-          const settings=await settingsResponse.json().catch(()=>({}));
-          if(!settings.url){
-            let localUrl="";
-            try{localUrl=localStorage.getItem(M3U_SOURCE_STORAGE_KEY)||"";}catch(_error){}
-            const normalized=safeHttp(localUrl);
-            if(normalized){
-              const saveResponse=await fetch(GLOBAL_M3U_API,{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({url:normalized})});
-              const saved=await saveResponse.json().catch(()=>({}));
-              if(!saveResponse.ok)throw new Error(saved.error||"No se pudo migrar la lista M3U guardada en este dispositivo.");
-              state.globalM3UUrl=normalized;
-              state.globalM3UUpdatedAt=saved.updatedAt||new Date().toISOString();
+        // Solo el propietario puede migrar la antigua URL guardada en el navegador a la configuración global.
+        let token="";
+        try{token=await accountAuthToken();}catch(_error){}
+        if(token){
+          const adminHeaders={Authorization:"Bearer "+token,Accept:"application/json"};
+          const settingsResponse=await fetch(GLOBAL_M3U_API,{method:"GET",headers:adminHeaders,cache:"no-store"});
+          if(settingsResponse.ok){
+            ownerCanManage=true;
+            const settings=await settingsResponse.json().catch(()=>({}));
+            if(settings.url){
+              state.globalM3UUrl=settings.url;
+              state.globalM3UUpdatedAt=settings.updatedAt||null;
               state.globalM3UConfigured=true;
-              try{localStorage.removeItem(M3U_SOURCE_STORAGE_KEY);}catch(_error){}
-              setStatus("Tu M3U anterior se guardó en la nube y ahora se comparte con todos los dispositivos.");
-              response=await fetch(playlistUrl,{method:"GET",headers,cache:"no-store"});
+            }else{
+              let localUrl="";
+              try{localUrl=localStorage.getItem(M3U_SOURCE_STORAGE_KEY)||"";}catch(_error){}
+              const normalized=safeHttp(localUrl);
+              if(normalized){
+                const saveResponse=await fetch(GLOBAL_M3U_API,{method:"PUT",headers:{...adminHeaders,"Content-Type":"application/json"},body:JSON.stringify({url:normalized})});
+                const saved=await saveResponse.json().catch(()=>({}));
+                if(!saveResponse.ok)throw new Error(saved.error||"No se pudo migrar la lista M3U guardada en este dispositivo.");
+                state.globalM3UUrl=normalized;
+                state.globalM3UUpdatedAt=saved.updatedAt||new Date().toISOString();
+                state.globalM3UConfigured=true;
+                try{localStorage.removeItem(M3U_SOURCE_STORAGE_KEY);}catch(_error){}
+                setStatus("Tu M3U anterior se guardó en la nube y ahora se comparte con todos los dispositivos.");
+              }
             }
-          }else{
-            state.globalM3UUrl=settings.url;
-            state.globalM3UUpdatedAt=settings.updatedAt||null;
-            state.globalM3UConfigured=true;
-            response=await fetch(playlistUrl,{method:"GET",headers,cache:"no-store"});
+            response=await fetch(playlistUrl,{method:"GET",headers:publicHeaders,cache:"default"});
+          }else if(settingsResponse.status!==403&&settingsResponse.status!==401){
+            const errorData=await settingsResponse.json().catch(()=>({}));
+            throw new Error(errorData.error||"No se pudo comprobar la configuración M3U global.");
           }
-        }else if(settingsResponse.status!==403){
-          const errorData=await settingsResponse.json().catch(()=>({}));
-          throw new Error(errorData.error||"No se pudo comprobar la configuración M3U global.");
         }
       }
       if(response.status===404){
         state.globalM3UConfigured=false;
-        await restoreSavedM3USource();
+        if(ownerCanManage)await restoreSavedM3USource();
+        else if(!state.m3uLive.length&&!state.iptvLoading)void loadArgentinaPlaylist("argentina");
         return false;
       }
       if(!response.ok){
