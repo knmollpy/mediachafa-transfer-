@@ -325,9 +325,9 @@ test("keeps a source pending after persistent HTTP 503 and continues loading hea
 });
 
 
-test("builds a large shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
+test("streams an 84652-entry shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
   const originalFetch = globalThis.fetch;
-  const itemCount = 8000;
+  const itemCount = 84652;
   const playlist = ["#EXTM3U"];
   for (let i = 0; i < itemCount; i++) {
     playlist.push('#EXTINF:-1 group-title="Películas",Película ' + i);
