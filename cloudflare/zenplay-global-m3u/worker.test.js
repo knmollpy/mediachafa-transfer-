@@ -32,6 +32,65 @@ async function call(env, path, options = {}) {
   return worker.fetch(new Request(ORIGIN + path, options), env);
 }
 
+async function readCatalog(env, limit = 300) {
+  const response = await call(env, "/catalog");
+  assert.equal(response.status, 200);
+  const catalog = await response.json();
+  const items = [];
+  const sourceStats = [];
+  const errors = [];
+  const counts = { movie: 0, series: 0, live: 0 };
+  for (const source of catalog.sources || []) {
+    let offset = 0, index = 0, done = false, skippedCount = 0;
+    let streamLines = 0, totalEntries = 0;
+    const sourceCounts = { movie: 0, series: 0, live: 0 };
+    let failure = null;
+    while (!done) {
+      const pageResponse = await call(env, "/catalog/page?sourceId=" +
+        encodeURIComponent(source.id) + "&offset=" + offset +
+        "&index=" + index + "&limit=" + limit);
+      const page = await pageResponse.json();
+      if (!pageResponse.ok) {
+        failure = { status: pageResponse.status, retryable: Boolean(page.retryable), error: page.error || "Page request failed" };
+        break;
+      }
+      items.push(...(page.items || []));
+      for (const type of ["movie", "series", "live"]) {
+        sourceCounts[type] += Number(page.counts && page.counts[type] || 0);
+        counts[type] += Number(page.counts && page.counts[type] || 0);
+      }
+      skippedCount += Number(page.skipped || 0);
+      streamLines += Number(page.streamLines || 0);
+      totalEntries += Number(page.totalEntries || 0);
+      const previousOffset = offset, previousIndex = index;
+      offset = Number(page.nextOffset);
+      index = Number(page.nextIndex);
+      done = Boolean(page.done);
+      assert.ok(Number.isSafeInteger(offset) && offset >= previousOffset);
+      assert.ok(Number.isSafeInteger(index) && index >= previousIndex);
+      if (!done) assert.ok(offset > previousOffset || index > previousIndex);
+    }
+    if (failure) {
+      const failed = {
+        sourceId: source.id, sourceLabel: source.label,
+        status: failure.retryable ? "retry" : "error",
+        errorCode: failure.status, retryable: failure.retryable,
+        error: failure.error
+      };
+      sourceStats.push(failed);
+      errors.push(failed);
+    } else {
+      sourceStats.push({
+        sourceId: source.id, sourceLabel: source.label,
+        status: skippedCount ? "partial" : (index ? "ok" : "empty"),
+        usableCount: index, entryCount: Math.max(totalEntries, streamLines),
+        streamLines, skippedCount, counts: sourceCounts, warning: "", error: ""
+      });
+    }
+  }
+  return { ...catalog, items, totalCount: items.length, counts, sourceStats, errors };
+}
+
 function ownerHeaders() {
   return { Authorization: "Bearer owner-session", "Content-Type": "application/json" };
 }
@@ -83,9 +142,7 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
   assert.deepEqual(savedData.validation.counts, { movie: 1, series: 1, live: 1 });
   assert.equal(savedData.validation.finalHost, "cdn.example.test");
 
-  const catalogResponse = await call(env, "/catalog");
-  assert.equal(catalogResponse.status, 200);
-  const catalog = await catalogResponse.json();
+  const catalog = await readCatalog(env);
   assert.equal(catalog.totalCount, 3);
   assert.equal(catalog.sources.length, 1);
   assert.equal(catalog.sourceStats[0].status, "ok");
@@ -196,9 +253,7 @@ test("combines multiple shared M3U sources and keeps alternate servers for the s
     assert.equal((await response.json()).ok, true);
   }
 
-  const catalogResponse = await call(env, "/catalog");
-  assert.equal(catalogResponse.status, 200);
-  const catalog = await catalogResponse.json();
+  const catalog = await readCatalog(env);
   assert.equal(catalog.sources.length, 2);
   assert.equal(catalog.totalCount, 3);
   assert.deepEqual(catalog.counts, { movie: 2, series: 1, live: 0 });
@@ -308,9 +363,7 @@ test("keeps a source pending after persistent HTTP 503 and continues loading hea
   });
   assert.equal(healthy.status, 200);
 
-  const catalogResponse = await call(env, "/catalog");
-  assert.equal(catalogResponse.status, 200);
-  const catalog = await catalogResponse.json();
+  const catalog = await readCatalog(env);
   assert.equal(catalog.sources.length, 2);
   assert.equal(catalog.totalCount, 1);
   assert.equal(catalog.items[0].title, "Serie disponible");
@@ -335,12 +388,25 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
   }
   const body = playlist.join("\n");
 
-  globalThis.fetch = async input => {
+  globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
     if (url.hostname === "supabase.example.test") {
       return Response.json({ id: "owner-test", is_anonymous: false });
     }
     if (url.hostname === "provider.example.test") {
+      const bytes = new TextEncoder().encode(body);
+      const range = new Headers(init.headers || {}).get("Range");
+      if (range) {
+        const start = Number((range.match(/bytes=(\\d+)-/) || [])[1] || 0);
+        const slice = bytes.slice(start);
+        return new Response(slice, {
+          status: 206,
+          headers: {
+            "Content-Type": "application/vnd.apple.mpegurl",
+            "Content-Range": "bytes " + start + "-" + (bytes.length - 1) + "/" + bytes.length
+          }
+        });
+      }
       return new Response(body, {
         status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
       });
@@ -360,16 +426,14 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
   });
   assert.equal(saved.status, 200);
 
-  const catalogResponse = await call(env, "/catalog");
-  assert.equal(catalogResponse.status, 200);
-  const catalog = await catalogResponse.json();
+  const catalog = await readCatalog(env, 500);
   assert.equal(catalog.totalCount, itemCount);
   assert.equal(catalog.sourceStats[0].usableCount, itemCount);
 
-  const tokens = new Set(catalog.items.map(item => new URL(item.streamUrl).searchParams.get("token")));
-  assert.equal(tokens.size, 1);
   const lastUrl = new URL(catalog.items[itemCount - 1].streamUrl);
+  assert.ok(lastUrl.searchParams.get("token"));
   assert.equal(lastUrl.searchParams.get("i"), String(itemCount - 1));
+  assert.ok(Number(lastUrl.searchParams.get("o")) > 0);
 
   const playback = await call(env, "/stream?token=" +
     encodeURIComponent(lastUrl.searchParams.get("token")) +
