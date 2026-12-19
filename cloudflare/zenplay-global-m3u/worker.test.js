@@ -133,3 +133,72 @@ test("does not save a playlist that contains no usable stream links", async t =>
   assert.match(data.error, /no contiene enlaces/i);
   assert.equal(store.has("zenplay-global-m3u:v1"), false);
 });
+
+test("combines multiple shared M3U sources and keeps alternate servers for the same title", async t => {
+  const originalFetch = globalThis.fetch;
+  const firstPlaylist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película compartida',
+    "https://media-one.example.test/shared.mp4"
+  ].join("\n");
+  const secondPlaylist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película compartida',
+    "https://media-two.example.test/shared.mp4",
+    '#EXTINF:-1 group-title="Series",Serie adicional',
+    "https://media-two.example.test/episode.m3u8"
+  ].join("\n");
+
+  globalThis.fetch = async input => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "one.provider.example.test") {
+      return new Response(firstPlaylist, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "two.provider.example.test") {
+      return new Response(secondPlaylist, {
+        status: 200, headers: { "Content-Type": "application/x-mpegURL" }
+      });
+    }
+    if (url.hostname === "media-one.example.test" || url.hostname === "media-two.example.test") {
+      return new Response("media bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env, store } = makeEnv();
+  const sources = [
+    { label: "Servidor uno", url: "https://one.provider.example.test/list.m3u" },
+    { label: "Servidor dos", url: "https://two.provider.example.test/list.m3u" }
+  ];
+
+  for (const source of sources) {
+    const response = await call(env, "/sources", {
+      method: "POST",
+      headers: ownerHeaders(),
+      body: JSON.stringify(source)
+    });
+    assert.equal(response.status, 200);
+    assert.equal((await response.json()).ok, true);
+  }
+
+  const catalogResponse = await call(env, "/catalog");
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.equal(catalog.sources.length, 2);
+  assert.equal(catalog.totalCount, 3);
+  assert.deepEqual(catalog.counts, { movie: 2, series: 1, live: 0 });
+
+  const sharedMovie = catalog.items.filter(item => item.title === "Película compartida");
+  assert.equal(sharedMovie.length, 2);
+  assert.equal(new Set(sharedMovie.map(item => item.sourceId)).size, 2);
+  assert.deepEqual(new Set(sharedMovie.map(item => item.sourceLabel)), new Set(["Servidor uno", "Servidor dos"]));
+
+  const persisted = JSON.parse(store.get("zenplay-global-m3u:v1"));
+  assert.equal(persisted.sources.length, 2);
+});
