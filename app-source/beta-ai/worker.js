@@ -1180,7 +1180,7 @@ async function storeActionProposal(env, userId, action) {
 function corsHeaders(origin) {
   return {
     "Access-Control-Allow-Origin": APP_ORIGINS.has(origin) ? origin : "null",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, HEAD, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Authorization, Content-Type",
     "Access-Control-Max-Age": "86400",
     Vary: "Origin",
@@ -2432,15 +2432,33 @@ export default {
         return json({ error: "El enlace privado del video venció. Volvé a consultar el proyecto desde Cinetic." }, 403, origin);
       }
       if (!env.CINETIC_BUCKET) return json({ error: "El almacenamiento de videos Cinetic no está disponible." }, 503, origin);
-      const object = await env.CINETIC_BUCKET.get(ticketRecord.key);
+      const totalSize = Number(ticketRecord.size || 0);
+      const rangeHeader = request.headers.get("Range") || "";
+      const rangeMatch = rangeHeader.match(/^bytes=(\d+)-(\d*)$/);
+      let object, statusCode = 200, startByte = 0, endByte = Math.max(0, totalSize - 1);
+      if (rangeMatch && totalSize > 0) {
+        startByte = Number(rangeMatch[1]);
+        endByte = rangeMatch[2] ? Math.min(totalSize - 1, Number(rangeMatch[2])) : totalSize - 1;
+        if (!Number.isSafeInteger(startByte) || startByte < 0 || startByte >= totalSize || endByte < startByte) {
+          const invalidHeaders = new Headers(corsHeaders(origin));
+          invalidHeaders.set("Content-Range", "bytes */" + totalSize);
+          return new Response(null, { status: 416, headers: invalidHeaders });
+        }
+        object = await env.CINETIC_BUCKET.get(ticketRecord.key, { range: { offset: startByte, length: endByte - startByte + 1 } });
+        statusCode = 206;
+      } else {
+        object = await env.CINETIC_BUCKET.get(ticketRecord.key);
+        if (rangeHeader && totalSize > 0) endByte = totalSize - 1;
+      }
       if (!object) return json({ error: "El MP4 ya no está disponible. Volvé a renderizar el proyecto." }, 404, origin);
       const headers = new Headers(corsHeaders(origin));
       headers.set("Content-Type", "video/mp4");
-      headers.set("Content-Length", String(object.size));
+      headers.set("Content-Length", String(statusCode === 206 ? endByte - startByte + 1 : object.size));
+      if (statusCode === 206) headers.set("Content-Range", "bytes " + startByte + "-" + endByte + "/" + totalSize);
       headers.set("Content-Disposition", (url.searchParams.get("download") === "1" ? "attachment" : "inline") + "; filename=\"cinetic-render.mp4\"");
       headers.set("Cache-Control", "private, no-store");
-      headers.set("Accept-Ranges", "none");
-      return new Response(request.method === "HEAD" ? null : object.body, { status: 200, headers });
+      headers.set("Accept-Ranges", "bytes");
+      return new Response(request.method === "HEAD" ? null : object.body, { status: statusCode, headers });
     }
 
     const cineticJob = url.pathname.match(/^\/cinetic\/jobs\/([a-f0-9]{32})$/i);
@@ -2525,8 +2543,8 @@ export default {
         const objectKey = "cinetic/" + user.id + "/" + jobId + "/cinetic.mp4";
         await env.CINETIC_BUCKET.put(objectKey, files.mp4, { httpMetadata: { contentType: "video/mp4" }, customMetadata: { ownerId: user.id, jobId } });
         const ticket = crypto.randomUUID() + crypto.randomUUID();
-        const ticketRecord = { ticket, key: objectKey, userId: user.id };
-        await env.BETA_LIMITS.put("beta-cinetic-ticket:" + jobId, JSON.stringify(ticketRecord), { expirationTtl: 3600 });
+        const ticketRecord = { ticket, key: objectKey, userId: user.id, size: files.mp4.length };
+        await env.BETA_LIMITS.put("beta-cinetic-ticket:" + jobId, JSON.stringify(ticketRecord), { expirationTtl: 86400 });
         let reviewReport = null, projectData = null;
         try { if (files.review) reviewReport = JSON.parse(new TextDecoder().decode(files.review)); } catch {}
         try { if (files.project) projectData = JSON.parse(new TextDecoder().decode(files.project)); } catch {}
@@ -2539,7 +2557,7 @@ export default {
           project: projectData,
           runUrl: run.html_url
         };
-        await env.BETA_LIMITS.put("beta-cinetic-result:" + user.id + ":" + jobId, JSON.stringify(result), { expirationTtl: 3600 });
+        await env.BETA_LIMITS.put("beta-cinetic-result:" + user.id + ":" + jobId, JSON.stringify(result), { expirationTtl: 86400 });
         return json(result, 200, origin);
       } catch (error) {
         return json({ error: String(error?.message || "No se pudo recuperar el MP4 Cinetic.").slice(0, 500) }, 502, origin);
