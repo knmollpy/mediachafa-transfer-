@@ -5241,7 +5241,7 @@ html.xcat-video-lock,body.xcat-video-lock{width:100%!important;height:100%!impor
 .xcat-m3u-source-row input,
 .xcat-m3u-source-row textarea{
   width:100%;min-width:0;border:1px solid rgba(111,167,216,.25);border-radius:9px;
-  padding:10px 12px;background:#061326;color:#eaf4ff;font:500 12px/1.5 inherit;
+  padding:10px 12px;background:#061326;color:#eaf4ff;font:500 12px/1.5 system-ui,sans-serif;
   outline:none;resize:vertical;
 }
 .xcat-global-m3u-manager .xcat-m3u-add-form input:focus,
