@@ -1547,11 +1547,20 @@
     let response=null,lastNetworkError=null;
     for(const endpoint of [pagesEndpoint,workerEndpoint]){
       try{
-        response=await send(endpoint,token);
-        if(response.status===401&&ownerOnly){
-          const refreshedToken=await accountAuthToken(true);
-          response=await send(endpoint,refreshedToken);
+        const attempts=requestOptions.method==="GET"?3:1;
+        for(let attempt=0;attempt<attempts;attempt++){
+          response=await send(endpoint,token);
+          if(response.status===401&&ownerOnly){
+            const refreshedToken=await accountAuthToken(true);
+            response=await send(endpoint,refreshedToken);
+          }
+          const transient=[408,425,429,500,502,503,504].includes(response.status);
+          if(!transient||attempt===attempts-1)break;
+          try{await response.body?.cancel();}catch{}
+          await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
         }
+        const retryableStatus=response&&[408,425,429,500,502,503,504].includes(response.status);
+        if(retryableStatus&&endpoint===pagesEndpoint)continue;
         break;
       }catch(error){
         lastNetworkError=error;
