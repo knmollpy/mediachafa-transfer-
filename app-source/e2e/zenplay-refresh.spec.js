@@ -344,6 +344,7 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
     onXtreamPage: pageInfo => loaded.push(pageInfo)
   });
 
+  await page.locator('.xcat-side-nav [data-go-screen="catalog"]').first().click();
   await expect(page.locator(".xcat-m3u-diagnostics")).toContainText("1 pelis · 1 series · 0 TV");
   await expect(page.locator(".xcat-m3u-diagnostics")).toContainText("PARCIAL");
   await expect(page.locator(".xcat-m3u-diagnostic-errors")).toHaveCount(0);
