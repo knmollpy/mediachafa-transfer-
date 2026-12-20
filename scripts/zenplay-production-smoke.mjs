@@ -61,6 +61,7 @@ async function main() {
   for (const source of sources) {
     const counts = { movie: 0, series: 0, live: 0 };
     const samples = { movie: null, series: null, live: null };
+    const seriesCandidates = [];
     let offset = 0;
     let index = 0;
     let pages = 0;
@@ -111,6 +112,13 @@ async function main() {
           const page = await requestJson("/catalog/xtream/page?sourceId=" + encodeURIComponent(source.id) +
             "&kind=" + kind + "&offset=0&limit=2");
           xtreamCounts[kind] = Number(page.totalCount || 0);
+          if (kind === "series" && Array.isArray(page.items)) {
+            for (const item of page.items) {
+              if (item && item.providerType === "global-xtream-series" &&
+                  !seriesCandidates.some(candidate => candidate.seriesId === item.seriesId) &&
+                  seriesCandidates.length < 5) seriesCandidates.push(item);
+            }
+          }
           if (!samples[kind] && Array.isArray(page.items)) {
             samples[kind] = page.items.find(item => item.streamUrl) || page.items[0] || null;
           }
@@ -124,24 +132,27 @@ async function main() {
     const playback = {};
     let seriesDetailError = null;
     let seriesDetailEpisodeCount = 0;
+    let seriesDetailCandidatesChecked = 0;
     for (const kind of ["movie", "series", "live"]) {
       let sample = samples[kind];
-      if (kind === "series" && sample && !sample.streamUrl && sample.providerType === "global-xtream-series") {
-        try {
-          const detail = await requestJson("/catalog/xtream/detail?sourceId=" + encodeURIComponent(source.id) +
-            "&seriesId=" + encodeURIComponent(sample.seriesId));
-          const seasons = Object.values(detail.episodes || {});
-          const episodes = seasons.flat();
-          seriesDetailEpisodeCount = episodes.length;
-          const episode = episodes.find(item => item.streamUrl);
-          sample = episode || null;
-          if (!sample) seriesDetailError = "La ficha no devolvió episodios reproducibles.";
-        } catch (error) {
-          seriesDetailError = String(error && error.message || "No se pudo consultar el detalle de la serie.").slice(0, 240);
-          sample = null;
+      if (kind === "series" && sample && !sample.streamUrl) sample = null;
+      if (kind === "series" && !sample) {
+        for (const candidate of seriesCandidates) {
+          seriesDetailCandidatesChecked++;
+          try {
+            const detail = await requestJson("/catalog/xtream/detail?sourceId=" + encodeURIComponent(source.id) +
+              "&seriesId=" + encodeURIComponent(candidate.seriesId));
+            const episodes = Object.values(detail.episodes || {}).flat();
+            seriesDetailEpisodeCount += episodes.length;
+            const episode = episodes.find(item => item && item.streamUrl);
+            if (episode) { sample = episode; break; }
+            seriesDetailError = "La ficha de " + String(candidate.title || "la serie").slice(0, 80) +
+              " no devolvió episodios reproducibles.";
+          } catch (error) {
+            seriesDetailError = String(error && error.message || "No se pudo consultar el detalle de la serie.").slice(0, 240);
+          }
         }
-      } else if (kind === "series" && sample && !sample.streamUrl) {
-        seriesDetailError = "El catálogo de series no proporcionó un identificador de detalle compatible.";
+        if (!sample && !seriesDetailError) seriesDetailError = "No se recibieron identificadores de series compatibles.";
       }
       playback[kind] = await probePlayback(sample && sample.streamUrl);
       if (!playback[kind].ok) failed = true;
@@ -164,6 +175,7 @@ async function main() {
       rawAvailableCounts: combined,
       m3uError: m3uError || null,
       xtreamErrors,
+      seriesDetailCandidatesChecked,
       seriesDetailEpisodeCount,
       seriesDetailError,
       playback
