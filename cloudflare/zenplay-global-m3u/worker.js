@@ -74,9 +74,14 @@ export default {
     // El Cache API es local a cada POP; el KV ya vinculado a ZenPlay
     // conserva el cuerpo completo entre ubicaciones y evita pedir Range al origen.
     const M3U_BODY_CHUNK_SIZE=1024*1024;
+    // El valor KV puede almacenar hasta 25 MiB y su lectura hasta 25 MB.
+    // La M3U real de ZenPlay mide ~23,18 MB: guardar todo en una sola clave
+    // evita la inconsistencia eventual entre manifiesto y 24 bloques distintos.
+    const M3U_BODY_SINGLE_VALUE_MAX_BYTES=24000000;
     const M3U_BODY_CACHE_TTL=3600;
     const m3uBodyPrefix=source=>"zenplay-global-m3u:body:v1:"+String(source&&source.id||"")+":"+
       encodeURIComponent(String(source&&source.updatedAt||""));
+    const m3uWholeBodyKey=source=>m3uBodyPrefix(source)+":whole:v2";
     const kvGetWithRetry=async(key,options)=>{
       let lastError=null;
       for(let attempt=0;attempt<4;attempt++){
@@ -117,15 +122,8 @@ export default {
       if(!source||!source.id||!response.body)return {response,cacheStatus:"UNCACHED",fullSize:0};
       const prefix=m3uBodyPrefix(source),reader=response.body.getReader();
       const chunks=[];
-      let buffer=new Uint8Array(M3U_BODY_CHUNK_SIZE),used=0,total=0,writeOk=true,chunkIndex=0;
-      const saveChunk=async(chunk)=>{
-        chunks.push(chunk);
-        if(writeOk){
-          try{await kv.put(prefix+":chunk:"+chunkIndex,chunk,{expirationTtl:M3U_BODY_CACHE_TTL});}
-          catch{writeOk=false;}
-        }
-        chunkIndex++;
-      };
+      let buffer=new Uint8Array(M3U_BODY_CHUNK_SIZE),used=0,total=0;
+      const saveChunk=chunk=>{chunks.push(chunk);};
       try{
         while(true){
           const part=await reader.read();
@@ -142,26 +140,49 @@ export default {
             buffer.set(bytes.subarray(pos,pos+take),used);
             used+=take;pos+=take;
             if(used===M3U_BODY_CHUNK_SIZE){
-              await saveChunk(buffer);
+              saveChunk(buffer);
               buffer=new Uint8Array(M3U_BODY_CHUNK_SIZE);used=0;
             }
           }
         }
-        if(used>0)await saveChunk(buffer.slice(0,used));
+        if(used>0)saveChunk(buffer.slice(0,used));
       }catch(error){
         try{await reader.cancel();}catch{}
         throw error;
       }
       const contentType=response.headers.get("Content-Type")||"application/vnd.apple.mpegurl";
+      const meta={version:2,size:total,finalUrl,contentType,updatedAt:String(source.updatedAt||"")};
       let cacheStatus="MEMORY_ONLY";
-      if(writeOk){
-        const meta={version:1,size:total,chunkSize:M3U_BODY_CHUNK_SIZE,chunkCount:chunks.length,
-          finalUrl,contentType,updatedAt:String(source.updatedAt||"")};
+      if(total<=M3U_BODY_SINGLE_VALUE_MAX_BYTES){
         try{
-          // El manifiesto se escribe al final: nunca anunciamos una lista cuyos bloques falten.
-          await kv.put(prefix+":meta",JSON.stringify(meta),{expirationTtl:M3U_BODY_CACHE_TTL});
-          cacheStatus="KV_STORED";
+          const headerBytes=new TextEncoder().encode(JSON.stringify(meta));
+          const headerSize=new Uint8Array(4);
+          new DataView(headerSize.buffer).setUint32(0,headerBytes.length,false);
+          const whole=new Uint8Array(4+headerBytes.length+total);
+          whole.set(headerSize,0);whole.set(headerBytes,4);
+          let position=4+headerBytes.length;
+          for(const chunk of chunks){whole.set(chunk,position);position+=chunk.length;}
+          // Un único valor hace atómica la publicación de cuerpo + metadatos.
+          await kv.put(m3uWholeBodyKey(source),whole,{expirationTtl:M3U_BODY_CACHE_TTL});
+          cacheStatus="KV_WHOLE_STORED";
         }catch{cacheStatus="MEMORY_ONLY";}
+      }else{
+        // Respaldo para listas por encima del tamaño de lectura de un único KV value.
+        let writeOk=true,chunkIndex=0;
+        for(const chunk of chunks){
+          if(!writeOk)break;
+          try{await kv.put(prefix+":chunk:"+chunkIndex,chunk,{expirationTtl:M3U_BODY_CACHE_TTL});}
+          catch{writeOk=false;}
+          chunkIndex++;
+        }
+        if(writeOk){
+          try{
+            const chunkMeta={version:1,size:total,chunkSize:M3U_BODY_CHUNK_SIZE,chunkCount:chunks.length,
+              finalUrl,contentType,updatedAt:String(source.updatedAt||"")};
+            await kv.put(prefix+":meta",JSON.stringify(chunkMeta),{expirationTtl:M3U_BODY_CACHE_TTL});
+            cacheStatus="KV_CHUNKED_STORED";
+          }catch{cacheStatus="MEMORY_ONLY";}
+        }
       }
       const headers=new Headers(response.headers);
       headers.delete("Content-Range");
@@ -174,11 +195,42 @@ export default {
     const readM3UBodyFromKV=async(source,raw,offset)=>{
       if(!source||!source.id)return null;
       const prefix=m3uBodyPrefix(source);
+      // Primero leer el valor único. Si está, todo el contenido y sus metadatos
+      // aparecen juntos en cualquier POP: no hay carrera de replicación por chunks.
+      const whole=await kvGetWithRetry(m3uWholeBodyKey(source),{type:"arrayBuffer",cacheTtl:30});
+      if(whole){
+        const all=new Uint8Array(whole);
+        if(all.byteLength<5)throw Object.assign(new Error("La copia M3U compartida está incompleta; reintentá la lectura."),{status:503,retryable:true});
+        const headerLength=new DataView(all.buffer,all.byteOffset,all.byteLength).getUint32(0,false);
+        if(headerLength<2||headerLength>4096||4+headerLength>all.byteLength)throw Object.assign(new Error("Los metadatos de la copia M3U no son válidos."),{status:503,retryable:true});
+        let wholeMeta;
+        try{wholeMeta=JSON.parse(new TextDecoder().decode(all.subarray(4,4+headerLength)));}catch{
+          throw Object.assign(new Error("Los metadatos de la copia M3U no se pudieron leer."),{status:503,retryable:true});
+        }
+        const body=all.subarray(4+headerLength),size=Number(wholeMeta&&wholeMeta.size);
+        if(!wholeMeta||wholeMeta.version!==2||!Number.isSafeInteger(size)||size<=0||
+           size>33554432||size!==body.byteLength||offset<0||offset>size){
+          throw Object.assign(new Error("La copia M3U compartida no coincide con su tamaño publicado."),{status:503,retryable:true});
+        }
+        const finalUrl=String(wholeMeta.finalUrl||raw);
+        const headers=new Headers({
+          "Content-Type":String(wholeMeta.contentType||"application/vnd.apple.mpegurl"),
+          "Content-Length":String(size),
+          "Cache-Control":"no-store",
+          "X-ZenPlay-Final-URL":finalUrl,
+          "X-ZenPlay-Body-Cache":"KV_WHOLE_HIT"
+        });
+        return {
+          response:new Response(body,{status:200,headers}),
+          base:new URL(".",finalUrl).href,
+          finalUrl,actualOffset:0,skipBytes:offset,
+          cacheStatus:"KV_WHOLE_HIT",rangeFallback:false,fullSize:size
+        };
+      }
+      // Compatibilidad con las copias chunked de versiones anteriores y listas >24 MB.
       let meta;
-      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30});}
+      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30);}
       catch(error){throw error;}
-      // Solo un manifiesto realmente ausente es un cold miss. Si existe pero
-      // está incompleto, no volver a descargar la M3U al proveedor.
       if(meta===null)return null;
       if(!meta||meta.version!==1||!Number.isSafeInteger(Number(meta.size))||
          !Number.isSafeInteger(Number(meta.chunkCount))||Number(meta.size)<=0||
