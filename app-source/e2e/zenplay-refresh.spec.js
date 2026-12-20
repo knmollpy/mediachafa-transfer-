@@ -83,6 +83,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
     const providerId = match ? match[1].split("|")[0] : "";
     const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
+    options.onAnimeProviderRequest?.({providerPath, providerId, metasCount: metas.length});
     return route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -199,6 +200,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     latanime: [{ id: "lat-start", type: "series", name: "Latanime cargado al inicio", poster: "" }],
     animegratis: [{ id: "ag-start", type: "series", name: "AnimeGratis cargado al inicio", poster: "" }]
   };
+  const animeRequests = [];
   await openZenPlay(page, {
     paginated: true,
     updatedAt: "2026-12-20T00:00:00.000Z",
@@ -207,6 +209,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     sourceStats: [], items: [], errors: []
   }, {
     animeProviders,
+    onAnimeProviderRequest: request => animeRequests.push(request),
     catalogPages: {
       "0": {
         items: [{
@@ -223,6 +226,8 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   });
 
   await expect(page.locator(".xcat-topbar-title strong")).toContainText("INICIO");
+  await expect.poll(() => animeRequests.length).toBe(5);
+  expect(animeRequests.map(request => request.providerId).sort()).toEqual(["animeav1", "animegratis", "henaojara", "latanime", "tioanime"]);
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U cargada automáticamente" })).toBeVisible();
   for (const title of [
     "AnimeAV1 cargado al inicio",
