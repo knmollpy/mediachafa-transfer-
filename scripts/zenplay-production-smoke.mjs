@@ -93,9 +93,6 @@ async function main() {
     const xtreamErrors = [];
     if (source.xtream && source.xtream.available) {
       for (const kind of ["movie", "series", "live"]) {
-        // Si la M3U terminó bien y ya entregó la categoría, no consultar Xtream
-        // por duplicado; se usa solo como respaldo para categorías ausentes.
-        if (!m3uError && counts[kind] > 0) continue;
         try {
           const page = await requestJson("/catalog/xtream/page?sourceId=" + encodeURIComponent(source.id) +
             "&kind=" + kind + "&offset=0&limit=2");
@@ -105,7 +102,7 @@ async function main() {
           }
         } catch (error) {
           xtreamErrors.push(kind + ": HTTP " + (error.status || "ERROR") + " " + error.message);
-          failed = true;
+          if (m3uError || !counts[kind]) failed = true;
         }
       }
     }
@@ -142,7 +139,7 @@ async function main() {
       m3uNextIndex: index,
       m3uCounts: counts,
       xtreamCounts,
-      combinedCounts: combined,
+      rawAvailableCounts: combined,
       m3uError: m3uError || null,
       xtreamErrors,
       playback
