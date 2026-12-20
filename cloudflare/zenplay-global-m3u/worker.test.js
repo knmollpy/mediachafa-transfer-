@@ -863,9 +863,10 @@ test("retries a Cloudflare 1003 IP redirect through the validated source hostnam
   assert.equal(requests.filter(item => item.host === "provider.example.test" && item.path === "/movie/redirected.mp4").length, 2);
 });
 
-test("does not redownload the provider when a published KV M3U chunk is temporarily missing", async t => {
+test("repairs a missing KV M3U chunk with one full GET instead of a cold Range request", async t => {
   const originalFetch = globalThis.fetch;
   let playlistReads = 0;
+  let rangeReads = 0;
   const playlist = [
     "#EXTM3U",
     '#EXTINF:-1 group-title="Películas",Película cacheada',
@@ -878,6 +879,7 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
     }
     if (url.hostname === "provider.example.test") {
       playlistReads++;
+      if (new Headers(init.headers||{}).has("Range")) rangeReads++;
       return new Response(playlist, {
         status: 200,
         headers: { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": String(new TextEncoder().encode(playlist).length) }
@@ -902,8 +904,11 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
 
   const page = await call(env, "/catalog/page?sourceId=" + encodeURIComponent(savedData.source.id) +
     "&offset=0&index=0&limit=1");
-  assert.equal(page.status, 503, await page.clone().text());
-  assert.equal(playlistReads, 1, "Un bloque KV ausente y sin cache local debe provocar un error reintentable, no otra descarga completa al proveedor.");
+  assert.equal(page.status, 200, await page.clone().text());
+  const pageData=await page.json();
+  assert.equal(pageData.items.length, 1);
+  assert.equal(playlistReads, 2, "Un bloque KV ausente debe repararse con una sola descarga GET completa.");
+  assert.equal(rangeReads, 0, "La recuperación nunca debe volver a pedir un Range frío al proveedor.");
 });test("falls back to Xtream-published HTTP port when HTTPS returns 526 after a 1003 redirect", async t => {
   const originalFetch = globalThis.fetch;
   const requests = [];
