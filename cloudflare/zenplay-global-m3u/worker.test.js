@@ -813,14 +813,12 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
         referer: headers.get("Referer") || "",
         origin: headers.get("Origin") || ""
       });
-      if (userAgent === "Provider-Specific-Agent" || userAgent === "IPTVSmartersPlayer") {
-        return new Response("blocked", { status: 403 });
-      }
       if (userAgent.startsWith("VLC/") &&
           headers.get("Referer") === "https://provider.example.test/" &&
           headers.get("Origin") === "https://provider.example.test") {
         return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
       }
+      return new Response("blocked", { status: 403 });
     }
     throw new Error("Unexpected test request: " + url.href);
   };
@@ -843,8 +841,10 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
     "&o=" + encodeURIComponent(stream.searchParams.get("o")));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
-  assert.deepEqual(userAgents, ["Provider-Specific-Agent", "IPTVSmartersPlayer", "VLC/3.0.21 LibVLC/3.0.21"]);
+  assert.deepEqual(userAgents, ["Provider-Specific-Agent", "IPTVSmartersPlayer", "ZenPlay/1.0", "VLC/3.0.21 LibVLC/3.0.21"]);
   assert.deepEqual(fallbackHeaders, [
+    { referer: "https://provider.example.test/", origin: "https://provider.example.test" },
+    { referer: "https://provider.example.test/", origin: "https://provider.example.test" },
     { referer: "https://provider.example.test/", origin: "https://provider.example.test" },
     { referer: "https://provider.example.test/", origin: "https://provider.example.test" }
   ]);
