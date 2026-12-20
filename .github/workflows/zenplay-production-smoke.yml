@@ -1,0 +1,22 @@
+name: ZenPlay production catalog and playback smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "cloudflare/zenplay-global-m3u/worker.js"
+      - "scripts/zenplay-production-smoke.mjs"
+      - ".github/workflows/zenplay-production-smoke.yml"
+
+jobs:
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Read complete production catalog and test playback types
+        run: node scripts/zenplay-production-smoke.mjs
