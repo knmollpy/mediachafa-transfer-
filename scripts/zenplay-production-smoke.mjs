@@ -25,13 +25,27 @@ async function probePlayback(streamUrl) {
     if (response.body) {
       const reader = response.body.getReader();
       const part = await reader.read();
-      if (part.value) prefix = new TextDecoder().decode(part.value.slice(0, 256));
+      if (part.value) prefix = new TextDecoder().decode(part.value.slice(0, 2048));
       await reader.cancel().catch(() => {});
     }
     const looksLikeErrorPage = /^(?:\\s*<!doctype html|\\s*<html)/i.test(prefix);
     const looksLikeJsonError = contentType.includes("application/json") || /^\\s*\\{\\s*"error"/i.test(prefix);
     const ok = (response.status === 200 || response.status === 206) && !looksLikeErrorPage && !looksLikeJsonError;
-    return { ok, status: response.status, contentType: contentType.split(";")[0] || "unknown" };
+    let upstreamError = null;
+    if (looksLikeJsonError) {
+      try {
+        const data = JSON.parse(prefix);
+        const raw = String(data.error || data.message || data.detail || data.code || "Respuesta JSON no reproducible");
+        upstreamError = raw
+          .replace(/https?:\\/\\/[^\\s"'<>]+/gi, "[URL oculta]")
+          .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\\s"'<>]*/gi, "$1[oculto]")
+          .replace(/\\b(?:password|passwd|token|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+/gi, "$1[oculto]")
+          .slice(0, 240);
+      } catch {
+        upstreamError = "El proveedor devolvió JSON de error.";
+      }
+    }
+    return { ok, status: response.status, contentType: contentType.split(";")[0] || "unknown", upstreamError };
   } catch (error) {
     return { ok: false, status: error && error.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR" };
   }
