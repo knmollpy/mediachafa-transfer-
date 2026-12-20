@@ -231,6 +231,65 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
   expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }, { offset: 250, index: 2 }]);
 });
 
+test("ZenPlay muestra las tres categorías M3U completas sin volver a consultar Xtream", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const xtreamCalls = [];
+  await openZenPlay(page, {
+    paginated: true,
+    updatedAt: "2026-12-20T00:00:00.000Z",
+    sources: [{
+      id: "complete-m3u", label: "M3U completo",
+      updatedAt: "2026-12-20T00:00:00.000Z",
+      xtream: { available: true, endpoint: true }
+    }],
+    totalCount: 0, counts: { movie: 0, series: 0, live: 0 },
+    sourceStats: [], items: [], errors: []
+  }, {
+    catalogPages: {
+      "0": {
+        items: [
+          {
+            id: "complete-m3u:0", sourceId: "complete-m3u", sourceLabel: "M3U completo",
+            title: "Película completa de la M3U", group: "Películas", type: "movie",
+            tvgId: "", logo: "",
+            streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=full-movie&i=0&h=movie&o=0"
+          },
+          {
+            id: "complete-m3u:1", sourceId: "complete-m3u", sourceLabel: "M3U completo",
+            title: "Serie completa S01E01 - Episodio uno", group: "Series", type: "series",
+            tvgId: "", logo: "",
+            streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=full-episode&i=1&h=series&o=120"
+          },
+          {
+            id: "complete-m3u:2", sourceId: "complete-m3u", sourceLabel: "M3U completo",
+            title: "Canal completo de la M3U", group: "Noticias", type: "live",
+            tvgId: "canal.test", logo: "",
+            streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=full-live&i=2&h=live&o=250"
+          }
+        ],
+        nextOffset: 400, nextIndex: 3, done: true, scannedLines: 8,
+        totalEntries: 3, streamLines: 3, skipped: 0, invalidExamples: [],
+        counts: { movie: 1, series: 1, live: 1 }, usableCount: 3
+      }
+    },
+    xtreamPages: {},
+    onXtreamPage: request => xtreamCalls.push(request)
+  });
+
+  await page.locator('.xcat-side-nav [data-go-screen="movies"]').first().click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película completa de la M3U" })).toBeVisible();
+
+  await page.locator('.xcat-side-nav [data-go-screen="series"]').first().click();
+  const seriesCard = page.locator(".xcat-card-title").filter({ hasText: "Serie completa" });
+  await expect(seriesCard).toBeVisible();
+  await seriesCard.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Episodio uno");
+
+  await page.locator('.xcat-side-nav [data-go-screen="live"]').first().click();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Canal completo de la M3U" })).toBeVisible();
+  expect(xtreamCalls).toEqual([]);
+});
+
 test("ZenPlay importa películas y series desde player_api de una M3U Xtream", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const loaded = [];
