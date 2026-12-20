@@ -658,7 +658,10 @@ export default {
           return shared;
         }
       }catch(error){sharedReadError=error;}
-      if(sharedReadError)throw sharedReadError;
+      // Ante un KV parcialmente propagado, reparar este POP con un GET
+      // completo (sin Range). Si el origen también falla, devolver 503 para
+      // que el cliente reintente; nunca convertirlo en una lista incompleta.
+      if(sharedReadError&&!sharedReadError.retryable)throw sharedReadError;
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         // Ante un KV miss, solicitar la lista completa y guardarla una sola vez.
