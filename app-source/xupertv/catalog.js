@@ -1779,7 +1779,7 @@
               if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
               const oldOffset=offset,oldIndex=index;
               const pagePath="/catalog/page?sourceId="+encodeURIComponent(source.id)+
-                "&offset="+encodeURIComponent(offset)+"&index="+encodeURIComponent(index)+"&limit=300";
+                "&offset="+encodeURIComponent(offset)+"&index="+encodeURIComponent(index)+"&limit=1000";
               const page=await globalM3URequest(pagePath);
               const batch=Array.isArray(page.items)?page.items:[];
               entries.push(...batch);
