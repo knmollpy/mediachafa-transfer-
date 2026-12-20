@@ -904,7 +904,74 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
     "&offset=0&index=0&limit=1");
   assert.equal(page.status, 503, await page.clone().text());
   assert.equal(playlistReads, 1, "Un bloque KV ausente y sin cache local debe provocar un error reintentable, no otra descarga completa al proveedor.");
-});test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
+});test("uses Xtream-published HTTPS port after a stream redirect returns error 1003", async t => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película con puerto Xtream oficial',
+    "https://provider.example.test/movie/55.mp4"
+  ].join("\n");
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    const headers = new Headers(init.headers || {});
+    requests.push({ href: url.href, host: url.hostname, port: url.port, path: url.pathname, referer: headers.get("Referer") || "", origin: headers.get("Origin") || "" });
+    if (url.hostname === "supabase.example.test") return Response.json({ id: "owner-test", is_anonymous: false });
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/get.php")) {
+      return new Response(playlist, { status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" } });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/player_api.php")) {
+      assert.equal(url.searchParams.get("username"), "testuser");
+      assert.equal(url.searchParams.get("password"), "testpass");
+      return Response.json({
+        user_info: { auth: 1, status: "Active" },
+        server_info: {
+          url: "provider.example.test",
+          server_protocol: "http",
+          port: "8880",
+          https_port: "8443"
+        }
+      });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/movie/55.mp4" && !url.port) {
+      return new Response(null, { status: 302, headers: { Location: "https://80.251.153.79/movie/55.mp4" } });
+    }
+    if (url.hostname === "80.251.153.79") {
+      return new Response("error code: 1003", { status: 403, headers: { Server: "cloudflare", "Content-Type": "text/plain" } });
+    }
+    if (url.hostname === "provider.example.test" && url.port === "8443" && url.pathname === "/movie/55.mp4") {
+      assert.equal(headers.get("Referer"), "https://provider.example.test:8443/");
+      assert.equal(headers.get("Origin"), "https://provider.example.test:8443");
+      return new Response("video from Xtream HTTPS port", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({
+      label: "Xtream con puertos oficiales",
+      url: "https://provider.example.test/get.php?username=testuser&password=testpass&type=m3u_plus"
+    })
+  });
+  assert.equal(saved.status, 200);
+  const catalog = await readCatalog(env, 10);
+  assert.equal(catalog.totalCount, 1);
+  const stream = new URL(catalog.items[0].streamUrl);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(stream.searchParams.get("token")) +
+    "&i=" + encodeURIComponent(stream.searchParams.get("i")) +
+    "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
+    "&o=" + encodeURIComponent(stream.searchParams.get("o")));
+  assert.equal(playback.status, 200, await playback.clone().text());
+  assert.equal(await playback.text(), "video from Xtream HTTPS port");
+  assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8443"), true);
+  assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), false);
+});
+
+test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
   const playlist = ["#EXTM3U"];
