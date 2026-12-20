@@ -1,5 +1,5 @@
 const base = (process.env.ZENPLAY_WORKER_URL || "https://zenplay-global-m3u.nxmollpy.workers.dev").replace(/\/$/, "");
-const timeoutMs = 30000;
+const timeoutMs = 45000;
 
 async function requestJson(path) {
   const response = await fetch(base + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
