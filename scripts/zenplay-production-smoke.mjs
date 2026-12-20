@@ -62,6 +62,9 @@ async function main() {
     const counts = { movie: 0, series: 0, live: 0 };
     const samples = { movie: null, series: null, live: null };
     const seriesCandidates = [];
+    const m3uCacheStatuses = {};
+    let rangeFallbackPages = 0;
+    let m3uBytes = 0;
     let offset = 0;
     let index = 0;
     let pages = 0;
@@ -78,6 +81,10 @@ async function main() {
         failed = true;
         break;
       }
+      const cacheStatus=String(page.cacheStatus||"UNKNOWN").toUpperCase();
+      m3uCacheStatuses[cacheStatus]=(m3uCacheStatuses[cacheStatus]||0)+1;
+      if(page.rangeFallback)rangeFallbackPages++;
+      m3uBytes=Math.max(m3uBytes,Number(page.totalBytes||0));
       for (const type of ["movie", "series", "live"]) {
         counts[type] += Number(page.counts && page.counts[type] || 0);
         if (!samples[type] && Array.isArray(page.items)) {
@@ -177,6 +184,10 @@ async function main() {
       m3uPages: pages,
       m3uNextOffset: offset,
       m3uNextIndex: index,
+      m3uBytes,
+      m3uLimitBytes: 33554432,
+      m3uCacheStatuses,
+      rangeFallbackPages,
       m3uCounts: counts,
       xtreamCounts,
       xtreamStatus,
