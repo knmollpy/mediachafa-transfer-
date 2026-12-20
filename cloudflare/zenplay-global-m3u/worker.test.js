@@ -210,6 +210,69 @@ test("classifies Xtream movie, series and live paths even when group-title is ge
   assert.equal(catalog.items.find(item => item.title === "Canal de cine en vivo").type, "live");
 });
 
+test("detects VOD and series metadata in M3U and plays movies, episodes and live channels", async t => {
+  const originalFetch = globalThis.fetch;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 tvg-type="movie" group-title="Otros",Película identificada por tvg-type',
+    "https://media.example.test/assets/movie-101.ts",
+    '#EXTINF:-1 tvg-type="series" group-title="Otros",The Expanse S01 E02 - The Big Empty',
+    "https://media.example.test/assets/episode-202.mp4",
+    '#EXTINF:-1 group-title="VOD | Películas HD",Película identificada por categoría',
+    "https://media.example.test/assets/movie-303.m3u8",
+    '#EXTINF:-1 group-title="USA Movies",Canal de películas en vivo',
+    "https://media.example.test/linear/channel-404.m3u8",
+    '#EXTINF:-1 tvg-type="live" group-title="Otros",Canal deportivo',
+    "https://media.example.test/assets/channel-505.mp4"
+  ].join("\n");
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response(playlist, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "media.example.test") {
+      return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST", headers: ownerHeaders(),
+    body: JSON.stringify({ label: "M3U con VOD y TV", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+
+  const catalog = await readCatalog(env, 2);
+  assert.equal(catalog.totalCount, 5);
+  assert.deepEqual(catalog.counts, { movie: 2, series: 1, live: 2 });
+  assert.equal(catalog.items.find(item => item.title === "Película identificada por tvg-type").type, "movie");
+  assert.equal(catalog.items.find(item => item.title === "The Expanse S01 E02 - The Big Empty").type, "series");
+  assert.equal(catalog.items.find(item => item.title === "Película identificada por categoría").type, "movie");
+  assert.equal(catalog.items.find(item => item.title === "Canal de películas en vivo").type, "live");
+  assert.equal(catalog.items.find(item => item.title === "Canal deportivo").type, "live");
+
+  // Probar la ruta real del reproductor con un elemento de cada tipo.
+  for (const type of ["movie", "series", "live"]) {
+    const item = catalog.items.find(entry => entry.type === type);
+    assert.ok(item, "Debe existir un elemento "+type);
+    const stream = new URL(item.streamUrl);
+    const playback = await call(env, "/stream?token=" + encodeURIComponent(stream.searchParams.get("token")) +
+      "&i=" + encodeURIComponent(stream.searchParams.get("i")) +
+      "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
+      "&o=" + encodeURIComponent(stream.searchParams.get("o")));
+    assert.equal(playback.status, 200, "Debe reproducir "+type);
+    assert.equal(await playback.text(), "video bytes");
+  }
+});
+
 test("imports Xtream VOD and series from M3U credentials and proxies a selected episode", async t => {
   const originalFetch = globalThis.fetch;
   const playlist = [
