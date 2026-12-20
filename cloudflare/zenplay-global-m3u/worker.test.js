@@ -16,9 +16,20 @@ function makeEnv(initial = null) {
         async get(key, type) {
           const raw = store.get(key);
           if (raw == null) return null;
-          return type === "json" ? JSON.parse(raw) : raw;
+          const requestedType = typeof type === "string" ? type : type && type.type;
+          if (requestedType === "json") return typeof raw === "string" ? JSON.parse(raw) : raw;
+          if (requestedType === "arrayBuffer") {
+            if (raw instanceof ArrayBuffer) return raw.slice(0);
+            if (ArrayBuffer.isView(raw)) return raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength);
+            return new TextEncoder().encode(String(raw)).buffer;
+          }
+          return raw;
         },
-        async put(key, value) { store.set(key, String(value)); }
+        async put(key, value) {
+          if (value instanceof ArrayBuffer) store.set(key, value.slice(0));
+          else if (ArrayBuffer.isView(value)) store.set(key, value.buffer.slice(value.byteOffset, value.byteOffset + value.byteLength));
+          else store.set(key, String(value));
+        }
       },
       OWNER_USER_ID: "owner-test",
       SUPABASE_URL: "https://supabase.example.test",
@@ -273,7 +284,7 @@ test("detects VOD and series metadata in M3U and plays movies, episodes and live
   }
 });
 
-test("reuses the encrypted provider session cookie for M3U range pages and Xtream catalog reads", async t => {
+test("reuses the encrypted provider session cookie and shared M3U cache for Xtream catalog reads", async t => {
   const originalFetch = globalThis.fetch;
   const playlist = [
     "#EXTM3U",
@@ -288,7 +299,7 @@ test("reuses the encrypted provider session cookie for M3U range pages and Xtrea
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
     const headers = new Headers(init.headers || {});
-    observed.push({ path: url.pathname, cookie: headers.get("Cookie") || "", referer: headers.get("Referer") || "", origin: headers.get("Origin") || "" });
+    observed.push({ path: url.pathname, cookie: headers.get("Cookie") || "", range: headers.get("Range") || "", referer: headers.get("Referer") || "", origin: headers.get("Origin") || "" });
     if (url.hostname === "supabase.example.test") {
       return Response.json({ id: "owner-test", is_anonymous: false });
     }
@@ -349,10 +360,8 @@ test("reuses the encrypted provider session cookie for M3U range pages and Xtrea
   const catalog = await readCatalog(env, 1);
   assert.equal(catalog.totalCount, 2);
   assert.deepEqual(catalog.counts, { movie: 1, series: 0, live: 1 });
-  const rangeRequest = observed.find(item => item.path.endsWith("/get.php") && item.cookie === "session=abc123");
-  assert.ok(rangeRequest, "La cookie debe enviarse al continuar leyendo la M3U");
-  assert.equal(rangeRequest.origin, "https://provider.example.test");
-  assert.equal(rangeRequest.referer, "https://provider.example.test/");
+  assert.equal(observed.some(item => item.path.endsWith("/get.php") && item.range), false,
+    "Las páginas posteriores deben leer la copia KV compartida y no volver a pedir Range al proveedor.");
 
   const xtream = await call(env, "/catalog/xtream/page?sourceId=" + sourceId + "&kind=movie&offset=0&limit=10");
   assert.equal(xtream.status, 200);
@@ -768,7 +777,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   ]);
 });
 
-test("streams an 84652-entry M3U through the tiered cache and resolves the last indexed stream", async t => {
+test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
   const playlist = ["#EXTM3U"];
@@ -777,9 +786,8 @@ test("streams an 84652-entry M3U through the tiered cache and resolves the last 
     playlist.push("https://media.example.test/" + i + ".mp4");
   }
   const body = playlist.join("\n");
-  const bytes = new TextEncoder().encode(body);
-  const edgeCache = { bytes: null, hits: 0, rangeOriginRequests: 0, fullRequests: 0 };
-  const providerCalls = [];
+  let fullRequests = 0;
+  let rangeRequests = 0;
 
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
@@ -788,40 +796,17 @@ test("streams an 84652-entry M3U through the tiered cache and resolves the last 
     }
     if (url.hostname === "provider.example.test") {
       const headers = new Headers(init.headers || {});
-      const range = headers.get("Range");
-      const cf = init.cf || {};
-      providerCalls.push({ range: range || "", cf });
-      assert.equal(cf.cacheEverything, true, "Cada lectura M3U debe usar el cache global de fetch");
-      assert.equal(cf.cacheTtlByStatus["200-299"], 1800);
-      assert.equal(cf.cacheTtlByStatus["400-599"], 0);
-
-      if (range) {
-        const match = range.match(/bytes=(\d+)-/);
-        const start = Number(match && match[1] || 0);
-        if (!edgeCache.bytes) {
-          edgeCache.rangeOriginRequests++;
-          return new Response("origin does not accept cold Range requests", { status: 503 });
-        }
-        edgeCache.hits++;
-        const slice = edgeCache.bytes.slice(start);
-        return new Response(slice, {
-          status: 206,
-          headers: {
-            "Content-Type": "application/vnd.apple.mpegurl",
-            "Content-Range": "bytes " + start + "-" + (edgeCache.bytes.length - 1) + "/" + edgeCache.bytes.length,
-            "CF-Cache-Status": "HIT"
-          }
-        });
+      if (headers.has("Range")) {
+        rangeRequests++;
+        return new Response("Range requests are rejected by this provider", { status: 503 });
       }
-
-      edgeCache.fullRequests++;
-      edgeCache.bytes = bytes;
+      fullRequests++;
+      const bytes = new TextEncoder().encode(body);
       return new Response(body, {
         status: 200,
         headers: {
           "Content-Type": "application/vnd.apple.mpegurl",
-          "Content-Length": String(bytes.length),
-          "CF-Cache-Status": edgeCache.fullRequests === 1 ? "MISS" : "HIT"
+          "Content-Length": String(bytes.length)
         }
       });
     }
@@ -832,7 +817,7 @@ test("streams an 84652-entry M3U through the tiered cache and resolves the last 
   };
   t.after(() => { globalThis.fetch = originalFetch; });
 
-  const { env } = makeEnv();
+  const { env, store } = makeEnv();
   const saved = await call(env, "/sources", {
     method: "POST",
     headers: ownerHeaders(),
@@ -843,9 +828,13 @@ test("streams an 84652-entry M3U through the tiered cache and resolves the last 
   const catalog = await readCatalog(env, 500);
   assert.equal(catalog.totalCount, itemCount);
   assert.equal(catalog.sourceStats[0].usableCount, itemCount);
-  assert.equal(edgeCache.hits > 0, true, "Los rangos deben resolverse desde la caché global");
-  assert.equal(edgeCache.rangeOriginRequests, 0, "No se deben pedir rangos fríos al proveedor");
-  assert.equal(providerCalls.every(call => call.cf.cacheEverything === true), true);
+  assert.equal(fullRequests, 1, "La M3U completa debe descargarse una sola vez al calentarse la caché.");
+  assert.equal(rangeRequests, 0, "No se deben enviar rangos al origen en páginas posteriores.");
+  const manifestKey = [...store.keys()].find(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.endsWith(":meta"));
+  assert.ok(manifestKey, "Debe existir el manifiesto de la copia compartida.");
+  const manifest = JSON.parse(store.get(manifestKey));
+  assert.equal(manifest.chunkCount > 1, true);
+  assert.equal(manifest.size <= 33554432, true);
 
   const lastUrl = new URL(catalog.items[itemCount - 1].streamUrl);
   assert.ok(lastUrl.searchParams.get("token"));
@@ -860,8 +849,7 @@ test("streams an 84652-entry M3U through the tiered cache and resolves the last 
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
 });
-
-test("recovers the next M3U page with a full cached GET when the provider rejects Range with 503", async t => {
+test("keeps paging from shared KV when the provider rejects every Range request with 503", async t => {
   const originalFetch = globalThis.fetch;
   const playlist = [
     "#EXTM3U",
@@ -870,17 +858,15 @@ test("recovers the next M3U page with a full cached GET when the provider reject
     '#EXTINF:-1 group-title="Series",Segunda serie S01E01',
     "https://media.example.test/series-2.mp4"
   ].join("\n");
-  const rangeCalls = [];
+  let rangeCalls = 0;
   let fullCalls = 0;
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
     if (url.hostname === "supabase.example.test") return Response.json({ id: "owner-test", is_anonymous: false });
     if (url.hostname === "provider.example.test") {
       const headers = new Headers(init.headers || {});
-      const range = headers.get("Range") || "";
-      assert.equal(init.cf.cacheEverything, true);
-      if (range) {
-        rangeCalls.push(range);
+      if (headers.has("Range")) {
+        rangeCalls++;
         return new Response("Range not supported by origin", { status: 503, headers: { "Retry-After": "0" } });
       }
       fullCalls++;
@@ -905,6 +891,6 @@ test("recovers the next M3U page with a full cached GET when the provider reject
   const catalog = await readCatalog(env, 1);
   assert.equal(catalog.totalCount, 2);
   assert.deepEqual(catalog.items.map(item => item.title), ["Primera película", "Segunda serie S01E01"]);
-  assert.equal(rangeCalls.length, 3, "El Range fallido debe reintentarse antes de usar el GET completo");
-  assert.equal(fullCalls >= 2, true, "El GET completo debe servir como alternativa segura");
+  assert.equal(rangeCalls, 0, "La paginación compartida no debe depender de Range.");
+  assert.equal(fullCalls, 1, "La lista debe descargarse completa una sola vez.");
 });
