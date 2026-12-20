@@ -93,6 +93,9 @@ async function main() {
     const xtreamErrors = [];
     if (source.xtream && source.xtream.available) {
       for (const kind of ["movie", "series", "live"]) {
+        // Si la M3U terminó bien y ya entregó la categoría, no consultar Xtream
+        // por duplicado; se usa solo como respaldo para categorías ausentes.
+        if (!m3uError && counts[kind] > 0) continue;
         try {
           const page = await requestJson("/catalog/xtream/page?sourceId=" + encodeURIComponent(source.id) +
             "&kind=" + kind + "&offset=0&limit=2");
@@ -133,7 +136,10 @@ async function main() {
     if (!combined.movie || !combined.series || !combined.live) failed = true;
     report.push({
       source: source.label || "Servidor M3U",
+      providerCookiePresent: Boolean(source.providerCookiePresent),
       m3uPages: pages,
+      m3uNextOffset: offset,
+      m3uNextIndex: index,
       m3uCounts: counts,
       xtreamCounts,
       combinedCounts: combined,
