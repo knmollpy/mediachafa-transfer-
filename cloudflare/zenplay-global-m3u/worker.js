@@ -38,7 +38,11 @@ export default {
     };
     const b64url=bytes=>{let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
     const un64=s=>{const x=String(s||"").replace(/-/g,"+").replace(/_/g,"/");const b=atob(x+"===".slice((x.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0));};
-    const providerCookieKey=source=>"zenplay-provider-cookie:"+String(source&&source.id||"");
+    const providerCookieKey=source=>{
+      let host="";
+      try{host=new URL(source&&source.url||"").host.toLowerCase();}catch{}
+      return "zenplay-provider-cookie:v2:"+String(source&&source.id||"")+":"+host;
+    };
     const normalizeSetCookie=raw=>String(raw||"").split(/,(?=\s*[^;,=\s]+=[^;,]+)/)
       .map(part=>part.split(";")[0].trim()).filter(part=>/^[^=\s]+=/.test(part)).join("; ");
     const rememberProviderCookie=async(source,raw)=>{
@@ -1115,16 +1119,19 @@ export default {
       const input=await request.json().catch(()=>({})),label=String(input.label||"").trim().slice(0,80),raw=String(input.url||"").trim();
       if(!label)return json({error:"Escribí un nombre para identificar el servidor."},400);
       if(!raw||raw.length>4096)return json({error:"Pegá un enlace M3U válido."},400);
-      let u,validation,pending=false;
+      let u;
+      try{u=parseUrl(raw).href;}catch(e){return json({error:e&&e.message||"El enlace M3U no es válido."},400);}
+      const c=await config(),s={id:crypto.randomUUID(),label,url:u,updatedAt:new Date().toISOString()};
+      let validation,pending=false;
       try{
-        u=parseUrl(raw).href;
-        validation=await validateM3U(u,{id:"preview",label});
+        // Validar con el ID y la URL definitivos: cookie y caché deben quedar
+        // asociadas al mismo servidor que se usará en la paginación.
+        validation=await validateM3U(u,s);
       }catch(e){
         if(!e||!e.retryable)return json({error:e&&e.message||"No se pudo validar la lista."},400);
         pending=true;
         validation={usableCount:0,entryCount:0,streamLines:0,skippedCount:0,counts:{movie:0,series:0,live:0},retryable:true,error:safeDiagnostic(e.message)};
       }
-      const c=await config(),s={id:crypto.randomUUID(),label,url:u,updatedAt:new Date().toISOString()};
       c.sources.push(s);await persist(c);
       return json({ok:true,pending,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},total:c.sources.length,validation},pending?202:200);
     }
@@ -1135,17 +1142,21 @@ export default {
       if(!label)return json({error:"El nombre del servidor no puede quedar vacío."},400);
       let validation=null,pending=false;
       if(input.url!==undefined){
-        const nextUrl=parseUrl(String(input.url).trim()).href;
+        let nextUrl;
+        try{nextUrl=parseUrl(String(input.url).trim()).href;}catch(e){return json({error:e&&e.message||"El enlace M3U no es válido."},400);}
+        const nextUpdatedAt=new Date().toISOString();
+        const validationSource={...s,label,url:nextUrl,updatedAt:nextUpdatedAt};
         try{
-          validation=await validateM3U(nextUrl,{id:s.id,label});
-          s.url=nextUrl;
+          validation=await validateM3U(nextUrl,validationSource);
         }catch(e){
           if(!e||!e.retryable)return json({error:e&&e.message||"No se pudo validar la lista."},400);
-          s.url=nextUrl;pending=true;
+          pending=true;
           validation={usableCount:0,entryCount:0,streamLines:0,skippedCount:0,counts:{movie:0,series:0,live:0},retryable:true,error:safeDiagnostic(e.message)};
         }
+        s.url=nextUrl;
+        s.updatedAt=nextUpdatedAt;
       }
-      s.label=label;s.updatedAt=new Date().toISOString();await persist(c);
+      s.label=label;await persist(c);
       return json({ok:true,pending,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},validation},pending?202:200);
     }
     if(match&&request.method==="DELETE"){
