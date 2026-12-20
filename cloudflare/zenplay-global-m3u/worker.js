@@ -128,7 +128,7 @@ export default {
       error.attempts=attempts;
       return error;
     };
-    const fetchM3UResponse=async (url,extraHeaders={},source=null)=>{
+    const fetchM3UResponse=async (url,extraHeaders={},source=null,options={})=>{
       let lastNetworkError=null;
       for(let attempt=1;attempt<=3;attempt++){
         let response;
@@ -152,7 +152,17 @@ export default {
             requestHeaders.Referer=sourceOrigin+"/";
             requestHeaders.Origin=sourceOrigin;
           }
-          response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:requestHeaders});
+          const init={redirect:"manual",signal:AbortSignal.timeout(45000),headers:requestHeaders};
+          // Las continuaciones de una M3U deben reutilizar la misma respuesta
+          // completa en la caché distribuida de Cloudflare. caches.default es
+          // local a un centro de datos y no garantiza un HIT entre distintos POP.
+          if(options&&options.cachePlaylist){
+            init.cf={
+              cacheEverything:true,
+              cacheTtlByStatus:{"200-299":1800,"301-302":60,"303-399":0,"400-599":0}
+            };
+          }
+          response=await fetch(url,init);
         }catch(error){
           lastNetworkError=error;
           if(attempt<3){
@@ -190,7 +200,7 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v3/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v4/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
@@ -474,19 +484,31 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v3/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v4/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
             const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
-            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset};
+            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset,cacheStatus:"LOCAL_HIT",rangeFallback:false};
           }
         }
       }catch{cache=null;cacheKey=null;}
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const extra=offset>0?{"Range":"bytes="+offset+"-"}:{};
-        const r=await fetchM3UResponse(u,extra,source);
+        let r,rangeFallback=false;
+        try{
+          // Se usa el cache de fetch de Cloudflare (tiered) para que los
+          // siguientes rangos no vuelvan al proveedor desde otro POP.
+          r=await fetchM3UResponse(u,extra,source,{cachePlaylist:true});
+        }catch(error){
+          // Si el origen o un salto de CDN rechaza Range con 5xx, volver a
+          // pedir la lista completa. Si el GET normal está permitido, se
+          // descarta el prefijo localmente y se sigue paginando sin perder datos.
+          if(offset<=0||!error||!error.retryable)throw error;
+          r=await fetchM3UResponse(u,{},source,{cachePlaylist:true});
+          rangeFallback=true;
+        }
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");
           if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
@@ -495,12 +517,13 @@ export default {
         }
         if(!r.ok)throw m3UHttpError(r.status,1,retryAfterMs(r));
         const length=Number(r.headers.get("Content-Length")||0);
-        if(length>33554432||(r.status===206&&offset+length>33554432))throw Error("La lista supera 32 MB.");
+        const rangeHeader=r.headers.get("Content-Range")||"";
+        const rangeMatch=rangeHeader.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
+        const fullSize=rangeMatch?Number(rangeMatch[3]):(r.status===200?length:0);
+        if(length>33554432||fullSize>33554432||(r.status===206&&offset+length>33554432))throw Error("La lista supera 32 MB.");
         let actualOffset=0,skipBytes=offset;
         if(offset>0&&r.status===206){
-          const range=r.headers.get("Content-Range")||"";
-          const match=range.match(/^bytes\s+(\d+)-/i);
-          if(!match||Number(match[1])!==offset)throw Error("El proveedor respondió un rango de M3U que no coincide con la posición solicitada.");
+          if(!rangeMatch||Number(rangeMatch[1])!==offset)throw Error("Cloudflare o el proveedor respondió un rango de M3U que no coincide con la posición solicitada.");
           actualOffset=offset;
           skipBytes=0;
         }
@@ -516,7 +539,11 @@ export default {
             await cache.put(cacheKey,new Response(clone.body,{status:200,headers}));
           }catch{}
         }
-        return {response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes};
+        return {
+          response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes,
+          cacheStatus:String(r.headers.get("CF-Cache-Status")||"MISS").toUpperCase(),
+          rangeFallback,fullSize
+        };
       }
       throw Error("El proveedor realizó más de 8 redirecciones al entregar la M3U.");
     };
@@ -692,6 +719,9 @@ export default {
         return {
           items,nextOffset,done,nextIndex:validIndex,scannedLines,totalEntries,streamLines,
           skipped,invalidExamples,counts,validCount:items.length,
+          cacheStatus:fetched.cacheStatus||"UNKNOWN",
+          rangeFallback:Boolean(fetched.rangeFallback),
+          totalBytes:Number(fetched.fullSize||0),
           finalHost:(()=>{try{return new URL(fetched.finalUrl).host;}catch{return "";}})()
         };
       }finally{
@@ -1032,7 +1062,8 @@ export default {
           items,nextOffset:parsed.nextOffset,nextIndex:parsed.nextIndex,done:parsed.done,
           scannedLines:parsed.scannedLines,totalEntries:parsed.totalEntries,streamLines:parsed.streamLines,
           skipped:parsed.skipped,invalidExamples:parsed.invalidExamples,counts:parsed.counts,
-          usableCount:parsed.validCount,finalHost:parsed.finalHost
+          usableCount:parsed.validCount,cacheStatus:parsed.cacheStatus,
+          rangeFallback:parsed.rangeFallback,totalBytes:parsed.totalBytes,finalHost:parsed.finalHost
         });
       }catch(e){
         const status=Number(e&&e.status)||502;
