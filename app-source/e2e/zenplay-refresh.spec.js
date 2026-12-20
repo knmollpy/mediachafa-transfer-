@@ -247,6 +247,63 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   await expect(page.locator('.xcat-side-nav [data-go-screen="anime"]')).not.toHaveClass(/active/);
 });
 
+test("ZenPlay carga automáticamente las cuentas Xtream del propietario y las mezcla en Inicio", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    const auth = async () => ({ token: "e2e-owner-token", owner: true, anonymous: false });
+    Object.defineProperty(window, "mediaChafaBetaAuth", {
+      configurable: false,
+      get: () => auth,
+      set: () => {}
+    });
+  });
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: {}, canEdit: true })
+  }));
+  await page.route("**/xupertv/accounts", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ accounts: [{ id: "account-owner-1", label: "Servidor Xtream guardado" }] })
+  }));
+  await page.route("**/xupertv/catalog**", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({
+      movies: [{
+        stream_id: 101, name: "Película de Xtream cargada al entrar",
+        stream_icon: "", container_extension: "mp4", category_id: "1",
+        category_name: "Películas"
+      }],
+      series: [{
+        series_id: 202, name: "Serie de Xtream cargada al entrar",
+        cover: "", category_id: "2", category_name: "Series"
+      }],
+      live: [{
+        stream_id: 303, name: "Canal de Xtream cargado al entrar",
+        stream_icon: "", category_id: "3", category_name: "Noticias"
+      }],
+      categories: { movies: [], series: [], live: [] },
+      successfulAccounts: 1, failedAccounts: 0, totalAccounts: 1,
+      nextOffset: null
+    })
+  }));
+
+  await openZenPlay(page);
+  await expect(page.locator(".xcat-card-title").filter({
+    hasText: "Película de Xtream cargada al entrar"
+  })).toBeVisible();
+  await expect(page.locator(".xcat-card-title").filter({
+    hasText: "Serie de Xtream cargada al entrar"
+  })).toBeVisible();
+  await expect(page.locator(".xcat-card-title").filter({
+    hasText: "Canal de Xtream cargado al entrar"
+  })).toBeVisible();
+  await expect(page.locator('.xcat-side-nav [data-go-screen="accounts"]')).not.toHaveClass(/active/);
+  await expect(page.locator('.xcat-side-nav [data-go-screen="catalog"]')).not.toHaveClass(/active/);
+});
+
 test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecutivas", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const cursors = [];
