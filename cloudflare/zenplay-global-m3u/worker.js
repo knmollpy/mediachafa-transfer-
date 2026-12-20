@@ -1260,6 +1260,19 @@ export default {
             const value=r.headers.get(name);
             if(value)upstreamHeaders[name.toLowerCase()]=value.slice(0,120);
           }
+          const hostOnly=value=>{
+            try{return new URL(String(value||"")).hostname.toLowerCase().slice(0,180);}catch{return "";}
+          };
+          const sourceHost=hostOnly(source.url),targetHost=hostOnly(target),finalHost=hostOnly(finalUrl);
+          const isIpHost=host=>{
+            const value=String(host||"").replace(/^\[|\]$/g,"");
+            return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)||value.includes(":");
+          };
+          upstreamHeaders["source-host"]=sourceHost;
+          upstreamHeaders["target-host"]=targetHost;
+          upstreamHeaders["final-host"]=finalHost;
+          upstreamHeaders["target-is-ip"]=String(isIpHost(targetHost));
+          upstreamHeaders["final-is-ip"]=String(isIpHost(finalHost));
           return json({
             error:"El proveedor respondió HTTP "+r.status+".",
             upstreamError:upstreamError||null,
