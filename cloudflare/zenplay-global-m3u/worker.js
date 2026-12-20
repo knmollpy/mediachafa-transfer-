@@ -175,16 +175,21 @@ export default {
       if(!source||!source.id)return null;
       const prefix=m3uBodyPrefix(source);
       let meta;
-      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30});}catch{return null;}
+      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30});}
+      catch(error){throw error;}
+      // Solo un manifiesto realmente ausente es un cold miss. Si existe pero
+      // está incompleto, no volver a descargar la M3U al proveedor.
+      if(meta===null)return null;
       if(!meta||meta.version!==1||!Number.isSafeInteger(Number(meta.size))||
          !Number.isSafeInteger(Number(meta.chunkCount))||Number(meta.size)<=0||
-         Number(meta.size)>33554432||Number(meta.chunkCount)<1)return null;
+         Number(meta.size)>33554432||Number(meta.chunkCount)<1){
+        throw Object.assign(new Error("La copia M3U compartida está incompleta; reintentá la lectura."),{status:503,retryable:true});
+      }
       const size=Number(meta.size),chunkSize=Number(meta.chunkSize)||M3U_BODY_CHUNK_SIZE;
       if(offset<0||offset>size)return null;
       const chunkIndex=Math.min(Math.floor(offset/chunkSize),Number(meta.chunkCount)-1);
       const actualOffset=chunkIndex*chunkSize,skipBytes=offset-actualOffset;
-      let first;
-      try{first=await kvGetChunkWithRetry(prefix+":chunk:"+chunkIndex);}catch{return null;}
+      let first=await kvGetChunkWithRetry(prefix+":chunk:"+chunkIndex);
       let nextIndex=chunkIndex+1,firstPending=new Uint8Array(first);
       const stream=new ReadableStream({
         async pull(controller){
@@ -351,6 +356,7 @@ export default {
           }
         }
       }catch{cache=null;cacheKey=null;}
+      if(sharedReadError)throw sharedReadError;
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const r=await fetchM3UResponse(u,{},source);
@@ -622,11 +628,13 @@ export default {
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
     const fetchM3UStream=async(raw,offset=0,source=null)=>{
-      // Primero buscar la copia compartida. El cache.default solo cubre el POP actual.
+      // Primero buscar la copia compartida. Un fallo KV transitorio puede
+      // usar la copia local del POP, pero no debe volver a descargar el origen.
+      let sharedReadError=null;
       try{
         const shared=await readM3UBodyFromKV(source,raw,offset);
         if(shared)return shared;
-      }catch{}
+      }catch(error){sharedReadError=error;}
       let cache=null,cacheKey=null;
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
