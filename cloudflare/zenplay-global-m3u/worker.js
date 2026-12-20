@@ -86,8 +86,9 @@ export default {
           if(attempt<3)await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)));
         }
       }
-      if(lastError&&typeof lastError==="object"&&!Number(lastError.status))lastError.status=503;
-      throw lastError||Object.assign(new Error("La caché compartida no respondió."),{status:503});
+      throw Object.assign(new Error("La caché compartida no respondió después de varios reintentos."),{
+        status:503,retryable:true,cause:lastError||undefined
+      });
     };
     const kvGetChunkWithRetry=async(key)=>{
       let lastError=null;
@@ -99,8 +100,9 @@ export default {
         }catch(error){lastError=error;}
         if(attempt<3)await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)));
       }
-      if(lastError&&typeof lastError==="object"&&!Number(lastError.status))lastError.status=503;
-      throw lastError||Object.assign(new Error("La caché compartida no respondió."),{status:503});
+      throw Object.assign(new Error("La caché compartida no respondió después de varios reintentos."),{
+        status:503,retryable:true,cause:lastError||undefined
+      });
     };
     const chunkArrayStream=chunks=>{
       let index=0;
@@ -1244,8 +1246,14 @@ export default {
         if(!r.ok&&r.status!==206){
           let upstreamError="";
           try{
-            const raw=await r.clone().text();
-            upstreamError=safeDiagnostic(raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," "));
+            const clone=r.clone();
+            const reader=clone.body&&clone.body.getReader();
+            if(reader){
+              const first=await reader.read();
+              const raw=first.value?new TextDecoder().decode(first.value.slice(0,2048)):"";
+              upstreamError=safeDiagnostic(raw.replace(/<[^>]*>/g," ").replace(/\s+/g," "));
+              await reader.cancel().catch(()=>{});
+            }
           }catch{}
           const upstreamHeaders={};
           for(const name of ["Server","WWW-Authenticate","Retry-After","Content-Type","CF-Ray"]){
