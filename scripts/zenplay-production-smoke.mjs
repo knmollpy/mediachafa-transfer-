@@ -37,9 +37,9 @@ async function probePlayback(streamUrl) {
         const data = JSON.parse(prefix);
         const raw = String(data.error || data.message || data.detail || data.code || "Respuesta JSON no reproducible");
         upstreamError = raw
-          .replace(/https?:\\/\\/[^\\s"'<>]+/gi, "[URL oculta]")
-          .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\\s"'<>]*/gi, "$1[oculto]")
-          .replace(/\\b(?:password|passwd|token|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+/gi, "$1[oculto]")
+          .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL oculta]")
+          .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\s"'<>]*/gi, "$1[oculto]")
+          .replace(/\b(password|passwd|token|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[oculto]")
           .slice(0, 240);
       } catch {
         upstreamError = "El proveedor devolvió JSON de error.";
