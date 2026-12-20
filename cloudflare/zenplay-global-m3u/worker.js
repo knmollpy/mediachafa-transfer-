@@ -70,6 +70,123 @@ export default {
         return new TextDecoder().decode(plain);
       }catch{return "";}
     };
+
+    // El Cache API es local a cada POP; el KV ya vinculado a ZenPlay
+    // conserva el cuerpo completo entre ubicaciones y evita pedir Range al origen.
+    const M3U_BODY_CHUNK_SIZE=1024*1024;
+    const M3U_BODY_CACHE_TTL=3600;
+    const m3uBodyPrefix=source=>"zenplay-global-m3u:body:v1:"+String(source&&source.id||"")+":"+
+      encodeURIComponent(String(source&&source.updatedAt||""));
+    const chunkArrayStream=chunks=>{
+      let index=0;
+      return new ReadableStream({
+        pull(controller){
+          if(index>=chunks.length){controller.close();return;}
+          controller.enqueue(chunks[index++]);
+        }
+      });
+    };
+    const persistM3UBody=async(response,source,finalUrl)=>{
+      if(!source||!source.id||!response.body)return {response,cacheStatus:"UNCACHED",fullSize:0};
+      const prefix=m3uBodyPrefix(source),reader=response.body.getReader();
+      const chunks=[];
+      let buffer=new Uint8Array(M3U_BODY_CHUNK_SIZE),used=0,total=0,writeOk=true,chunkIndex=0;
+      const saveChunk=async(chunk)=>{
+        chunks.push(chunk);
+        if(writeOk){
+          try{await kv.put(prefix+":chunk:"+chunkIndex,chunk,{expirationTtl:M3U_BODY_CACHE_TTL});}
+          catch{writeOk=false;}
+        }
+        chunkIndex++;
+      };
+      try{
+        while(true){
+          const part=await reader.read();
+          if(part.done)break;
+          const bytes=part.value||new Uint8Array(0);
+          if(total+bytes.length>33554432){
+            try{await reader.cancel();}catch{}
+            throw Error("La lista supera 32 MB.");
+          }
+          total+=bytes.length;
+          let pos=0;
+          while(pos<bytes.length){
+            const take=Math.min(M3U_BODY_CHUNK_SIZE-used,bytes.length-pos);
+            buffer.set(bytes.subarray(pos,pos+take),used);
+            used+=take;pos+=take;
+            if(used===M3U_BODY_CHUNK_SIZE){
+              await saveChunk(buffer);
+              buffer=new Uint8Array(M3U_BODY_CHUNK_SIZE);used=0;
+            }
+          }
+        }
+        if(used>0)await saveChunk(buffer.slice(0,used));
+      }catch(error){
+        try{await reader.cancel();}catch{}
+        throw error;
+      }
+      const contentType=response.headers.get("Content-Type")||"application/vnd.apple.mpegurl";
+      let cacheStatus="MEMORY_ONLY";
+      if(writeOk){
+        const meta={version:1,size:total,chunkSize:M3U_BODY_CHUNK_SIZE,chunkCount:chunks.length,
+          finalUrl,contentType,updatedAt:String(source.updatedAt||"")};
+        try{
+          // El manifiesto se escribe al final: nunca anunciamos una lista cuyos bloques falten.
+          await kv.put(prefix+":meta",JSON.stringify(meta),{expirationTtl:M3U_BODY_CACHE_TTL});
+          cacheStatus="KV_STORED";
+        }catch{cacheStatus="MEMORY_ONLY";}
+      }
+      const headers=new Headers(response.headers);
+      headers.delete("Content-Range");
+      headers.set("Content-Length",String(total));
+      headers.set("X-ZenPlay-Final-URL",finalUrl);
+      headers.set("X-ZenPlay-Body-Cache",cacheStatus);
+      headers.set("Cache-Control","no-store");
+      return {response:new Response(chunkArrayStream(chunks),{status:200,headers}),cacheStatus,fullSize:total};
+    };
+    const readM3UBodyFromKV=async(source,raw,offset)=>{
+      if(!source||!source.id)return null;
+      const prefix=m3uBodyPrefix(source);
+      let meta;
+      try{meta=await kv.get(prefix+":meta",{type:"json",cacheTtl:30});}catch{return null;}
+      if(!meta||meta.version!==1||!Number.isSafeInteger(Number(meta.size))||
+         !Number.isSafeInteger(Number(meta.chunkCount))||Number(meta.size)<=0||
+         Number(meta.size)>33554432||Number(meta.chunkCount)<1)return null;
+      const size=Number(meta.size),chunkSize=Number(meta.chunkSize)||M3U_BODY_CHUNK_SIZE;
+      if(offset<0||offset>size)return null;
+      const chunkIndex=Math.min(Math.floor(offset/chunkSize),Number(meta.chunkCount)-1);
+      const actualOffset=chunkIndex*chunkSize,skipBytes=offset-actualOffset;
+      let first;
+      try{first=await kv.get(prefix+":chunk:"+chunkIndex,{type:"arrayBuffer",cacheTtl:30});}catch{return null;}
+      if(!first)return null;
+      let nextIndex=chunkIndex+1,firstPending=new Uint8Array(first);
+      const stream=new ReadableStream({
+        async pull(controller){
+          try{
+            if(firstPending){
+              const chunk=firstPending;firstPending=null;controller.enqueue(chunk);return;
+            }
+            if(nextIndex>=Number(meta.chunkCount)){controller.close();return;}
+            const rawChunk=await kv.get(prefix+":chunk:"+nextIndex,{type:"arrayBuffer",cacheTtl:30});
+            if(!rawChunk)throw Error("Falta un bloque de la caché M3U compartida.");
+            nextIndex++;controller.enqueue(new Uint8Array(rawChunk));
+          }catch(error){controller.error(error);}
+        }
+      });
+      const headers=new Headers({
+        "Content-Type":String(meta.contentType||"application/vnd.apple.mpegurl"),
+        "Content-Length":String(size-actualOffset),
+        "Cache-Control":"no-store",
+        "X-ZenPlay-Final-URL":String(meta.finalUrl||raw),
+        "X-ZenPlay-Body-Cache":"KV_HIT"
+      });
+      return {
+        response:new Response(stream,{status:200,headers}),
+        base:new URL(".",String(meta.finalUrl||raw)).href,
+        finalUrl:String(meta.finalUrl||raw),
+        actualOffset,skipBytes,cacheStatus:"KV_HIT",rangeFallback:false,fullSize:size
+      };
+    };
     const seal=async(k,source,target,exp,basicAuth="",streamHeaders={})=>{
       const iv=crypto.getRandomValues(new Uint8Array(12));
       const plain=new TextEncoder().encode(JSON.stringify({sid:source.id,ver:source.updatedAt,url:target,exp,auth:basicAuth,headers:streamHeaders}));
@@ -480,6 +597,11 @@ export default {
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
     const fetchM3UStream=async(raw,offset=0,source=null)=>{
+      // Primero buscar la copia compartida. El cache.default solo cubre el POP actual.
+      try{
+        const shared=await readM3UBodyFromKV(source,raw,offset);
+        if(shared)return shared;
+      }catch{}
       let cache=null,cacheKey=null;
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
@@ -495,20 +617,11 @@ export default {
       }catch{cache=null;cacheKey=null;}
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
-        const extra=offset>0?{"Range":"bytes="+offset+"-"}:{};
-        let r,rangeFallback=false;
-        try{
-          // Se usa el cache de fetch de Cloudflare (tiered) para que los
-          // siguientes rangos no vuelvan al proveedor desde otro POP.
-          r=await fetchM3UResponse(u,extra,source,{cachePlaylist:true});
-        }catch(error){
-          // Si el origen o un salto de CDN rechaza Range con 5xx, volver a
-          // pedir la lista completa. Si el GET normal está permitido, se
-          // descarta el prefijo localmente y se sigue paginando sin perder datos.
-          if(offset<=0||!error||!error.retryable)throw error;
-          r=await fetchM3UResponse(u,{},source,{cachePlaylist:true});
-          rangeFallback=true;
-        }
+        // Ante un KV miss, solicitar la lista completa y guardarla una sola vez.
+        // No pedir rangos fríos al proveedor: algunos servidores responden 503
+        // a Range aunque acepten el GET completo.
+        const rangeFallback=offset>0;
+        let r=await fetchM3UResponse(u,{},source);
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");
           if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
@@ -517,15 +630,13 @@ export default {
         }
         if(!r.ok)throw m3UHttpError(r.status,1,retryAfterMs(r));
         const length=Number(r.headers.get("Content-Length")||0);
-        const rangeHeader=r.headers.get("Content-Range")||"";
-        const rangeMatch=rangeHeader.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
-        const fullSize=rangeMatch?Number(rangeMatch[3]):(r.status===200?length:0);
-        if(length>33554432||fullSize>33554432||(r.status===206&&offset+length>33554432))throw Error("La lista supera 32 MB.");
-        let actualOffset=0,skipBytes=offset;
-        if(offset>0&&r.status===206){
-          if(!rangeMatch||Number(rangeMatch[1])!==offset)throw Error("Cloudflare o el proveedor respondió un rango de M3U que no coincide con la posición solicitada.");
-          actualOffset=offset;
-          skipBytes=0;
+        if(length>33554432)throw Error("La lista supera 32 MB.");
+        let actualOffset=0,skipBytes=offset,fullSize=length,cacheStatus="MISS";
+        if(source&&source.id&&r.status===200){
+          const stored=await persistM3UBody(r,source,u.href);
+          r=stored.response;
+          fullSize=stored.fullSize;
+          cacheStatus=stored.cacheStatus;
         }
         if(cache&&cacheKey&&offset===0&&r.status===200){
           try{
@@ -541,7 +652,7 @@ export default {
         }
         return {
           response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes,
-          cacheStatus:String(r.headers.get("CF-Cache-Status")||"MISS").toUpperCase(),
+          cacheStatus:String(r.headers.get("X-ZenPlay-Body-Cache")||cacheStatus).toUpperCase(),
           rangeFallback,fullSize
         };
       }
