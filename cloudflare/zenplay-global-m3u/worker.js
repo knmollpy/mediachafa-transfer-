@@ -356,7 +356,6 @@ export default {
           }
         }
       }catch{cache=null;cacheKey=null;}
-      if(sharedReadError)throw sharedReadError;
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         const r=await fetchM3UResponse(u,{},source);
@@ -648,6 +647,7 @@ export default {
           }
         }
       }catch{cache=null;cacheKey=null;}
+      if(sharedReadError)throw sharedReadError;
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         // Ante un KV miss, solicitar la lista completa y guardarla una sola vez.
