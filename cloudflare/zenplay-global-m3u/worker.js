@@ -169,7 +169,18 @@ export default {
             }
             if(nextIndex>=count){controller.close();return;}
             const response=await cache.match(m3uPopChunkKey(source,nextIndex));
-            if(!response)throw Object.assign(new Error("Falta un bloque de la caché local de ZenPlay."),{status:503,retryable:true});
+            if(!response){
+              // Cache API puede desalojar un bloque aislado. Reponer la copia
+              // POP desde el valor KV completo en vez de cortar la página.
+              const chunkStart=nextIndex*chunkSize;
+              const shared=await readM3UBodyFromKV(source,raw,chunkStart);
+              if(!shared||!shared.cacheBytes)throw Object.assign(new Error("Falta un bloque de la caché POP y no se pudo recuperar desde KV."),{status:503,retryable:true});
+              const all=shared.cacheBytes instanceof Uint8Array?shared.cacheBytes:new Uint8Array(shared.cacheBytes);
+              await warmM3UPopCache(cache,source,all,shared.finalUrl||finalUrl,meta.contentType);
+              const start=nextIndex*chunkSize;
+              const part=all.subarray(start,Math.min(all.byteLength,start+chunkSize));
+              nextIndex++;controller.enqueue(part);return;
+            }
             const part=new Uint8Array(await response.arrayBuffer());
             nextIndex++;controller.enqueue(part);
           }catch(error){controller.error(error);}
@@ -1534,8 +1545,12 @@ export default {
           upstreamHeaders["final-host"]=finalHost;
           upstreamHeaders["target-is-ip"]=String(isIpHost(targetHost));
           upstreamHeaders["final-is-ip"]=String(isIpHost(finalHost));
+          const cloudflareIpRedirect=r.status===403&&/error code:\s*1003\b/i.test(upstreamError)&&isIpHost(finalHost);
           return json({
-            error:"El proveedor respondió HTTP "+r.status+".",
+            error:cloudflareIpRedirect
+              ?"El proveedor redirigió la señal a una IP y su protección la rechazó (Cloudflare 1003). El proveedor debe corregir la redirección y entregar un hostname de reproducción válido."
+              :"El proveedor respondió HTTP "+r.status+".",
+            requiresProviderFix:Boolean(cloudflareIpRedirect),
             upstreamError:upstreamError||null,
             upstreamHeaders
           },r.status);
