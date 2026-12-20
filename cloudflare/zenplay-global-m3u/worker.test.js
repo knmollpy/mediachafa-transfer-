@@ -777,6 +777,80 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   ]);
 });
 
+test("retries a Cloudflare 1003 IP redirect through the validated source hostname", async t => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película con redirección IP Cloudflare',
+    "https://provider.example.test/movie/redirected.mp4"
+  ].join("\n");
+  let sourcePathRequests = 0;
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    const headers = new Headers(init.headers || {});
+    requests.push({
+      host: url.hostname,
+      path: url.pathname,
+      referer: headers.get("Referer") || "",
+      origin: headers.get("Origin") || "",
+      userAgent: headers.get("User-Agent") || ""
+    });
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/start.m3u") {
+      return new Response(playlist, {
+        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/movie/redirected.mp4") {
+      sourcePathRequests++;
+      if (sourcePathRequests === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: "https://80.251.153.79/movie/redirected.mp4" }
+        });
+      }
+      assert.equal(headers.get("Referer"), "https://provider.example.test/");
+      assert.equal(headers.get("Origin"), "https://provider.example.test");
+      return new Response("video bytes from provider hostname", {
+        status: 200, headers: { "Content-Type": "video/mp4" }
+      });
+    }
+    if (url.hostname === "80.251.153.79") {
+      return new Response("error code: 1003", {
+        status: 403,
+        headers: { "Server": "cloudflare", "Content-Type": "text/plain" }
+      });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Proveedor con redirect IP", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+  const catalog = await readCatalog(env, 10);
+  assert.equal(catalog.items.length, 1);
+  const stream = new URL(catalog.items[0].streamUrl);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(stream.searchParams.get("token")) +
+    "&i=" + encodeURIComponent(stream.searchParams.get("i")) +
+    "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
+    "&o=" + encodeURIComponent(stream.searchParams.get("o")));
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "video bytes from provider hostname");
+  assert.equal(sourcePathRequests, 2, "Tras el 1003 debe repetirse la misma ruta en el hostname original.");
+  assert.equal(requests.filter(item => item.host === "80.251.153.79").length, 1,
+    "Al confirmar el 1003 no se deben probar User-Agents adicionales contra la IP.");
+  assert.equal(requests.filter(item => item.host === "provider.example.test" && item.path === "/movie/redirected.mp4").length, 2);
+});
+
 test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
