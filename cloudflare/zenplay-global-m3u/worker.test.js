@@ -863,7 +863,7 @@ test("retries a Cloudflare 1003 IP redirect through the validated source hostnam
   assert.equal(requests.filter(item => item.host === "provider.example.test" && item.path === "/movie/redirected.mp4").length, 2);
 });
 
-test("repairs a missing single-value M3U cache with one full GET and no Range request", async t => {
+test("serves a hot isolate M3U copy when the shared single-value KV entry temporarily disappears", async t => {
   const originalFetch = globalThis.fetch;
   let playlistReads = 0;
   let rangeReads = 0;
@@ -907,8 +907,8 @@ test("repairs a missing single-value M3U cache with one full GET and no Range re
   assert.equal(page.status, 200, await page.clone().text());
   const pageData=await page.json();
   assert.equal(pageData.items.length, 1);
-  assert.equal(playlistReads, 2, "Un valor KV ausente debe repararse con una sola descarga GET completa.");
-  assert.equal(rangeReads, 0, "La recuperación nunca debe volver a pedir un Range frío al proveedor.");
+  assert.equal(playlistReads, 1, "El isolate debe servir su copia caliente sin volver a descargar la M3U.");
+  assert.equal(rangeReads, 0, "La paginación nunca debe pedir un Range al proveedor.");
 });test("falls back to Xtream-published HTTP port when HTTPS returns 526 after a 1003 redirect", async t => {
   const originalFetch = globalThis.fetch;
   const requests = [];
