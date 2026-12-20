@@ -81,7 +81,11 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     const requestUrl = new URL(route.request().url());
     const providerPath = requestUrl.searchParams.get("path") || "";
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
-    const providerId = match ? match[1].split("|")[0] : "";
+    let providerId = "";
+    if (match) {
+      try { providerId = decodeURIComponent(match[1]).split("|")[0]; }
+      catch { providerId = match[1].split("%7C")[0].split("|")[0]; }
+    }
     const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
     options.onAnimeProviderRequest?.({providerPath, providerId, metasCount: metas.length});
     return route.fulfill({
@@ -228,6 +232,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   await expect(page.locator(".xcat-topbar-title strong")).toContainText("INICIO");
   await expect.poll(() => animeRequests.length).toBe(5);
   expect(animeRequests.map(request => request.providerId).sort()).toEqual(["animeav1", "animegratis", "henaojara", "latanime", "tioanime"]);
+  expect(animeRequests.every(request => request.metasCount === 1)).toBe(true);
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U cargada automáticamente" })).toBeVisible();
   for (const title of [
     "AnimeAV1 cargado al inicio",
