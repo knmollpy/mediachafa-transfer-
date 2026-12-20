@@ -890,8 +890,8 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
 
   const page = await call(env, "/catalog/page?sourceId=" + encodeURIComponent(savedData.source.id) +
     "&offset=0&index=0&limit=1");
-  assert.equal(page.status, 200, await page.clone().text());
-  assert.equal(playlistReads, 1, "Un bloque KV ausente debe resolverse desde el cache local cuando esté disponible, sin otra descarga completa al proveedor.");
+  assert.equal(page.status, 503, await page.clone().text());
+  assert.equal(playlistReads, 1, "Un bloque KV ausente y sin cache local debe provocar un error reintentable, no otra descarga completa al proveedor.");
 });test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
