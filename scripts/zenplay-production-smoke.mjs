@@ -122,6 +122,8 @@ async function main() {
     }
 
     const playback = {};
+    let seriesDetailError = null;
+    let seriesDetailEpisodeCount = 0;
     for (const kind of ["movie", "series", "live"]) {
       let sample = samples[kind];
       if (kind === "series" && sample && !sample.streamUrl && sample.providerType === "global-xtream-series") {
@@ -129,11 +131,17 @@ async function main() {
           const detail = await requestJson("/catalog/xtream/detail?sourceId=" + encodeURIComponent(source.id) +
             "&seriesId=" + encodeURIComponent(sample.seriesId));
           const seasons = Object.values(detail.episodes || {});
-          const episode = seasons.flat().find(item => item.streamUrl);
+          const episodes = seasons.flat();
+          seriesDetailEpisodeCount = episodes.length;
+          const episode = episodes.find(item => item.streamUrl);
           sample = episode || null;
-        } catch {
+          if (!sample) seriesDetailError = "La ficha no devolvió episodios reproducibles.";
+        } catch (error) {
+          seriesDetailError = String(error && error.message || "No se pudo consultar el detalle de la serie.").slice(0, 240);
           sample = null;
         }
+      } else if (kind === "series" && sample && !sample.streamUrl) {
+        seriesDetailError = "El catálogo de series no proporcionó un identificador de detalle compatible.";
       }
       playback[kind] = await probePlayback(sample && sample.streamUrl);
       if (!playback[kind].ok) failed = true;
@@ -156,6 +164,8 @@ async function main() {
       rawAvailableCounts: combined,
       m3uError: m3uError || null,
       xtreamErrors,
+      seriesDetailEpisodeCount,
+      seriesDetailError,
       playback
     });
   }
