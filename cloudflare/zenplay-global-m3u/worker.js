@@ -186,7 +186,7 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v2/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v3/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
@@ -470,7 +470,7 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v2/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v3/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
