@@ -161,7 +161,12 @@ export default {
           failure.attempts=attempt;
           throw failure;
         }
-        if(response.ok||[301,302,303,307,308].includes(response.status)){await rememberProviderCookie(source,response.headers.get("Set-Cookie"));return response;}
+        if(response.ok||[301,302,303,307,308].includes(response.status)){
+          let sourceHost="",responseHost="";
+          try{sourceHost=new URL(source.url).host;responseHost=new URL(url.href).host;}catch{}
+          if(source&&sourceHost&&responseHost===sourceHost)await rememberProviderCookie(source,response.headers.get("Set-Cookie"));
+          return response;
+        }
         const retryable=retryableM3UStatus(response.status);
         const retryAfter=retryAfterMs(response);
         if(retryable&&attempt<3){
@@ -357,6 +362,7 @@ export default {
     const sourceEntries=(body,source,base,options={})=>{
       let pending=null,groupFallback="",totalEntries=0,streamLines=0,skipped=0,validCount=0;
       const out=[],invalidExamples=[],counts={movie:0,series:0,live:0};
+      let sourceOrigin="";try{sourceOrigin=new URL(source.url).origin;}catch{}
       const onlyIndex=Number.isSafeInteger(options.onlyIndex)?options.onlyIndex:null;
       const collect=options.collect!==false;
       const onEntry=typeof options.onEntry==="function"?options.onEntry:null;
@@ -399,7 +405,7 @@ export default {
           };
           const headers={
             userAgent:pipeHeaders.userAgent||meta.userAgent||"",
-            referrer:pipeHeaders.referrer||meta.referrer||source.url||""
+            referrer:pipeHeaders.referrer||meta.referrer||(sourceOrigin?sourceOrigin+"/":"")
           };
           const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
           const group=String(meta.group||"Sin categoría").slice(0,120);
@@ -829,7 +835,7 @@ export default {
       return new Response(payload,{headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
     };
 
-    const requestStream=async(target,incoming,basic,streamHeaders={})=>{
+    const requestStream=async(target,incoming,basic,streamHeaders={},cookieHost="")=>{
       let current=parseUrl(target,true),auth=basic;
       const explicitUserAgent=String(streamHeaders.userAgent||"").trim();
       const userAgents=Array.from(new Set([
@@ -845,7 +851,7 @@ export default {
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
           const headers=new Headers({"User-Agent":userAgents[agentIndex]});
-          if(streamHeaders.cookie)headers.set("Cookie",String(streamHeaders.cookie));
+          if(streamHeaders.cookie&&(!cookieHost||current.host===cookieHost))headers.set("Cookie",String(streamHeaders.cookie));
           if(streamHeaders.referrer){
             headers.set("Referer",streamHeaders.referrer);
             try{headers.set("Origin",new URL(streamHeaders.referrer).origin);}catch{}
@@ -1059,8 +1065,12 @@ export default {
           target=selected.url;basic=selected.basic;headers=selected.headers;
         }
         const providerCookie=await readProviderCookie(source);
-        if(providerCookie&&!headers.cookie)headers=Object.assign({},headers,{cookie:providerCookie});
-        const {r,url:finalUrl}=await requestStream(target,request,basic,headers);
+        let cookieHost="";
+        try{cookieHost=new URL(source.url).host;}catch{}
+        let targetHost="";
+        try{targetHost=new URL(target).host;}catch{}
+        if(providerCookie&&!headers.cookie&&cookieHost&&targetHost===cookieHost)headers=Object.assign({},headers,{cookie:providerCookie});
+        const {r,url:finalUrl}=await requestStream(target,request,basic,headers,cookieHost);
         if(!r.ok&&r.status!==206)return json({error:"El proveedor respondió HTTP "+r.status+"."},r.status);
         const ct=r.headers.get("Content-Type")||"";
         if(request.method!=="HEAD"&&(/mpegurl/i.test(ct)||/\.m3u8?$/i.test(new URL(finalUrl).pathname))){
