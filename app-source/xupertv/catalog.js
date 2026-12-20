@@ -1805,10 +1805,12 @@
               if(pageNumber>5000)throw new Error("El proveedor devolvió demasiados bloques M3U; se detuvo la carga para evitar un bucle.");
             }
             if(!index){
-              sourceStatus="empty";
+              sourceStatus=source.xtream&&source.xtream.available?"partial":"empty";
               sourceError=streamLines
                 ?"La lista tiene "+streamLines+" enlaces, pero ninguno pudo procesarse."
-                :"La lista respondió, pero no contiene enlaces de reproducción reconocibles.";
+                :(source.xtream&&source.xtream.available
+                  ?"La ruta M3U no devolvió contenidos; se comprobará el catálogo Xtream del servidor."
+                  :"La lista respondió, pero no contiene enlaces de reproducción reconocibles.");
             }else if(skippedCount){
               sourceStatus="partial";
               sourceError=skippedCount+" enlace(s) no válidos se omitieron"+(invalidExamples.length?": "+invalidExamples.join("; "):".");
@@ -1816,8 +1818,15 @@
           }catch(error){
             sourceError=error.message||"No se pudo leer esta lista M3U.";
             const status=Number(error.status||0);
-            sourceStatus=(status===408||status===425||status===429||status>=500)?"retry":"error";
-            errors.push({sourceId:source.id,sourceLabel:source.label,code:status||null,retryable:sourceStatus==="retry",message:sourceError});
+            if(status===404&&source.xtream&&source.xtream.available){
+              // Algunos proveedores exponen la API Xtream pero no publican get.php.
+              // El 404 de la ruta M3U no debe ocultar ni invalidar el catálogo Xtream.
+              sourceStatus="partial";
+              sourceError="La ruta M3U respondió HTTP 404; se intentará recuperar el contenido mediante la API Xtream.";
+            }else{
+              sourceStatus=(status===408||status===425||status===429||status>=500)?"retry":"error";
+              errors.push({sourceId:source.id,sourceLabel:source.label,code:status||null,retryable:sourceStatus==="retry",message:sourceError});
+            }
           }
           sourceStats.push({
             sourceId:source.id,sourceLabel:source.label,status:sourceStatus,
@@ -1834,9 +1843,10 @@
       // evita que queden ocultos aunque no aparezcan en get.php.
       for(const source of sourceList){
         if(!source.xtream||!source.xtream.available)continue;
+        let sourceXtreamCount=0;
         for(const kind of ["movie","series","live"]){
           if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
-          let offset=0,done=false,pageNumber=0;
+          let offset=0,done=false,pageNumber=0,kindLoaded=0;
           try{
             while(!done){
               if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
@@ -1844,6 +1854,7 @@
                 "&kind="+kind+"&offset="+offset+"&limit=300");
               const batch=Array.isArray(page.items)?page.items:[];
               entries.push(...batch);
+              kindLoaded+=batch.length;
               const next=Number(page.nextOffset);
               if(!Number.isSafeInteger(next)||next<offset||(!page.done&&next===offset)){
                 throw new Error("El catálogo Xtream devolvió un cursor inválido.");
@@ -1852,9 +1863,34 @@
               if(pageNumber>2000)throw new Error("El catálogo Xtream devolvió demasiadas páginas.");
               if(pageNumber%8===0)setStatus("Cargando "+(kind==="movie"?"películas":kind==="series"?"series":"canales en vivo")+" de "+source.label+": "+fmtM3UTotal(offset)+" registros…");
             }
+            sourceXtreamCount+=kindLoaded;
+            const sourceStat=sourceStats.find(item=>String(item.sourceId)===String(source.id));
+            if(sourceStat&&kindLoaded){
+              sourceStat.counts=sourceStat.counts||{movie:0,series:0,live:0};
+              sourceStat.counts[kind]=Number(sourceStat.counts[kind]||0)+kindLoaded;
+              sourceStat.usableCount=Number(sourceStat.usableCount||0)+kindLoaded;
+              sourceStat.entryCount=Number(sourceStat.entryCount||0)+kindLoaded;
+              sourceStat.streamLines=Number(sourceStat.streamLines||0)+kindLoaded;
+            }
           }catch(error){
             errors.push({sourceId:source.id,sourceLabel:source.label,code:Number(error.status||0)||null,
               retryable:Number(error.status||0)>=500,message:"Catálogo Xtream ("+kind+"): "+(error.message||"no disponible")});
+          }
+        }
+        if(sourceXtreamCount){
+          const sourceStat=sourceStats.find(item=>String(item.sourceId)===String(source.id));
+          if(sourceStat&&["error","retry","empty"].includes(sourceStat.status)){
+            sourceStat.status="partial";
+            sourceStat.warning=sourceStat.error||sourceStat.warning||
+              "La lista M3U no estuvo disponible; los contenidos se recuperaron mediante Xtream.";
+            sourceStat.error="";
+          }
+          // El fallo de get.php deja de ser un error bloqueante cuando la API
+          // Xtream del mismo servidor sí entregó su catálogo.
+          for(let i=errors.length-1;i>=0;i--){
+            const problem=errors[i];
+            if(String(problem.sourceId)===String(source.id)&&
+               !String(problem.message||"").startsWith("Catálogo Xtream ("))errors.splice(i,1);
           }
         }
       }
