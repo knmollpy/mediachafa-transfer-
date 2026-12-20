@@ -1180,8 +1180,13 @@ export default {
     const requestStream=async(target,incoming,basic,streamHeaders={},cookieHost="",source=null)=>{
       let current=parseUrl(target,true),auth=basic;
       const explicitUserAgent=String(streamHeaders.userAgent||"").trim();
+      // Smarters Pro 3.1.5.1 configura IJK con user_agent=IPTVSmartersPlayer.
+      // Respetar primero cualquier #EXTVLCOPT de la lista y usar exactamente
+      // ese User-Agent como predeterminado cuando la entrada no especifica uno.
       const userAgents=Array.from(new Set([
-        ...(explicitUserAgent?[explicitUserAgent]:["ZenPlay/1.0"]),
+        ...(explicitUserAgent?[explicitUserAgent]:[]),
+        "IPTVSmartersPlayer",
+        "ZenPlay/1.0",
         "VLC/3.0.21 LibVLC/3.0.21",
         "TiviMate/5.1.6",
         "okhttp/4.12.0",
