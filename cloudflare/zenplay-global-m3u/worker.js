@@ -1018,6 +1018,14 @@ export default {
         "ExoPlayerLib/2.18.7",
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
       ]));
+      const isIpHost=host=>{
+        const value=String(host||"").replace(/^\[|\]$/g,"");
+        return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)||value.includes(":");
+      };
+      let lastDomainBase=isIpHost(current.hostname)?null:new URL(current.href);
+      let triedCloudflareIpHostnameFallback=false;
+      let originalAuthOrigin="";
+      try{originalAuthOrigin=new URL(target).origin;}catch{}
       for(let n=0;n<8;n++){
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
@@ -1043,9 +1051,31 @@ export default {
         }
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");if(!loc)throw Error("Redirección de video incompleta.");
-          const next=parseUrl(new URL(loc,current).href,true);if(next.origin!==current.origin)auth="";current=next;continue;
+          const next=parseUrl(new URL(loc,current).href,true);
+          // Guardar el último hostname válido que emitió la redirección.
+          // Si el destino es una IP de Cloudflare, se puede repetir la misma
+          // ruta con ese hostname para conservar Host y TLS SNI.
+          if(!isIpHost(current.hostname))lastDomainBase=new URL(current.href);
+          if(next.origin!==current.origin)auth="";
+          current=next;
+          continue;
         }
-        return {r,url:current.href};
+        if(r.status===403&&!triedCloudflareIpHostnameFallback&&isIpHost(current.hostname)&&lastDomainBase){
+          let errorBody="";
+          try{errorBody=await r.clone().text();}catch{}
+          if(/error code:\s*1003\b/i.test(errorBody)&&lastDomainBase.hostname&&!isIpHost(lastDomainBase.hostname)){
+            const fallback=new URL(current.href);
+            fallback.protocol=lastDomainBase.protocol;
+            fallback.hostname=lastDomainBase.hostname;
+            if(lastDomainBase.port)fallback.port=lastDomainBase.port;
+            // Solo reponer Basic si volvemos exactamente al origen que lo recibió.
+            if(basic&&fallback.origin===originalAuthOrigin)auth=basic;
+            current=parseUrl(fallback.href,true);
+            triedCloudflareIpHostnameFallback=true;
+            continue;
+          }
+        }
+        return {r,url:current.href,usedCloudflareIpHostnameFallback:triedCloudflareIpHostnameFallback};
       }
       throw Error("Demasiadas redirecciones del servidor.");
     };
