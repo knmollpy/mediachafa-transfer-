@@ -106,7 +106,14 @@ async function main() {
 
     const xtreamCounts = { movie: 0, series: 0, live: 0 };
     const xtreamErrors = [];
+    let xtreamStatus = null;
+    let xtreamStatusError = null;
     if (source.xtream && source.xtream.available) {
+      try {
+        xtreamStatus = await requestJson("/catalog/xtream/status?sourceId=" + encodeURIComponent(source.id));
+      } catch (error) {
+        xtreamStatusError = String(error && error.message || "No se pudo consultar el estado Xtream.").slice(0, 200);
+      }
       for (const kind of ["movie", "series", "live"]) {
         try {
           const page = await requestJson("/catalog/xtream/page?sourceId=" + encodeURIComponent(source.id) +
@@ -172,6 +179,8 @@ async function main() {
       m3uNextIndex: index,
       m3uCounts: counts,
       xtreamCounts,
+      xtreamStatus,
+      xtreamStatusError,
       rawAvailableCounts: combined,
       m3uError: m3uError || null,
       xtreamErrors,
