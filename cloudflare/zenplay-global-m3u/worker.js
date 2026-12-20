@@ -1175,13 +1175,29 @@ export default {
         const data=await xtreamJson(source,"");
         const user=data&&data.user_info||{},server=data&&data.server_info||{};
         const expiration=Number(user.exp_date||0);
+        let serverHost="",serverProtocol="";
+        const rawServerUrl=String(server.url||server.server_url||server.domain||"").trim();
+        try{
+          const parsed=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(rawServerUrl)?rawServerUrl:"https://"+rawServerUrl);
+          serverHost=parsed.hostname.toLowerCase();
+          serverProtocol=String(server.server_protocol||parsed.protocol.replace(":","")).toLowerCase();
+        }catch{}
+        const safePort=value=>{
+          const port=Number(value||0);
+          return Number.isInteger(port)&&port>0&&port<=65535?port:null;
+        };
         return json({
           authenticated:Number(user.auth)===1,
           status:String(user.status||""),
           expiration:expiration>0?new Date(expiration*1000).toISOString():null,
           activeConnections:Number(user.active_cons||0),
           maxConnections:Number(user.max_connections||0),
-          serverTime:String(server.time_now||"")
+          serverTime:String(server.time_now||""),
+          serverHost,
+          serverProtocol,
+          serverPort:safePort(server.port),
+          httpsPort:safePort(server.https_port),
+          rtmpPort:safePort(server.rtmp_port)
         });
       }catch(e){return json({error:safeDiagnostic(e&&e.message||"No se pudo consultar el estado Xtream.")},502);}
     }
