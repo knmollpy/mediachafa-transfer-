@@ -1848,9 +1848,6 @@
         const m3uLoadedCounts=m3uSourceStat&&m3uSourceStat.counts||{};
         let sourceXtreamCount=0;
         for(const kind of ["movie","series","live"]){
-          // Si la M3U terminó correctamente y ya contiene esta categoría,
-          // no volver a pedirla a Xtream: evita duplicados y 503 innecesarios.
-          if(m3uComplete&&Number(m3uLoadedCounts[kind]||0)>0)continue;
           if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
           let offset=0,done=false,pageNumber=0,kindLoaded=0;
           try{
@@ -1879,8 +1876,13 @@
               sourceStat.streamLines=Number(sourceStat.streamLines||0)+kindLoaded;
             }
           }catch(error){
-            errors.push({sourceId:source.id,sourceLabel:source.label,code:Number(error.status||0)||null,
-              retryable:Number(error.status||0)>=500,message:"Catálogo Xtream ("+kind+"): "+(error.message||"no disponible")});
+            const m3uAlreadyHasCategory=m3uComplete&&Number(m3uLoadedCounts[kind]||0)>0;
+            if(m3uAlreadyHasCategory){
+              if(m3uSourceStat)m3uSourceStat.warning="La M3U de esta categoría se cargó completa; Xtream no respondió para datos adicionales.";
+            }else{
+              errors.push({sourceId:source.id,sourceLabel:source.label,code:Number(error.status||0)||null,
+                retryable:Number(error.status||0)>=500,message:"Catálogo Xtream ("+kind+"): "+(error.message||"no disponible")});
+            }
           }
         }
         if(sourceXtreamCount){
@@ -1917,13 +1919,17 @@
       state.globalM3UErrors=Array.isArray(data.errors)?data.errors:[];
       state.globalM3UConfigured=state.globalM3USources.length>0;
 
-      const movies=[],series=[],live=[],liveByName=new Map(),seriesByName=new Map();
+      const movies=[],series=[],live=[],movieByName=new Map(),liveByName=new Map(),seriesByName=new Map();
       for(const entry of entriesForCatalog){
         const type=entry.type==="series"?"series":entry.type==="movie"?"movie":"live";
         const title=String(entry.title||"Contenido").trim(),streamUrl=safeHttp(entry.streamUrl);
         if(!title||(!streamUrl&&entry.providerType!=="global-xtream-series"))continue;
         if(entry.providerType==="global-xtream-series"){
-          series.push({
+          const key=norm(title);
+          // La M3U ya agrupó los episodios de esta serie: mantener esa ficha y
+          // sus enlaces directos en vez de crear otra tarjeta duplicada.
+          if(seriesByName.has(key))continue;
+          const xtreamSeries={
             id:"global-xtream-series:"+String(entry.sourceId)+":"+String(entry.seriesId),
             type:"series",title,poster:safeHttp(entry.logo),backdrop:safeHttp(entry.logo),
             synopsis:String(entry.synopsis||""),year:String(entry.year||""),rating:String(entry.rating||""),
@@ -1931,7 +1937,8 @@
             source:"Lista M3U",sourceName:entry.sourceLabel,sourceType:"global-xtream-series",
             sourceLabel:entry.sourceLabel,
             providerData:{providerType:"global-xtream-series",sourceId:String(entry.sourceId),seriesId:String(entry.seriesId)}
-          });
+          };
+          seriesByName.set(key,xtreamSeries);series.push(xtreamSeries);
           continue;
         }
         const option={id:String(entry.id||""),sourceId:String(entry.sourceId||""),sourceLabel:String(entry.sourceLabel||"Servidor M3U"),url:streamUrl};
@@ -1944,7 +1951,17 @@
           m3uSources:[option],sourceType:"global-m3u",sourceLabel:option.sourceLabel,
           group:String(entry.group||"TV en vivo"),tvgId:String(entry.tvgId||"")
         };
-        if(type==="movie")movies.push(item);
+        if(type==="movie"){
+          const key=norm(title),existingIndex=movieByName.get(key);
+          if(existingIndex!==undefined){
+            const existing=movies[existingIndex];
+            existing.m3uSources=uniqueM3UOptions(existing.m3uSources,item.m3uSources);
+            if(!existing.poster&&item.poster)existing.poster=item.poster;
+            if(!existing.synopsis&&item.synopsis)existing.synopsis=item.synopsis;
+          }else{
+            movieByName.set(key,movies.length);movies.push(item);
+          }
+        }
         else if(type==="series"){
           const parsed=parseM3USeriesEntry(title,entry.group);
           const key=norm(parsed.seriesTitle);
