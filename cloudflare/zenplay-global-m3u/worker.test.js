@@ -370,6 +370,70 @@ test("reuses the encrypted provider session cookie for M3U range pages and Xtrea
   assert.ok(observed.some(item => item.path === "/movie/1.mp4" && item.cookie === "session=abc123"));
 });
 
+test("caches a full M3U once without storing its session cookie", async t => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const stored = new Map();
+  let originCalls = 0;
+  globalThis.caches = {
+    default: {
+      async match(request) {
+        const cached = stored.get(request.url);
+        return cached ? cached.clone() : null;
+      },
+      async put(request, response) {
+        assert.equal(response.headers.has("Set-Cookie"), false, "La cookie no debe quedar dentro de la caché pública");
+        const body = await response.arrayBuffer();
+        stored.set(request.url, new Response(body, { status: response.status, headers: response.headers }));
+      }
+    }
+  };
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película cacheada',
+    "https://provider.example.test/movie/1.mp4",
+    '#EXTINF:-1 group-title="Deportes",Canal cacheado',
+    "https://provider.example.test/live/2.ts"
+  ].join("\n");
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/get.php")) {
+      originCalls++;
+      if (new Headers(init.headers || {}).has("Range")) {
+        return new Response("La página debe salir de caché, no volver al proveedor.", { status: 503 });
+      }
+      return new Response(playlist, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.apple.mpegurl",
+          "Set-Cookie": "session=abc123; Path=/; HttpOnly"
+        }
+      });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "M3U con caché", url: "https://provider.example.test/get.php?username=testuser&password=testpass&type=m3u_plus" })
+  });
+  assert.equal(saved.status, 200);
+  const catalog = await readCatalog(env, 1);
+  assert.deepEqual(catalog.counts, { movie: 1, series: 0, live: 1 });
+  assert.equal(originCalls, 1, "La paginación debe reutilizar la copia completa guardada en caché");
+  assert.equal(stored.size, 1);
+});
+
 test("imports Xtream VOD and series from M3U credentials and proxies a selected episode", async t => {
   const originalFetch = globalThis.fetch;
   const playlist = [
