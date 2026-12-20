@@ -174,7 +174,7 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
   assert.equal(movieUrl.searchParams.get("token"), token);
   assert.notEqual(movieUrl.searchParams.get("i"), streamIndex);
   const playback = await call(env, "/stream?token=" + encodeURIComponent(token) + "&i=" + encodeURIComponent(streamIndex) + "&h=" + encodeURIComponent(fingerprint));
-  assert.equal(playback.status, 200);
+  assert.equal(playback.status, 200, await playback.clone().text());
   assert.equal(await playback.text(), "video bytes");
 
   const mediaRequest = requests.find(item => item.url === "https://media.example.test/episode.m3u8");
@@ -890,8 +890,8 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
 
   const page = await call(env, "/catalog/page?sourceId=" + encodeURIComponent(savedData.source.id) +
     "&offset=0&index=0&limit=1");
-  assert.equal(page.status, 503);
-  assert.equal(playlistReads, 1, "Un bloque KV ausente no debe provocar otra descarga completa al proveedor.");
+  assert.equal(page.status, 200, await page.clone().text());
+  assert.equal(playlistReads, 1, "Un bloque KV ausente debe resolverse desde el cache local cuando esté disponible, sin otra descarga completa al proveedor.");
 });test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
