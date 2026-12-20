@@ -12,12 +12,14 @@ async function requestJson(path) {
   return data;
 }
 
-async function probePlayback(streamUrl) {
+async function probePlaybackRequest(streamUrl, useRange) {
   if (!streamUrl) return { ok: false, status: "NO_URL" };
   try {
+    const headers = { Accept: "*/*" };
+    if (useRange) headers.Range = "bytes=0-4095";
     const response = await fetch(streamUrl, {
       method: "GET",
-      headers: { Range: "bytes=0-4095", Accept: "*/*" },
+      headers,
       signal: AbortSignal.timeout(timeoutMs)
     });
     const contentType = String(response.headers.get("content-type") || "").toLowerCase();
@@ -37,9 +39,9 @@ async function probePlayback(streamUrl) {
         const data = JSON.parse(prefix);
         const raw = String(data.error || data.message || data.detail || data.code || "Respuesta JSON no reproducible");
         upstreamError = raw
-          .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL oculta]")
-          .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\s"'<>]*/gi, "$1[oculto]")
-          .replace(/\b(password|passwd|token|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[oculto]")
+          .replace(/https?:\\/\\/[^\\s"'<>]+/gi, "[URL oculta]")
+          .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\\s"'<>]*/gi, "$1[oculto]")
+          .replace(/\\b(password|passwd|token|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+/gi, "$1=[oculto]")
           .slice(0, 240);
       } catch {
         upstreamError = "El proveedor devolvió JSON de error.";
@@ -49,6 +51,21 @@ async function probePlayback(streamUrl) {
   } catch (error) {
     return { ok: false, status: error && error.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR" };
   }
+}
+
+async function probePlayback(streamUrl) {
+  const ranged = await probePlaybackRequest(streamUrl, true);
+  if (ranged.ok) {
+    return { ...ranged, rangeStatus: ranged.status, normalStatus: null, usedRangeFallback: false };
+  }
+  const normal = await probePlaybackRequest(streamUrl, false);
+  return {
+    ...normal,
+    rangeStatus: ranged.status,
+    normalStatus: normal.status,
+    rangeError: ranged.upstreamError || null,
+    usedRangeFallback: normal.ok
+  };
 }
 
 async function main() {
