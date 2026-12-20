@@ -1041,7 +1041,9 @@ test("warms a local POP cache and slices the next M3U page from its exact byte o
   const firstData = await first.json();
   assert.equal(firstData.items[0].title, "Primera");
   assert.equal(firstData.nextIndex, 1);
-  assert.equal(cacheStore.size, 1, "La M3U completa debe quedar cacheada en el POP.");
+  assert.equal(cacheStore.size, 2, "Debe quedar el manifiesto y el primer bloque M3U en la caché POP.");
+  assert.equal([...cacheStore.keys()].some(key => key.endsWith("/meta")), true);
+  assert.equal([...cacheStore.keys()].some(key => key.endsWith("/chunk/0")), true);
 
   const second = await call(env, "/catalog/page?sourceId=" + sourceId +
     "&offset=" + firstData.nextOffset + "&index=" + firstData.nextIndex + "&limit=1");
