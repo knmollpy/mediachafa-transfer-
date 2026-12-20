@@ -77,6 +77,31 @@ export default {
     const M3U_BODY_CACHE_TTL=3600;
     const m3uBodyPrefix=source=>"zenplay-global-m3u:body:v1:"+String(source&&source.id||"")+":"+
       encodeURIComponent(String(source&&source.updatedAt||""));
+    const kvGetWithRetry=async(key,options)=>{
+      let lastError=null;
+      for(let attempt=0;attempt<4;attempt++){
+        try{return await kv.get(key,options);}
+        catch(error){
+          lastError=error;
+          if(attempt<3)await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)));
+        }
+      }
+      if(lastError&&typeof lastError==="object"&&!Number(lastError.status))lastError.status=503;
+      throw lastError||Object.assign(new Error("La caché compartida no respondió."),{status:503});
+    };
+    const kvGetChunkWithRetry=async(key)=>{
+      let lastError=null;
+      for(let attempt=0;attempt<4;attempt++){
+        try{
+          const value=await kvGetWithRetry(key,{type:"arrayBuffer",cacheTtl:30});
+          if(value)return value;
+          lastError=new Error("No se encontró un bloque de la caché M3U compartida.");
+        }catch(error){lastError=error;}
+        if(attempt<3)await new Promise(resolve=>setTimeout(resolve,100*(attempt+1)));
+      }
+      if(lastError&&typeof lastError==="object"&&!Number(lastError.status))lastError.status=503;
+      throw lastError||Object.assign(new Error("La caché compartida no respondió."),{status:503});
+    };
     const chunkArrayStream=chunks=>{
       let index=0;
       return new ReadableStream({
@@ -148,7 +173,7 @@ export default {
       if(!source||!source.id)return null;
       const prefix=m3uBodyPrefix(source);
       let meta;
-      try{meta=await kv.get(prefix+":meta",{type:"json",cacheTtl:30});}catch{return null;}
+      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30});}catch{return null;}
       if(!meta||meta.version!==1||!Number.isSafeInteger(Number(meta.size))||
          !Number.isSafeInteger(Number(meta.chunkCount))||Number(meta.size)<=0||
          Number(meta.size)>33554432||Number(meta.chunkCount)<1)return null;
@@ -157,8 +182,7 @@ export default {
       const chunkIndex=Math.min(Math.floor(offset/chunkSize),Number(meta.chunkCount)-1);
       const actualOffset=chunkIndex*chunkSize,skipBytes=offset-actualOffset;
       let first;
-      try{first=await kv.get(prefix+":chunk:"+chunkIndex,{type:"arrayBuffer",cacheTtl:30});}catch{return null;}
-      if(!first)return null;
+      try{first=await kvGetChunkWithRetry(prefix+":chunk:"+chunkIndex);}catch{return null;}
       let nextIndex=chunkIndex+1,firstPending=new Uint8Array(first);
       const stream=new ReadableStream({
         async pull(controller){
@@ -167,8 +191,7 @@ export default {
               const chunk=firstPending;firstPending=null;controller.enqueue(chunk);return;
             }
             if(nextIndex>=Number(meta.chunkCount)){controller.close();return;}
-            const rawChunk=await kv.get(prefix+":chunk:"+nextIndex,{type:"arrayBuffer",cacheTtl:30});
-            if(!rawChunk)throw Error("Falta un bloque de la caché M3U compartida.");
+            const rawChunk=await kvGetChunkWithRetry(prefix+":chunk:"+nextIndex);
             nextIndex++;controller.enqueue(new Uint8Array(rawChunk));
           }catch(error){controller.error(error);}
         }
@@ -1218,7 +1241,23 @@ export default {
         try{targetHost=new URL(target).host;}catch{}
         if(providerCookie&&!headers.cookie&&cookieHost&&targetHost===cookieHost)headers=Object.assign({},headers,{cookie:providerCookie});
         const {r,url:finalUrl}=await requestStream(target,request,basic,headers,cookieHost);
-        if(!r.ok&&r.status!==206)return json({error:"El proveedor respondió HTTP "+r.status+"."},r.status);
+        if(!r.ok&&r.status!==206){
+          let upstreamError="";
+          try{
+            const raw=await r.clone().text();
+            upstreamError=safeDiagnostic(raw.replace(/<[^>]*>/g," ").replace(/\\s+/g," "));
+          }catch{}
+          const upstreamHeaders={};
+          for(const name of ["Server","WWW-Authenticate","Retry-After","Content-Type","CF-Ray"]){
+            const value=r.headers.get(name);
+            if(value)upstreamHeaders[name.toLowerCase()]=value.slice(0,120);
+          }
+          return json({
+            error:"El proveedor respondió HTTP "+r.status+".",
+            upstreamError:upstreamError||null,
+            upstreamHeaders
+          },r.status);
+        }
         const ct=r.headers.get("Content-Type")||"";
         if(request.method!=="HEAD"&&(/mpegurl/i.test(ct)||/\.m3u8?$/i.test(new URL(finalUrl).pathname))){
           const bytes=new Uint8Array(await r.arrayBuffer());
