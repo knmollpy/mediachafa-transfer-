@@ -981,6 +981,77 @@ test("serves a hot isolate M3U copy when the shared single-value KV entry tempor
   assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), true);
 });
 
+test("warms a local POP cache and slices the next M3U page from its exact byte offset", async t => {
+  const originalFetch = globalThis.fetch;
+  const originalCaches = globalThis.caches;
+  const cacheStore = new Map();
+  let playlistReads = 0;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Primera',
+    "https://media.example.test/one.mp4",
+    '#EXTINF:-1 group-title="Series",Segunda S01E01',
+    "https://media.example.test/two.mp4",
+    '#EXTINF:-1 group-title="Canales",Tercera',
+    "https://media.example.test/three.ts"
+  ].join("\n");
+  globalThis.caches = {
+    default: {
+      async match(request) {
+        const stored = cacheStore.get(String(request.url || request));
+        return stored ? stored.clone() : undefined;
+      },
+      async put(request, response) {
+        cacheStore.set(String(request.url || request), response.clone());
+      }
+    }
+  };
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") return Response.json({ id: "owner-test", is_anonymous: false });
+    if (url.hostname === "provider.example.test") {
+      playlistReads++;
+      assert.equal(new Headers(init.headers||{}).has("Range"), false);
+      const bytes = new TextEncoder().encode(playlist);
+      return new Response(playlist, {
+        status: 200,
+        headers: { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": String(bytes.length) }
+      });
+    }
+    if (url.hostname === "media.example.test") return new Response("ok", { status: 200 });
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+    if (originalCaches === undefined) delete globalThis.caches;
+    else globalThis.caches = originalCaches;
+  });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "M3U POP cache", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+  const sourceId = (await saved.json()).source.id;
+
+  const first = await call(env, "/catalog/page?sourceId=" + sourceId + "&offset=0&index=0&limit=1");
+  assert.equal(first.status, 200, await first.clone().text());
+  const firstData = await first.json();
+  assert.equal(firstData.items[0].title, "Primera");
+  assert.equal(firstData.nextIndex, 1);
+  assert.equal(cacheStore.size, 1, "La M3U completa debe quedar cacheada en el POP.");
+
+  const second = await call(env, "/catalog/page?sourceId=" + sourceId +
+    "&offset=" + firstData.nextOffset + "&index=" + firstData.nextIndex + "&limit=1");
+  assert.equal(second.status, 200, await second.clone().text());
+  const secondData = await second.json();
+  assert.equal(secondData.items[0].title, "Segunda S01E01");
+  assert.equal(secondData.items[0].type, "series");
+  assert.equal(playlistReads, 1, "La segunda página debe servirse desde la caché local, sin volver al proveedor.");
+});
+
 test("streams an 84652-entry M3U from one atomic KV value and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
