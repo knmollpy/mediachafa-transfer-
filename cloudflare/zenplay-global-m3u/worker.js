@@ -229,7 +229,7 @@ export default {
       }
       // Compatibilidad con las copias chunked de versiones anteriores y listas >24 MB.
       let meta;
-      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30);}
+      try{meta=await kvGetWithRetry(prefix+":meta",{type:"json",cacheTtl:30});}
       catch(error){throw error;}
       if(meta===null)return null;
       if(!meta||meta.version!==1||!Number.isSafeInteger(Number(meta.size))||
