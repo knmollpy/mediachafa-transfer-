@@ -904,7 +904,7 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
     "&offset=0&index=0&limit=1");
   assert.equal(page.status, 503, await page.clone().text());
   assert.equal(playlistReads, 1, "Un bloque KV ausente y sin cache local debe provocar un error reintentable, no otra descarga completa al proveedor.");
-});test("uses Xtream-published HTTPS port after a stream redirect returns error 1003", async t => {
+});test("falls back to Xtream-published HTTP port when HTTPS returns 526 after a 1003 redirect", async t => {
   const originalFetch = globalThis.fetch;
   const requests = [];
   const playlist = [
@@ -942,7 +942,12 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
     if (url.hostname === "provider.example.test" && url.port === "8443" && url.pathname === "/movie/55.mp4") {
       assert.equal(headers.get("Referer"), "https://provider.example.test/");
       assert.equal(headers.get("Origin"), "https://provider.example.test");
-      return new Response("video from Xtream HTTPS port", { status: 200, headers: { "Content-Type": "video/mp4" } });
+      return new Response("error code: 526", { status: 526, headers: { Server: "cloudflare", "Content-Type": "text/plain" } });
+    }
+    if (url.hostname === "provider.example.test" && url.port === "8880" && url.pathname === "/movie/55.mp4") {
+      assert.equal(headers.get("Referer"), "https://provider.example.test/");
+      assert.equal(headers.get("Origin"), "https://provider.example.test");
+      return new Response("video from Xtream HTTP port", { status: 200, headers: { "Content-Type": "video/mp4" } });
     }
     throw new Error("Unexpected test request: " + url.href);
   };
@@ -966,9 +971,9 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
     "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
     "&o=" + encodeURIComponent(stream.searchParams.get("o")));
   assert.equal(playback.status, 200, await playback.clone().text());
-  assert.equal(await playback.text(), "video from Xtream HTTPS port");
+  assert.equal(await playback.text(), "video from Xtream HTTP port");
   assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8443"), true);
-  assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), false);
+  assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), true);
 });
 
 test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
