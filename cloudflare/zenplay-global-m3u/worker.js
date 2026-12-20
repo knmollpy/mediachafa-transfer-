@@ -100,9 +100,9 @@ export default {
       const value=response.headers.get("Retry-After");
       if(!value)return null;
       const seconds=Number(value);
-      if(Number.isFinite(seconds)&&value.trim()!=="")return Math.max(0,Math.min(5000,seconds*1000));
+      if(Number.isFinite(seconds)&&value.trim()!=="")return Math.max(0,Math.min(30000,seconds*1000));
       const date=Date.parse(value);
-      return Number.isFinite(date)?Math.max(0,Math.min(5000,date-Date.now())):null;
+      return Number.isFinite(date)?Math.max(0,Math.min(30000,date-Date.now())):null;
     };
     const waitM3U=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     const m3UHttpError=(status,attempts,retryAfter)=>{
@@ -129,10 +129,26 @@ export default {
       for(let attempt=1;attempt<=3;attempt++){
         let response;
         try{
-          response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:{
+          const requestHeaders={
             "User-Agent":"ZenPlay/1.0",
-            "Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,application/x-mpegurl,text/plain,*/*",...extraHeaders
-          }});
+            "Accept":"audio/x-mpegurl,application/vnd.apple.mpegurl,application/x-mpegurl,text/plain,*/*",
+            ...extraHeaders
+          };
+          let sourceHost="",sourceOrigin="";
+          try{const originUrl=new URL(source.url);sourceHost=originUrl.host;sourceOrigin=originUrl.origin;}catch{}
+          let targetHost="";
+          try{targetHost=new URL(url.href).host;}catch{}
+          // Las cookies guardadas pertenecen al host original. Nunca enviarlas
+          // a un CDN o redirección externa.
+          if(source&&sourceHost&&targetHost===sourceHost){
+            const cookie=await readProviderCookie(source);
+            if(cookie)requestHeaders.Cookie=cookie;
+          }
+          if(sourceOrigin){
+            requestHeaders.Referer=sourceOrigin+"/";
+            requestHeaders.Origin=sourceOrigin;
+          }
+          response=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:requestHeaders});
         }catch(error){
           lastNetworkError=error;
           if(attempt<3){
@@ -170,7 +186,7 @@ export default {
           const cached=await cache.match(cacheKey);
           if(cached){
             const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
-            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset};
+            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:0};
           }
         }
       }catch{cache=null;cacheKey=null;}
@@ -286,7 +302,7 @@ export default {
       return {url:u,credentials};
     };
     const xtreamJson=async(source,action,extra={})=>{
-      const {url}=xtreamApiUrl(source,action,extra);
+      const {url,credentials}=xtreamApiUrl(source,action,extra);
       const cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__xtream_cache_v2/"+
         encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||"")+"/"+encodeURIComponent(action)+
         "/"+encodeURIComponent(JSON.stringify(extra)));
@@ -296,7 +312,11 @@ export default {
           if(cached)return await cached.json();
         }
       }catch{}
-      const response=await fetch(url.href,{headers:{"Accept":"application/json","User-Agent":"VLC/3.0.21 LibVLC/3.0.21"},signal:AbortSignal.timeout(30000)});
+      const requestHeaders={"Accept":"application/json","User-Agent":"VLC/3.0.21 LibVLC/3.0.21",
+        "Referer":credentials.base.origin+"/","Origin":credentials.base.origin};
+      const providerCookie=await readProviderCookie(source);
+      if(providerCookie)requestHeaders.Cookie=providerCookie;
+      const response=await fetch(url.href,{headers:requestHeaders,signal:AbortSignal.timeout(30000)});
       if(!response.ok)throw Error("El catálogo Xtream respondió HTTP "+response.status+".");
       await rememberProviderCookie(source,response.headers.get("Set-Cookie"));
       const clone=response.clone();
@@ -479,6 +499,10 @@ export default {
             const clone=r.clone(),headers=new Headers(clone.headers);
             headers.set("X-ZenPlay-Final-URL",u.href);
             headers.set("Cache-Control","public, max-age=1800");
+            // La respuesta cacheada es solo la lista; la cookie privada se
+            // conserva cifrada en KV y se envía únicamente al host de origen.
+            headers.delete("Set-Cookie");
+            headers.delete("set-cookie2");
             await cache.put(cacheKey,new Response(clone.body,{status:200,headers}));
           }catch{}
         }
