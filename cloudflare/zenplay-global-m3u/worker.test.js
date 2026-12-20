@@ -492,8 +492,8 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   assert.equal(await playback.text(), "episode bytes");
   assert.deepEqual(requestedMediaPaths, ["/direct-episode.mkv"]);
   assert.deepEqual(requestedMediaHeaders, [{
-    referer: "https://provider.example.test/get.php?username=testuser&password=testpass&type=m3u_plus&output=ts",
-    origin: "https://provider.example.test", accept: "*/*", cookie: "session=abc123"
+    referer: "https://provider.example.test/",
+    origin: "https://provider.example.test", accept: "*/*", cookie: ""
   }]);
   assert.deepEqual(requestedActions, ["get_vod_streams", "get_vod_categories", "get_series", "get_series_categories", "get_live_streams", "get_live_categories", "get_series_info", null]);
 });
