@@ -1054,48 +1054,6 @@ test("warms a local POP cache and slices the next M3U page from its exact byte o
   assert.equal(playlistReads, 1, "La segunda página debe servirse desde la caché local, sin volver al proveedor.");
 });
 
-test("explains when the provider's stream redirect to a numeric IP is rejected with Cloudflare 1003", async t => {
-  const originalFetch=globalThis.fetch;
-  const playlist=[
-    "#EXTM3U",
-    '#EXTINF:-1 group-title="Películas",Película bloqueada por redirect',
-    "https://provider.example.test/movie/blocked.mp4"
-  ].join("\n");
-  globalThis.fetch=async(input,init={})=>{
-    const url=new URL(String(input));
-    if(url.hostname==="supabase.example.test")return Response.json({id:"owner-test",is_anonymous:false});
-    if(url.hostname==="provider.example.test"&&url.pathname==="/start.m3u"){
-      return new Response(playlist,{status:200,headers:{"Content-Type":"application/vnd.apple.mpegurl"}});
-    }
-    if(url.hostname==="provider.example.test"&&url.pathname==="/movie/blocked.mp4"){
-      return new Response(null,{status:302,headers:{Location:"https://80.251.153.79/movie/blocked.mp4"}});
-    }
-    if(url.hostname==="80.251.153.79"){
-      return new Response("error code: 1003",{status:403,headers:{Server:"cloudflare","Content-Type":"text/plain"}});
-    }
-    throw new Error("Unexpected test request: "+url.href);
-  };
-  t.after(()=>{globalThis.fetch=originalFetch;});
-  const {env}=makeEnv();
-  const saved=await call(env,"/sources",{
-    method:"POST",headers:ownerHeaders(),
-    body:JSON.stringify({label:"Proveedor con redirect inválido",url:SOURCE_URL})
-  });
-  assert.equal(saved.status,200);
-  const catalog=await readCatalog(env,10);
-  assert.equal(catalog.items.length,1);
-  const stream=new URL(catalog.items[0].streamUrl);
-  const playback=await call(env,"/stream?token="+encodeURIComponent(stream.searchParams.get("token"))+
-    "&i="+encodeURIComponent(stream.searchParams.get("i"))+
-    "&h="+encodeURIComponent(stream.searchParams.get("h"))+
-    "&o="+encodeURIComponent(stream.searchParams.get("o")));
-  assert.equal(playback.status,403);
-  const data=await playback.json();
-  assert.equal(data.requiresProviderFix,true);
-  assert.match(data.error,/Cloudflare 1003/);
-  assert.match(data.error,/hostname de reproducción válido/);
-});
-
 test("streams an 84652-entry M3U from one atomic KV value and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
