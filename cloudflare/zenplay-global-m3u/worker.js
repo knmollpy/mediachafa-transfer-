@@ -169,7 +169,7 @@ export default {
       }
       const contentType=response.headers.get("Content-Type")||"application/vnd.apple.mpegurl";
       const meta={version:2,size:total,finalUrl,contentType,updatedAt:String(source.updatedAt||"")};
-      let cacheStatus="MEMORY_ONLY";
+      let cacheStatus="MEMORY_ONLY",cacheBytes=null;
       if(total<=M3U_BODY_SINGLE_VALUE_MAX_BYTES){
         try{
           const headerBytes=new TextEncoder().encode(JSON.stringify(meta));
@@ -180,6 +180,7 @@ export default {
           let position=4+headerBytes.length;
           for(const chunk of chunks){whole.set(chunk,position);position+=chunk.length;}
           // Un único valor hace atómica la publicación de cuerpo + metadatos.
+          cacheBytes=whole.subarray(4+headerBytes.length);
           const wholeBuffer=whole.buffer.slice(whole.byteOffset,whole.byteOffset+whole.byteLength);
           await kv.put(m3uWholeBodyKey(source),wholeBuffer,{expirationTtl:M3U_BODY_CACHE_TTL});
           setM3UMemoryValue(m3uWholeBodyKey(source),wholeBuffer);
@@ -209,7 +210,7 @@ export default {
       headers.set("X-ZenPlay-Final-URL",finalUrl);
       headers.set("X-ZenPlay-Body-Cache",cacheStatus);
       headers.set("Cache-Control","no-store");
-      return {response:new Response(chunkArrayStream(chunks),{status:200,headers}),cacheStatus,fullSize:total};
+      return {response:new Response(chunkArrayStream(chunks),{status:200,headers}),cacheStatus,fullSize:total,cacheBytes};
     };
     const readM3UBodyFromKV=async(source,raw,offset)=>{
       if(!source||!source.id)return null;
@@ -251,7 +252,7 @@ export default {
           response:new Response(pageBody,{status:200,headers}),
           base:new URL(".",finalUrl).href,
           finalUrl,actualOffset:offset,skipBytes:0,
-          cacheStatus:wholeCacheStatus,rangeFallback:false,fullSize:size
+          cacheStatus:wholeCacheStatus,rangeFallback:false,fullSize:size,cacheBytes:body
         };
       }
       // Compatibilidad con las copias chunked de versiones anteriores y listas >24 MB.
@@ -706,23 +707,62 @@ export default {
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
     const fetchM3UStream=async(raw,offset=0,source=null)=>{
-      // La copia M3U completa vive en KV; cada isolate la mantiene caliente
-      // en memoria y devuelve desde el offset solicitado sin escanear el prefijo.
+      let cache=null,cacheKey=null;
+      const localCacheKey=source&&source.id
+        ?new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v6/"+
+          encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""))
+        :null;
+      try{
+        if(typeof caches!=="undefined"&&localCacheKey){
+          cache=caches.default;
+          cacheKey=localCacheKey;
+          const cached=await cache.match(cacheKey);
+          if(cached){
+            const bytes=await cached.arrayBuffer();
+            if(bytes.byteLength<=33554432&&offset<=bytes.byteLength){
+              const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
+              const pageBytes=new Uint8Array(bytes).subarray(offset);
+              const headers=new Headers(cached.headers);
+              headers.set("Content-Length",String(pageBytes.byteLength));
+              headers.set("X-ZenPlay-Body-Cache","LOCAL_HIT");
+              return {
+                response:new Response(pageBytes,{status:200,headers}),
+                base:new URL(".",finalUrl).href,finalUrl,
+                actualOffset:offset,skipBytes:0,cacheStatus:"LOCAL_HIT",
+                rangeFallback:false,fullSize:bytes.byteLength
+              };
+            }
+          }
+        }
+      }catch{cache=null;cacheKey=null;}
+
       let sharedReadError=null;
       try{
         const shared=await readM3UBodyFromKV(source,raw,offset);
-        if(shared)return shared;
+        if(shared){
+          // Cache the complete M3U body in the local POP, not the current
+          // sliced page. Later offsets can start directly at their byte index.
+          if(cache&&cacheKey&&shared.cacheBytes){
+            try{
+              const headers=new Headers({
+                "Content-Type":"application/vnd.apple.mpegurl",
+                "Content-Length":String(shared.fullSize||shared.cacheBytes.byteLength),
+                "X-ZenPlay-Final-URL":shared.finalUrl||raw,
+                "Cache-Control":"public, max-age=1800",
+                "X-ZenPlay-Body-Cache":"LOCAL_WARMED_FROM_KV"
+              });
+              await cache.put(cacheKey,new Response(shared.cacheBytes,{status:200,headers}));
+            }catch{}
+          }
+          return shared;
+        }
       }catch(error){sharedReadError=error;}
-      // Ante una KV temporalmente inaccesible, devolver el error reintentable.
-      // No volver a descargar 23 MB en cada página.
-      if(sharedReadError)throw sharedReadError;
+
+      // If KV is temporarily unavailable in a cold POP, rebuild from one
+      // full GET (never Range) and republish the atomic shared copy.
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
-        // Ante un KV miss, solicitar la lista completa y guardarla una sola vez.
-        // No pedir rangos fríos al proveedor: algunos servidores responden 503
-        // a Range aunque acepten el GET completo.
-        const rangeFallback=offset>0;
-        let r=await fetchM3UResponse(u,{},source);
+        const r=await fetchM3UResponse(u,{},source);
         if([301,302,303,307,308].includes(r.status)){
           const loc=r.headers.get("Location");
           if(!loc)throw Error("El proveedor respondió una redirección incompleta.");
@@ -732,19 +772,28 @@ export default {
         if(!r.ok)throw m3UHttpError(r.status,1,retryAfterMs(r));
         const length=Number(r.headers.get("Content-Length")||0);
         if(length>33554432)throw Error("La lista supera 32 MB.");
-        let actualOffset=0,skipBytes=offset,fullSize=length,cacheStatus="MISS";
-        if(source&&source.id&&r.status===200){
-          const stored=await persistM3UBody(r,source,u.href);
-          r=stored.response;
-          fullSize=stored.fullSize;
-          cacheStatus=stored.cacheStatus;
+        const stored=await persistM3UBody(r,source,u.href);
+        const finalResponse=stored.response;
+        if(cache&&cacheKey&&stored.cacheBytes){
+          try{
+            const headers=new Headers({
+              "Content-Type":"application/vnd.apple.mpegurl",
+              "Content-Length":String(stored.fullSize||stored.cacheBytes.byteLength),
+              "X-ZenPlay-Final-URL":u.href,
+              "Cache-Control":"public, max-age=1800",
+              "X-ZenPlay-Body-Cache":"LOCAL_WARMED_FROM_ORIGIN"
+            });
+            await cache.put(cacheKey,new Response(stored.cacheBytes,{status:200,headers}));
+          }catch{}
         }
         return {
-          response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes,
-          cacheStatus:String(r.headers.get("X-ZenPlay-Body-Cache")||cacheStatus).toUpperCase(),
-          rangeFallback,fullSize
+          response:finalResponse,base:new URL(".",u).href,finalUrl:u.href,
+          actualOffset:0,skipBytes:offset,
+          cacheStatus:stored.cacheStatus||"MEMORY_ONLY",
+          rangeFallback:offset>0,fullSize:stored.fullSize
         };
       }
+      if(sharedReadError)throw sharedReadError;
       throw Error("El proveedor realizó más de 8 redirecciones al entregar la M3U.");
     };
     const makeM3ULineReader=async(response,skipBytes,actualOffset)=>{
