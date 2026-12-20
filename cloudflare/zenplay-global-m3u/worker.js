@@ -311,6 +311,19 @@ export default {
       }catch{}
       return data;
     };
+    const xtreamList=value=>{
+      if(Array.isArray(value))return value;
+      if(!value||typeof value!=="object")return null;
+      for(const key of ["data","items","streams","results","list","movies","series","channels","vod"]){
+        if(Array.isArray(value[key]))return value[key];
+      }
+      if(value.data&&typeof value.data==="object"){
+        for(const key of ["items","streams","results","list","movies","series","channels","vod"]){
+          if(Array.isArray(value.data[key]))return value.data[key];
+        }
+      }
+      return null;
+    };
     const xtreamSourceInfo=raw=>{
       const credentials=xtreamCredentials(raw);
       try{
@@ -871,13 +884,13 @@ export default {
         const limit=Math.max(1,Math.min(300,Number(reqUrl.searchParams.get("limit")||"150")));
         if(!Number.isSafeInteger(offset)||offset<0||offset>1000000)return json({error:"La posición del catálogo Xtream no es válida."},400);
         const action=kind==="movie"?"get_vod_streams":kind==="series"?"get_series":"get_live_streams";
-        const data=await xtreamJson(source,action);
-        if(!Array.isArray(data))return json({error:"El proveedor no devolvió una lista de "+(kind==="movie"?"películas":"series")+" válida."},502);
+        const data=xtreamList(await xtreamJson(source,action));
+        if(!data)return json({error:"El proveedor no devolvió una lista de "+(kind==="movie"?"películas":"series")+" válida."},502);
         const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
         const categoryAction=kind==="movie"?"get_vod_categories":kind==="series"?"get_series_categories":"get_live_categories";
         let categoryMap=new Map();
         try{
-          const categories=await xtreamJson(source,categoryAction);
+          const categories=xtreamList(await xtreamJson(source,categoryAction));
           if(Array.isArray(categories))categoryMap=new Map(categories.map(category=>[
             String(category.category_id||category.id||""),String(category.category_name||category.name||"")
           ]));
