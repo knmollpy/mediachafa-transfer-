@@ -54,7 +54,7 @@ async function main() {
 
     while (true) {
       const path = "/catalog/page?sourceId=" + encodeURIComponent(source.id) +
-        "&offset=" + offset + "&index=" + index + "&limit=300";
+        "&offset=" + offset + "&index=" + index + "&limit=1000";
       let page;
       try {
         page = await requestJson(path);
