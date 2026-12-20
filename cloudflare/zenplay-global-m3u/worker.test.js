@@ -725,6 +725,65 @@ test("keeps a source pending after persistent HTTP 503 and continues loading hea
 });
 
 
+test("uses the exact IPTV Smarters player User-Agent first for an M3U stream without VLC overrides", async t => {
+  const originalFetch = globalThis.fetch;
+  const observed = [];
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película compatible con Smarters',
+    "https://media.example.test/smarters-compatible.mp4"
+  ].join("\n");
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      return new Response(playlist, {
+        status: 200,
+        headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "media.example.test") {
+      const headers = new Headers(init.headers || {});
+      observed.push({
+        userAgent: headers.get("User-Agent") || "",
+        referer: headers.get("Referer") || "",
+        origin: headers.get("Origin") || ""
+      });
+      if (headers.get("User-Agent") === "IPTVSmartersPlayer") {
+        return new Response("video bytes", {
+          status: 200,
+          headers: { "Content-Type": "video/mp4" }
+        });
+      }
+      return new Response("wrong user-agent", { status: 403 });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "M3U compatible Smarters", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+
+  const catalog = await readCatalog(env, 10);
+  assert.equal(catalog.items.length, 1);
+  const stream = new URL(catalog.items[0].streamUrl);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(stream.searchParams.get("token")) +
+    "&i=" + encodeURIComponent(stream.searchParams.get("i")) +
+    "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
+    "&o=" + encodeURIComponent(stream.searchParams.get("o")));
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "video bytes");
+  assert.deepEqual(observed.map(item => item.userAgent), ["IPTVSmartersPlayer"]);
+});
+
 test("retries IPTV stream playback with compatible User-Agent after provider HTTP 403", async t => {
   const originalFetch = globalThis.fetch;
   const userAgents = [];
@@ -754,7 +813,9 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
         referer: headers.get("Referer") || "",
         origin: headers.get("Origin") || ""
       });
-      if (userAgent === "Provider-Specific-Agent") return new Response("blocked", { status: 403 });
+      if (userAgent === "Provider-Specific-Agent" || userAgent === "IPTVSmartersPlayer") {
+        return new Response("blocked", { status: 403 });
+      }
       if (userAgent.startsWith("VLC/") &&
           headers.get("Referer") === "https://provider.example.test/" &&
           headers.get("Origin") === "https://provider.example.test") {
@@ -782,7 +843,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
     "&o=" + encodeURIComponent(stream.searchParams.get("o")));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
-  assert.deepEqual(userAgents, ["Provider-Specific-Agent", "VLC/3.0.21 LibVLC/3.0.21"]);
+  assert.deepEqual(userAgents, ["Provider-Specific-Agent", "IPTVSmartersPlayer", "VLC/3.0.21 LibVLC/3.0.21"]);
   assert.deepEqual(fallbackHeaders, [
     { referer: "https://provider.example.test/", origin: "https://provider.example.test" },
     { referer: "https://provider.example.test/", origin: "https://provider.example.test" }
