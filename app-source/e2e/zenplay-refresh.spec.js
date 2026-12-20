@@ -231,7 +231,7 @@ test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecu
   expect(cursors).toEqual([{ offset: 0, index: 0 }, { offset: 120, index: 1 }, { offset: 250, index: 2 }]);
 });
 
-test("ZenPlay muestra las tres categorías M3U completas sin volver a consultar Xtream", async ({ page }) => {
+test("ZenPlay muestra las tres categorías M3U aunque Xtream no aporte contenidos adicionales", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const xtreamCalls = [];
   await openZenPlay(page, {
@@ -272,7 +272,11 @@ test("ZenPlay muestra las tres categorías M3U completas sin volver a consultar 
         counts: { movie: 1, series: 1, live: 1 }, usableCount: 3
       }
     },
-    xtreamPages: {},
+    xtreamPages: {
+      "movie:0": { items: [], totalCount: 0, nextOffset: 0, nextIndex: 0, done: true },
+      "series:0": { items: [], totalCount: 0, nextOffset: 0, nextIndex: 0, done: true },
+      "live:0": { items: [], totalCount: 0, nextOffset: 0, nextIndex: 0, done: true }
+    },
     onXtreamPage: request => xtreamCalls.push(request)
   });
 
@@ -287,7 +291,7 @@ test("ZenPlay muestra las tres categorías M3U completas sin volver a consultar 
 
   await page.locator('.xcat-side-nav [data-go-screen="live"]').first().click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Canal completo de la M3U" })).toBeVisible();
-  expect(xtreamCalls).toEqual([]);
+  expect(xtreamCalls.map(request => request.kind).sort()).toEqual(["live", "movie", "series"]);
 });
 
 test("ZenPlay importa películas y series desde player_api de una M3U Xtream", async ({ page }) => {
