@@ -939,7 +939,7 @@ export default {
             const prefix=kind==="movie"?"movie":"live";
             const fallbackTarget=new URL("/"+prefix+"/"+encodeURIComponent(credentials.username)+"/"+encodeURIComponent(credentials.password)+"/"+encodeURIComponent(id)+"."+ext,credentials.base.origin).href;
             const target=xtreamPlaybackTarget(entry.direct_source||fallbackTarget);
-            streamUrl=await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.href});
+            streamUrl=await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"});
           }
           items.push({
             id:source.id+":xtream:"+kind+":"+id,sourceId:source.id,sourceLabel:source.label,
@@ -993,7 +993,7 @@ export default {
             episodes[season].push({
               id,title:String(episode.title||episode.name||("Episodio "+(episode.episode_num||""))),
               episode_num:Number(episode.episode_num||0),container_extension:ext,
-              info:episode.info||{},directSourceAvailable:Boolean(episode.direct_source),streamUrl:await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.href})
+              info:episode.info||{},directSourceAvailable:Boolean(episode.direct_source),streamUrl:await proxyUrl(k,source,target.url,exp,reqUrl.origin,target.basic,{referrer:credentials.base.origin+"/"})
             });
           }
         }
