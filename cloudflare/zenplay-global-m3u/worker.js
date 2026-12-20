@@ -1014,7 +1014,7 @@ export default {
       return new Response(payload,{headers:{...cors,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
     };
 
-    const requestStream=async(target,incoming,basic,streamHeaders={},cookieHost="")=>{
+    const requestStream=async(target,incoming,basic,streamHeaders={},cookieHost="",source=null)=>{
       let current=parseUrl(target,true),auth=basic;
       const explicitUserAgent=String(streamHeaders.userAgent||"").trim();
       const userAgents=Array.from(new Set([
@@ -1032,13 +1032,14 @@ export default {
       };
       let lastDomainBase=isIpHost(current.hostname)?null:new URL(current.href);
       let triedCloudflareIpHostnameFallback=false;
+      let requestStreamFallbackQueue=[];
       let originalAuthOrigin="";
       try{originalAuthOrigin=new URL(target).origin;}catch{}
       for(let n=0;n<8;n++){
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
           const headers=new Headers({"User-Agent":userAgents[agentIndex]});
-          if(streamHeaders.cookie&&(!cookieHost||current.host===cookieHost))headers.set("Cookie",String(streamHeaders.cookie));
+          if(streamHeaders.cookie&&(!cookieHost||current.hostname===cookieHost))headers.set("Cookie",String(streamHeaders.cookie));
           if(streamHeaders.referrer){
             headers.set("Referer",streamHeaders.referrer);
             try{headers.set("Origin",new URL(streamHeaders.referrer).origin);}catch{}
@@ -1073,19 +1074,60 @@ export default {
           current=next;
           continue;
         }
-        if(r.status===403&&!triedCloudflareIpHostnameFallback&&isIpHost(current.hostname)&&lastDomainBase){
+        if(r.status===403&&isIpHost(current.hostname)&&lastDomainBase){
           let errorBody="";
           try{errorBody=await r.clone().text();}catch{}
-          if(/error code:\s*1003\b/i.test(errorBody)&&lastDomainBase.hostname&&!isIpHost(lastDomainBase.hostname)){
-            const fallback=new URL(current.href);
-            fallback.protocol=lastDomainBase.protocol;
-            fallback.hostname=lastDomainBase.hostname;
-            if(lastDomainBase.port)fallback.port=lastDomainBase.port;
-            // Solo reponer Basic si volvemos exactamente al origen que lo recibió.
-            if(basic&&fallback.origin===originalAuthOrigin)auth=basic;
-            current=parseUrl(fallback.href,true);
-            triedCloudflareIpHostnameFallback=true;
-            continue;
+          if(/error code:\s*1003\b/i.test(errorBody)){
+            if(!triedCloudflareIpHostnameFallback){
+              triedCloudflareIpHostnameFallback=true;
+              const fallbackUrls=[];
+              // Preferir los puertos que el propio player_api anuncia para
+              // esta cuenta. Esto evita usar el redirect IP y no inventa
+              // dominios ni puertos externos.
+              if(source&&xtreamCredentials(source.url)){
+                try{
+                  const providerInfo=await xtreamJson(source,"");
+                  const info=providerInfo&&providerInfo.server_info||{};
+                  const rawHost=String(info.url||info.server_url||info.domain||"").trim();
+                  let officialHost="";
+                  try{
+                    const parsed=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(rawHost)?rawHost:"http://"+rawHost);
+                    officialHost=parsed.hostname.toLowerCase();
+                  }catch{}
+                  if(!officialHost||isIpHost(officialHost))officialHost=lastDomainBase.hostname;
+                  const addOfficialPort=(protocol,value)=>{
+                    const port=Number(value||0);
+                    if(!officialHost||isIpHost(officialHost)||!Number.isInteger(port)||port<1||port>65535)return;
+                    const candidate=new URL(current.href);
+                    candidate.protocol=protocol+":";
+                    candidate.hostname=officialHost;
+                    candidate.port=String(port);
+                    const parsed=parseUrl(candidate.href,true);
+                    if(!fallbackUrls.includes(parsed.href))fallbackUrls.push(parsed.href);
+                  };
+                  addOfficialPort("https",info.https_port);
+                  addOfficialPort("http",info.port);
+                }catch{}
+              }
+              if(!fallbackUrls.length&&lastDomainBase.hostname&&!isIpHost(lastDomainBase.hostname)){
+                const fallback=new URL(current.href);
+                fallback.protocol=lastDomainBase.protocol;
+                fallback.hostname=lastDomainBase.hostname;
+                fallback.port=lastDomainBase.port;
+                const parsed=parseUrl(fallback.href,true);
+                if(!fallbackUrls.includes(parsed.href))fallbackUrls.push(parsed.href);
+              }
+              requestStreamFallbackQueue=fallbackUrls;
+            }
+            if(requestStreamFallbackQueue&&requestStreamFallbackQueue.length){
+              const nextFallback=requestStreamFallbackQueue.shift();
+              const fallback=new URL(nextFallback);
+              // Reponer Basic únicamente si el origen coincide exactamente.
+              if(basic&&fallback.origin===originalAuthOrigin)auth=basic;
+              else auth="";
+              current=parseUrl(nextFallback,true);
+              continue;
+            }
           }
         }
         return {r,url:current.href,usedCloudflareIpHostnameFallback:triedCloudflareIpHostnameFallback};
@@ -1297,11 +1339,11 @@ export default {
         }
         const providerCookie=await readProviderCookie(source);
         let cookieHost="";
-        try{cookieHost=new URL(source.url).host;}catch{}
+        try{cookieHost=new URL(source.url).hostname;}catch{}
         let targetHost="";
-        try{targetHost=new URL(target).host;}catch{}
+        try{targetHost=new URL(target).hostname;}catch{}
         if(providerCookie&&!headers.cookie&&cookieHost&&targetHost===cookieHost)headers=Object.assign({},headers,{cookie:providerCookie});
-        const {r,url:finalUrl}=await requestStream(target,request,basic,headers,cookieHost);
+        const {r,url:finalUrl}=await requestStream(target,request,basic,headers,cookieHost,source);
         if(!r.ok&&r.status!==206){
           let upstreamError="";
           try{
