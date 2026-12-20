@@ -429,7 +429,14 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
       if (!action) {
         return Response.json({
           user_info: { auth: 1, status: "Active", exp_date: "1893456000", active_cons: "1", max_connections: "3" },
-          server_info: { time_now: "2026-12-19 21:00:00" }
+          server_info: {
+            time_now: "2026-12-19 21:00:00",
+            url: "stream.provider.example.test",
+            server_protocol: "https",
+            port: "8080",
+            https_port: "8443",
+            rtmp_port: "8880"
+          }
         });
       }
     }
@@ -491,6 +498,11 @@ test("imports Xtream VOD and series from M3U credentials and proxies a selected 
   const accountStatus = await statusResponse.json();
   assert.equal(accountStatus.authenticated, true);
   assert.equal(accountStatus.status, "Active");
+  assert.equal(accountStatus.serverHost, "stream.provider.example.test");
+  assert.equal(accountStatus.serverProtocol, "https");
+  assert.equal(accountStatus.serverPort, 8080);
+  assert.equal(accountStatus.httpsPort, 8443);
+  assert.equal(accountStatus.rtmpPort, 8880);
   const episode = detail.episodes["1"][0];
   assert.equal(episode.title, "Episodio uno");
   assert.ok(episode.streamUrl.includes("/stream?token="));
