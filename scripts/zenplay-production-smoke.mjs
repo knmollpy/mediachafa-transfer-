@@ -98,7 +98,7 @@ async function main() {
             "&kind=" + kind + "&offset=0&limit=2");
           xtreamCounts[kind] = Number(page.totalCount || 0);
           if (!samples[kind] && Array.isArray(page.items)) {
-            samples[kind] = page.items.find(item => item.streamUrl) || null;
+            samples[kind] = page.items.find(item => item.streamUrl) || page.items[0] || null;
           }
         } catch (error) {
           xtreamErrors.push(kind + ": HTTP " + (error.status || "ERROR") + " " + error.message);
