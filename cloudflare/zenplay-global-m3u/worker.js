@@ -1183,6 +1183,8 @@ export default {
       // Smarters Pro 3.1.5.1 configura IJK con user_agent=IPTVSmartersPlayer.
       // Respetar primero cualquier #EXTVLCOPT de la lista y usar exactamente
       // ese User-Agent como predeterminado cuando la entrada no especifica uno.
+      // Esto afecta solo la petición del stream; la descarga de la lista mantiene
+      // su propio cliente HTTP y no hereda opciones de reproducción.
       const userAgents=Array.from(new Set([
         ...(explicitUserAgent?[explicitUserAgent]:[]),
         "IPTVSmartersPlayer",
