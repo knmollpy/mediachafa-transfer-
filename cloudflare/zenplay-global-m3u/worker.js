@@ -213,8 +213,8 @@ export default {
     };
     const attr=(s,n)=>{const q=s.match(new RegExp(n+'="([^"]*)"',"i"));if(q)return q[1];const b=s.match(new RegExp(n+"=([^,\\s]+)","i"));return b?b[1]:"";};
     const classify=(group,target,meta={})=>{
-      const normalize=value=>String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();
-      const g=normalize(group).replace(/[^a-z0-9\\s]/g," ").replace(/\\s+/g," ").trim();
+      const normalize=value=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+      const g=normalize(group).replace(/[^a-z0-9\s]/g," ").replace(/\s+/g," ").trim();
       const title=normalize(meta.title||"");
       let parsed=null,path="",queryType="";
       try{
@@ -231,20 +231,20 @@ export default {
       ].filter(Boolean).join(" "));
       // Los segmentos de Xtream son la señal más fiable: no confundir un canal
       // con un grupo llamado "Movies" ni una película con extensión .ts.
-      if(/(?:^|\\/)(?:series?|episode|episodes|tvshows?|shows?)(?:\\/|\\.php$)/.test(path))return "series";
-      if(/(?:^|\\/)(?:movie|movies|vod|film|films)(?:\\/|\\.php$)/.test(path))return "movie";
-      if(/(?:^|\\/)(?:live|channel|channels|linear|radio|tv)(?:\\/|[._-]|$)/.test(path))return "live";
+      if(/(?:^|\/)(?:series?|episode|episodes|tvshows?|shows?)(?:\/|\.php$)/.test(path))return "series";
+      if(/(?:^|\/)(?:movie|movies|vod|film|films)(?:\/|\.php$)/.test(path))return "movie";
+      if(/(?:^|\/)(?:live|channel|channels|linear|radio|tv)(?:\/|[._-]|$)/.test(path))return "live";
       // Algunos proveedores incluyen el tipo explícito en EXTINF o en la query.
       const explicit=typeHint+" "+queryType;
-      if(/\\b(movie|movies|film|films|vod|pelicula|peliculas|video on demand)\\b/.test(explicit))return "movie";
-      if(/\\b(series|serie|show|shows|episode|episodio|anime|dorama)\\b/.test(explicit))return "series";
-      if(/\\b(live|tv|television|channel|channels|canal|canales|radio|linear)\\b/.test(explicit))return "live";
+      if(/\b(movie|movies|film|films|vod|pelicula|peliculas|video on demand)\b/.test(explicit))return "movie";
+      if(/\b(series|serie|show|shows|episode|episodio|anime|dorama)\b/.test(explicit))return "series";
+      if(/\b(live|tv|television|channel|channels|canal|canales|radio|linear)\b/.test(explicit))return "live";
       // Detectar episodios aunque la categoría del proveedor sea genérica.
-      if(/\\bS\\s*\\d{1,2}\\s*[-_. ]?\\s*E\\s*\\d{1,3}\\b|\\b\\d{1,2}\\s*x\\s*\\d{1,3}\\b|\\b(?:temporada|season|capitulo|capítulo|episodio|episode)\\s*\\d{1,2}\\b/.test(title))return "series";
-      if(/\\b(series|serie|anime|episodios?|temporadas?|tv shows?|dorama)\\b/.test(g))return "series";
-      if(/\\b(vod|movies?|films?|peliculas?|cine|cinema|video on demand)\\b/.test(g))return "movie";
-      if(/\\b(live|tv en vivo|en vivo|canales?|channels?|television|radio|deportes|sports|noticias|news)\\b/.test(g))return "live";
-      const ext=(path.match(/\\.([a-z0-9]{2,5})$/i)||[])[1]||"";
+      if(/\bS\s*\d{1,2}\s*[-_. ]?\s*E\s*\d{1,3}\b|\b\d{1,2}\s*x\s*\d{1,3}\b|\b(?:temporada|season|capitulo|capítulo|episodio|episode)\s*\d{1,2}\b/.test(title))return "series";
+      if(/\b(series|serie|anime|episodios?|temporadas?|tv shows?|dorama)\b/.test(g))return "series";
+      if(/\b(vod|movies?|films?|peliculas?|cine|cinema|video on demand)\b/.test(g))return "movie";
+      if(/\b(live|tv en vivo|en vivo|canales?|channels?|television|radio|deportes|sports|noticias|news)\b/.test(g))return "live";
+      const ext=(path.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||"";
       if(/^(mp4|mkv|avi|m4v|mov|webm|flv|wmv|mpeg|mpg|3gp|ogv|vob|m2ts)$/i.test(ext))return "movie";
       if(/^(m3u8?|ts|aac|mpd|m4s)$/i.test(ext))return "live";
       // tvg-id suele identificar canales EPG; si no hay EPG ni señales lineales,
