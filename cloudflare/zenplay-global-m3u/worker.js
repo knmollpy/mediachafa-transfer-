@@ -593,6 +593,7 @@ export default {
       let validIndex=baseIndex,scannedLines=0,totalEntries=0,streamLines=0,skipped=0;
       let lastOffset=offset,done=false;
       const items=[],invalidExamples=[],counts={movie:0,series:0,live:0};
+      let sourceOrigin="";try{sourceOrigin=new URL(source.url).origin;}catch{}
       const cleanHeader=value=>String(value||"").replace(/[\r\n\0]/g,"").trim().slice(0,1000);
       const addHeader=(target,name,value)=>{
         const key=String(name||"").toLowerCase();
@@ -661,7 +662,7 @@ export default {
               u.username="";u.password="";
             }
             const meta=pending||{title:"Canal "+(validIndex+1),group:groupFallback||"Sin categoría",tvgId:"",logo:"",userAgent:"",referrer:""};
-            const headers={userAgent:pipeHeaders.userAgent||meta.userAgent||"",referrer:pipeHeaders.referrer||meta.referrer||source.url||""};
+            const headers={userAgent:pipeHeaders.userAgent||meta.userAgent||"",referrer:pipeHeaders.referrer||meta.referrer||(sourceOrigin?sourceOrigin+"/":"")};
             const title=String(meta.title||"Contenido").replace(/[\r\n]/g," ").trim().slice(0,200)||"Contenido";
             const group=String(meta.group||"Sin categoría").slice(0,120);
             const type=classify(group,u.href,meta),index=validIndex++;
