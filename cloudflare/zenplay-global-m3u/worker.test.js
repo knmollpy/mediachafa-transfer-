@@ -851,7 +851,48 @@ test("retries a Cloudflare 1003 IP redirect through the validated source hostnam
   assert.equal(requests.filter(item => item.host === "provider.example.test" && item.path === "/movie/redirected.mp4").length, 2);
 });
 
-test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
+test("does not redownload the provider when a published KV M3U chunk is temporarily missing", async t => {
+  const originalFetch = globalThis.fetch;
+  let playlistReads = 0;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película cacheada',
+    "https://media.example.test/cached.mp4"
+  ].join("\n");
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test") {
+      playlistReads++;
+      return new Response(playlist, {
+        status: 200,
+        headers: { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": String(new TextEncoder().encode(playlist).length) }
+      });
+    }
+    if (url.hostname === "media.example.test") return new Response("ok", { status: 200 });
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env, store } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "M3U KV temporal", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+  const savedData = await saved.json();
+  const chunkKey = [...store.keys()].find(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.endsWith(":chunk:0"));
+  assert.ok(chunkKey, "La copia completa debe tener su primer bloque KV.");
+  store.delete(chunkKey);
+
+  const page = await call(env, "/catalog/page?sourceId=" + encodeURIComponent(savedData.source.id) +
+    "&offset=0&index=0&limit=1");
+  assert.equal(page.status, 503);
+  assert.equal(playlistReads, 1, "Un bloque KV ausente no debe provocar otra descarga completa al proveedor.");
+});test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
   const playlist = ["#EXTM3U"];
