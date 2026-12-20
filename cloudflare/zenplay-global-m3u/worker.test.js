@@ -863,7 +863,7 @@ test("retries a Cloudflare 1003 IP redirect through the validated source hostnam
   assert.equal(requests.filter(item => item.host === "provider.example.test" && item.path === "/movie/redirected.mp4").length, 2);
 });
 
-test("repairs a missing KV M3U chunk with one full GET instead of a cold Range request", async t => {
+test("repairs a missing single-value M3U cache with one full GET and no Range request", async t => {
   const originalFetch = globalThis.fetch;
   let playlistReads = 0;
   let rangeReads = 0;
@@ -898,16 +898,16 @@ test("repairs a missing KV M3U chunk with one full GET instead of a cold Range r
   });
   assert.equal(saved.status, 200);
   const savedData = await saved.json();
-  const chunkKey = [...store.keys()].find(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.endsWith(":chunk:0"));
-  assert.ok(chunkKey, "La copia completa debe tener su primer bloque KV.");
-  store.delete(chunkKey);
+  const wholeKey = [...store.keys()].find(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.endsWith(":whole:v2"));
+  assert.ok(wholeKey, "La copia completa debe estar guardada en una única clave KV.");
+  store.delete(wholeKey);
 
   const page = await call(env, "/catalog/page?sourceId=" + encodeURIComponent(savedData.source.id) +
     "&offset=0&index=0&limit=1");
   assert.equal(page.status, 200, await page.clone().text());
   const pageData=await page.json();
   assert.equal(pageData.items.length, 1);
-  assert.equal(playlistReads, 2, "Un bloque KV ausente debe repararse con una sola descarga GET completa.");
+  assert.equal(playlistReads, 2, "Un valor KV ausente debe repararse con una sola descarga GET completa.");
   assert.equal(rangeReads, 0, "La recuperación nunca debe volver a pedir un Range frío al proveedor.");
 });test("falls back to Xtream-published HTTP port when HTTPS returns 526 after a 1003 redirect", async t => {
   const originalFetch = globalThis.fetch;
@@ -981,7 +981,7 @@ test("repairs a missing KV M3U chunk with one full GET instead of a cold Range r
   assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), true);
 });
 
-test("streams an 84652-entry M3U from shared KV chunks and resolves the last indexed stream", async t => {
+test("streams an 84652-entry M3U from one atomic KV value and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
   const playlist = ["#EXTM3U"];
@@ -1034,11 +1034,16 @@ test("streams an 84652-entry M3U from shared KV chunks and resolves the last ind
   assert.equal(catalog.sourceStats[0].usableCount, itemCount);
   assert.equal(fullRequests, 1, "La M3U completa debe descargarse una sola vez al calentarse la caché.");
   assert.equal(rangeRequests, 0, "No se deben enviar rangos al origen en páginas posteriores.");
-  const manifestKey = [...store.keys()].find(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.endsWith(":meta"));
-  assert.ok(manifestKey, "Debe existir el manifiesto de la copia compartida.");
-  const manifest = JSON.parse(store.get(manifestKey));
-  assert.equal(manifest.chunkCount > 1, true);
-  assert.equal(manifest.size <= 33554432, true);
+  const wholeKey = [...store.keys()].find(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.endsWith(":whole:v2"));
+  assert.ok(wholeKey, "Debe existir el valor M3U completo y atómico en KV.");
+  const whole = new Uint8Array(store.get(wholeKey));
+  const headerLength = new DataView(whole.buffer,whole.byteOffset,whole.byteLength).getUint32(0,false);
+  const meta = JSON.parse(new TextDecoder().decode(whole.subarray(4,4+headerLength)));
+  assert.equal(meta.version,2);
+  assert.equal(meta.size,whole.byteLength-4-headerLength);
+  assert.equal(meta.size <= 24000000, true);
+  assert.equal([...store.keys()].some(key => key.startsWith("zenplay-global-m3u:body:v1:") && key.includes(":chunk:")), false,
+    "Las listas bajo el límite KV se guardan en una sola clave, sin bloques sueltos.");
 
   const lastUrl = new URL(catalog.items[itemCount - 1].streamUrl);
   assert.ok(lastUrl.searchParams.get("token"));
