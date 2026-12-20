@@ -34,20 +34,26 @@ async function probePlaybackRequest(streamUrl, useRange) {
     const looksLikeJsonError = contentType.includes("application/json") || /^\s*\{\s*"error"/i.test(prefix);
     const ok = (response.status === 200 || response.status === 206) && !looksLikeErrorPage && !looksLikeJsonError;
     let upstreamError = null;
+    let proxyError = null;
+    let upstreamHeaders = null;
     if (looksLikeJsonError) {
       try {
         const data = JSON.parse(prefix);
-        const raw = String(data.error || data.message || data.detail || data.code || "Respuesta JSON no reproducible");
-        upstreamError = raw
+        const redact = value => String(value || "")
           .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL oculta]")
           .replace(/([?&](?:username|user|password|pass|token|auth|api_key|apikey)=)[^&\s"'<>]*/gi, "$1[oculto]")
           .replace(/\b(password|passwd|token|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "$1=[oculto]")
           .slice(0, 240);
+        proxyError = redact(data.error || data.message || data.detail || "");
+        upstreamError = redact(data.upstreamError || "");
+        upstreamHeaders = data.upstreamHeaders && typeof data.upstreamHeaders === "object"
+          ? Object.fromEntries(Object.entries(data.upstreamHeaders).map(([key,value]) => [String(key).slice(0,40),String(value).slice(0,120)]))
+          : null;
       } catch {
         upstreamError = "El proveedor devolvió JSON de error.";
       }
     }
-    return { ok, status: response.status, contentType: contentType.split(";")[0] || "unknown", upstreamError };
+    return { ok, status: response.status, contentType: contentType.split(";")[0] || "unknown", proxyError, upstreamError, upstreamHeaders };
   } catch (error) {
     return { ok: false, status: error && error.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR" };
   }
