@@ -1,3 +1,6 @@
+// Per-isolate hot cache: the single KV value remains the shared durable copy.
+const zenplayM3UMemoryCache = new Map();
+
 export default {
   async fetch(request, env) {
     const cors = {
@@ -82,6 +85,20 @@ export default {
     const m3uBodyPrefix=source=>"zenplay-global-m3u:body:v1:"+String(source&&source.id||"")+":"+
       encodeURIComponent(String(source&&source.updatedAt||""));
     const m3uWholeBodyKey=source=>m3uBodyPrefix(source)+":whole:v2";
+    const getM3UMemoryValue=key=>{
+      const entry=zenplayM3UMemoryCache.get(key);
+      if(!entry)return null;
+      if(entry.expiresAt<=Date.now()){zenplayM3UMemoryCache.delete(key);return null;}
+      return entry.value;
+    };
+    const setM3UMemoryValue=(key,value)=>{
+      zenplayM3UMemoryCache.delete(key);
+      zenplayM3UMemoryCache.set(key,{value,expiresAt:Date.now()+M3U_BODY_CACHE_TTL*1000});
+      while(zenplayM3UMemoryCache.size>2){
+        const oldest=zenplayM3UMemoryCache.keys().next().value;
+        zenplayM3UMemoryCache.delete(oldest);
+      }
+    };
     const kvGetWithRetry=async(key,options)=>{
       let lastError=null;
       for(let attempt=0;attempt<4;attempt++){
@@ -163,7 +180,9 @@ export default {
           let position=4+headerBytes.length;
           for(const chunk of chunks){whole.set(chunk,position);position+=chunk.length;}
           // Un único valor hace atómica la publicación de cuerpo + metadatos.
-          await kv.put(m3uWholeBodyKey(source),whole,{expirationTtl:M3U_BODY_CACHE_TTL});
+          const wholeBuffer=whole.buffer.slice(whole.byteOffset,whole.byteOffset+whole.byteLength);
+          await kv.put(m3uWholeBodyKey(source),wholeBuffer,{expirationTtl:M3U_BODY_CACHE_TTL});
+          setM3UMemoryValue(m3uWholeBodyKey(source),wholeBuffer);
           cacheStatus="KV_WHOLE_STORED";
         }catch{cacheStatus="MEMORY_ONLY";}
       }else{
@@ -197,7 +216,12 @@ export default {
       const prefix=m3uBodyPrefix(source);
       // Primero leer el valor único. Si está, todo el contenido y sus metadatos
       // aparecen juntos en cualquier POP: no hay carrera de replicación por chunks.
-      const whole=await kvGetWithRetry(m3uWholeBodyKey(source),{type:"arrayBuffer",cacheTtl:30});
+      const wholeKey=m3uWholeBodyKey(source);
+      let whole=getM3UMemoryValue(wholeKey),wholeCacheStatus=whole?"MEMORY_HIT":"KV_WHOLE_HIT";
+      if(!whole){
+        whole=await kvGetWithRetry(wholeKey,{type:"arrayBuffer",cacheTtl:30});
+        if(whole)setM3UMemoryValue(wholeKey,whole);
+      }
       if(whole){
         const all=new Uint8Array(whole);
         if(all.byteLength<5)throw Object.assign(new Error("La copia M3U compartida está incompleta; reintentá la lectura."),{status:503,retryable:true});
@@ -213,18 +237,21 @@ export default {
           throw Object.assign(new Error("La copia M3U compartida no coincide con su tamaño publicado."),{status:503,retryable:true});
         }
         const finalUrl=String(wholeMeta.finalUrl||raw);
+        // Start at the requested byte position. This avoids scanning millions
+        // of bytes from the beginning on every subsequent catalog page.
+        const pageBody=body.subarray(offset);
         const headers=new Headers({
           "Content-Type":String(wholeMeta.contentType||"application/vnd.apple.mpegurl"),
-          "Content-Length":String(size),
+          "Content-Length":String(pageBody.byteLength),
           "Cache-Control":"no-store",
           "X-ZenPlay-Final-URL":finalUrl,
-          "X-ZenPlay-Body-Cache":"KV_WHOLE_HIT"
+          "X-ZenPlay-Body-Cache":wholeCacheStatus
         });
         return {
-          response:new Response(body,{status:200,headers}),
+          response:new Response(pageBody,{status:200,headers}),
           base:new URL(".",finalUrl).href,
-          finalUrl,actualOffset:0,skipBytes:offset,
-          cacheStatus:"KV_WHOLE_HIT",rangeFallback:false,fullSize:size
+          finalUrl,actualOffset:offset,skipBytes:0,
+          cacheStatus:wholeCacheStatus,rangeFallback:false,fullSize:size
         };
       }
       // Compatibilidad con las copias chunked de versiones anteriores y listas >24 MB.
@@ -679,45 +706,16 @@ export default {
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
     const fetchM3UStream=async(raw,offset=0,source=null)=>{
-      // Priorizar la copia del POP cuando ya está caliente; en un POP frío,
-      // recuperar desde KV y calentar la caché local al leer la primera página.
-      let cache=null,cacheKey=null;
-      try{
-        if(typeof caches!=="undefined"&&source&&source.id){
-          cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v5/"+
-            encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
-          const cached=await cache.match(cacheKey);
-          if(cached){
-            const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
-            return {
-              response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset,
-              cacheStatus:"LOCAL_HIT",rangeFallback:false,
-              fullSize:Number(cached.headers.get("Content-Length")||0)
-            };
-          }
-        }
-      }catch{cache=null;cacheKey=null;}
+      // La copia M3U completa vive en KV; cada isolate la mantiene caliente
+      // en memoria y devuelve desde el offset solicitado sin escanear el prefijo.
       let sharedReadError=null;
       try{
         const shared=await readM3UBodyFromKV(source,raw,offset);
-        if(shared){
-          if(cache&&cacheKey&&offset===0){
-            try{
-              const clone=shared.response.clone(),headers=new Headers(clone.headers);
-              headers.set("X-ZenPlay-Final-URL",shared.finalUrl||raw);
-              headers.set("Cache-Control","public, max-age=1800");
-              headers.set("X-ZenPlay-Body-Cache","LOCAL_WARMED_FROM_KV");
-              await cache.put(cacheKey,new Response(clone.body,{status:200,headers}));
-            }catch{}
-          }
-          return shared;
-        }
+        if(shared)return shared;
       }catch(error){sharedReadError=error;}
-      // Ante un KV parcialmente propagado, reparar este POP con un GET
-      // completo (sin Range). Si el origen también falla, devolver 503 para
-      // que el cliente reintente; nunca convertirlo en una lista incompleta.
-      if(sharedReadError&&!sharedReadError.retryable)throw sharedReadError;
+      // Ante una KV temporalmente inaccesible, devolver el error reintentable.
+      // No volver a descargar 23 MB en cada página.
+      if(sharedReadError)throw sharedReadError;
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
         // Ante un KV miss, solicitar la lista completa y guardarla una sola vez.
@@ -740,18 +738,6 @@ export default {
           r=stored.response;
           fullSize=stored.fullSize;
           cacheStatus=stored.cacheStatus;
-        }
-        if(cache&&cacheKey&&offset===0&&r.status===200){
-          try{
-            const clone=r.clone(),headers=new Headers(clone.headers);
-            headers.set("X-ZenPlay-Final-URL",u.href);
-            headers.set("Cache-Control","public, max-age=1800");
-            // La respuesta cacheada es solo la lista; la cookie privada se
-            // conserva cifrada en KV y se envía únicamente al host de origen.
-            headers.delete("Set-Cookie");
-            headers.delete("set-cookie2");
-            await cache.put(cacheKey,new Response(clone.body,{status:200,headers}));
-          }catch{}
         }
         return {
           response:r,base:new URL(".",u).href,finalUrl:u.href,actualOffset,skipBytes,
