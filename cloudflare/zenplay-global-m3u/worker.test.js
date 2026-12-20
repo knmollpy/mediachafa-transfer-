@@ -358,6 +358,16 @@ test("reuses the encrypted provider session cookie for M3U range pages and Xtrea
   assert.equal(xtream.status, 200);
   const data = await xtream.json();
   assert.equal(data.items[0].title, "Película Xtream con sesión");
+
+  const movie = catalog.items.find(item => item.type === "movie");
+  const stream = new URL(movie.streamUrl);
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(stream.searchParams.get("token")) +
+    "&i=" + encodeURIComponent(stream.searchParams.get("i")) +
+    "&h=" + encodeURIComponent(stream.searchParams.get("h")) +
+    "&o=" + encodeURIComponent(stream.searchParams.get("o")));
+  assert.equal(playback.status, 200);
+  assert.equal(await playback.text(), "movie bytes");
+  assert.ok(observed.some(item => item.path === "/movie/1.mp4" && item.cookie === "session=abc123"));
 });
 
 test("imports Xtream VOD and series from M3U credentials and proxies a selected episode", async t => {
@@ -725,7 +735,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
       });
       if (userAgent === "Provider-Specific-Agent") return new Response("blocked", { status: 403 });
       if (userAgent.startsWith("VLC/") &&
-          headers.get("Referer") === SOURCE_URL &&
+          headers.get("Referer") === "https://provider.example.test/" &&
           headers.get("Origin") === "https://provider.example.test") {
         return new Response("video bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
       }
@@ -753,8 +763,8 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   assert.equal(await playback.text(), "video bytes");
   assert.deepEqual(userAgents, ["Provider-Specific-Agent", "VLC/3.0.21 LibVLC/3.0.21"]);
   assert.deepEqual(fallbackHeaders, [
-    { referer: SOURCE_URL, origin: "https://provider.example.test" },
-    { referer: SOURCE_URL, origin: "https://provider.example.test" }
+    { referer: "https://provider.example.test/", origin: "https://provider.example.test" },
+    { referer: "https://provider.example.test/", origin: "https://provider.example.test" }
   ]);
 });
 
