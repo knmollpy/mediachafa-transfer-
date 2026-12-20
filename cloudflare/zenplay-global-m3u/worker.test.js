@@ -768,7 +768,7 @@ test("retries IPTV stream playback with compatible User-Agent after provider HTT
   ]);
 });
 
-test("streams an 84652-entry shared catalog with one encrypted source capability and resolves an indexed stream", async t => {
+test("streams an 84652-entry M3U through the tiered cache and resolves the last indexed stream", async t => {
   const originalFetch = globalThis.fetch;
   const itemCount = 84652;
   const playlist = ["#EXTM3U"];
@@ -777,6 +777,9 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
     playlist.push("https://media.example.test/" + i + ".mp4");
   }
   const body = playlist.join("\n");
+  const bytes = new TextEncoder().encode(body);
+  const edgeCache = { bytes: null, hits: 0, rangeOriginRequests: 0, fullRequests: 0 };
+  const providerCalls = [];
 
   globalThis.fetch = async (input, init = {}) => {
     const url = new URL(String(input));
@@ -784,21 +787,42 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
       return Response.json({ id: "owner-test", is_anonymous: false });
     }
     if (url.hostname === "provider.example.test") {
-      const bytes = new TextEncoder().encode(body);
-      const range = new Headers(init.headers || {}).get("Range");
+      const headers = new Headers(init.headers || {});
+      const range = headers.get("Range");
+      const cf = init.cf || {};
+      providerCalls.push({ range: range || "", cf });
+      assert.equal(cf.cacheEverything, true, "Cada lectura M3U debe usar el cache global de fetch");
+      assert.equal(cf.cacheTtlByStatus["200-299"], 1800);
+      assert.equal(cf.cacheTtlByStatus["400-599"], 0);
+
       if (range) {
-        const start = Number((range.match(/bytes=(\d+)-/) || [])[1] || 0);
-        const slice = bytes.slice(start);
+        const match = range.match(/bytes=(\d+)-/);
+        const start = Number(match && match[1] || 0);
+        if (!edgeCache.bytes) {
+          edgeCache.rangeOriginRequests++;
+          return new Response("origin does not accept cold Range requests", { status: 503 });
+        }
+        edgeCache.hits++;
+        const slice = edgeCache.bytes.slice(start);
         return new Response(slice, {
           status: 206,
           headers: {
             "Content-Type": "application/vnd.apple.mpegurl",
-            "Content-Range": "bytes " + start + "-" + (bytes.length - 1) + "/" + bytes.length
+            "Content-Range": "bytes " + start + "-" + (edgeCache.bytes.length - 1) + "/" + edgeCache.bytes.length,
+            "CF-Cache-Status": "HIT"
           }
         });
       }
+
+      edgeCache.fullRequests++;
+      edgeCache.bytes = bytes;
       return new Response(body, {
-        status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.apple.mpegurl",
+          "Content-Length": String(bytes.length),
+          "CF-Cache-Status": edgeCache.fullRequests === 1 ? "MISS" : "HIT"
+        }
       });
     }
     if (url.hostname === "media.example.test") {
@@ -819,6 +843,9 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
   const catalog = await readCatalog(env, 500);
   assert.equal(catalog.totalCount, itemCount);
   assert.equal(catalog.sourceStats[0].usableCount, itemCount);
+  assert.equal(edgeCache.hits > 0, true, "Los rangos deben resolverse desde la caché global");
+  assert.equal(edgeCache.rangeOriginRequests, 0, "No se deben pedir rangos fríos al proveedor");
+  assert.equal(providerCalls.every(call => call.cf.cacheEverything === true), true);
 
   const lastUrl = new URL(catalog.items[itemCount - 1].streamUrl);
   assert.ok(lastUrl.searchParams.get("token"));
@@ -832,4 +859,52 @@ test("streams an 84652-entry shared catalog with one encrypted source capability
     "&o=" + encodeURIComponent(lastUrl.searchParams.get("o")));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
+});
+
+test("recovers the next M3U page with a full cached GET when the provider rejects Range with 503", async t => {
+  const originalFetch = globalThis.fetch;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Primera película',
+    "https://media.example.test/movie-1.mp4",
+    '#EXTINF:-1 group-title="Series",Segunda serie S01E01',
+    "https://media.example.test/series-2.mp4"
+  ].join("\n");
+  const rangeCalls = [];
+  let fullCalls = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") return Response.json({ id: "owner-test", is_anonymous: false });
+    if (url.hostname === "provider.example.test") {
+      const headers = new Headers(init.headers || {});
+      const range = headers.get("Range") || "";
+      assert.equal(init.cf.cacheEverything, true);
+      if (range) {
+        rangeCalls.push(range);
+        return new Response("Range not supported by origin", { status: 503, headers: { "Retry-After": "0" } });
+      }
+      fullCalls++;
+      const bytes = new TextEncoder().encode(playlist);
+      return new Response(playlist, {
+        status: 200,
+        headers: { "Content-Type": "application/vnd.apple.mpegurl", "Content-Length": String(bytes.length) }
+      });
+    }
+    if (url.hostname === "media.example.test") return new Response("ok", { status: 200 });
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Proveedor sin Range", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200);
+  const catalog = await readCatalog(env, 1);
+  assert.equal(catalog.totalCount, 2);
+  assert.deepEqual(catalog.items.map(item => item.title), ["Primera película", "Segunda serie S01E01"]);
+  assert.equal(rangeCalls.length, 3, "El Range fallido debe reintentarse antes de usar el GET completo");
+  assert.equal(fullCalls >= 2, true, "El GET completo debe servir como alternativa segura");
 });
