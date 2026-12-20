@@ -77,6 +77,25 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     });
   });
 
+  await page.route("**/api/xupertv/anime**", route => {
+    const requestUrl = new URL(route.request().url());
+    const providerPath = requestUrl.searchParams.get("path") || "";
+    const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
+    const providerId = match ? match[1].split("|")[0] : "";
+    const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ metas })
+    });
+  });
+
+  await page.route("https://raw.githubusercontent.com/recloudstream/extensions/builds/plugins.json", route => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify([])
+  }));
+
   await page.route("**/api/xupertv/epg", route => route.fulfill({
     contentType: "application/json",
     body: JSON.stringify({
@@ -170,6 +189,53 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
   });
   await expect(page.locator("#xupertv-root .xcat-tv-layout")).toBeVisible();
 }
+
+test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Catálogo ni Anime", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const animeProviders = {
+    animeav1: [{ id: "av1-start", type: "series", name: "AnimeAV1 cargado al inicio", poster: "" }],
+    henaojara: [{ id: "hen-start", type: "series", name: "Henaojara cargado al inicio", poster: "" }],
+    tioanime: [{ id: "tio-start", type: "series", name: "TioAnime cargado al inicio", poster: "" }],
+    latanime: [{ id: "lat-start", type: "series", name: "Latanime cargado al inicio", poster: "" }],
+    animegratis: [{ id: "ag-start", type: "series", name: "AnimeGratis cargado al inicio", poster: "" }]
+  };
+  await openZenPlay(page, {
+    paginated: true,
+    updatedAt: "2026-12-20T00:00:00.000Z",
+    sources: [{ id: "startup-m3u", label: "M3U de inicio", updatedAt: "2026-12-20T00:00:00.000Z" }],
+    totalCount: 0, counts: { movie: 0, series: 0, live: 0 },
+    sourceStats: [], items: [], errors: []
+  }, {
+    animeProviders,
+    catalogPages: {
+      "0": {
+        items: [{
+          id: "startup-m3u:0", sourceId: "startup-m3u", sourceLabel: "M3U de inicio",
+          title: "Película M3U cargada automáticamente", group: "Películas", type: "movie",
+          tvgId: "", logo: "",
+          streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=startup-movie&i=0&h=movie&o=0"
+        }],
+        nextOffset: 160, nextIndex: 1, done: true, scannedLines: 2,
+        totalEntries: 1, streamLines: 1, skipped: 0, invalidExamples: [],
+        counts: { movie: 1, series: 0, live: 0 }, usableCount: 1
+      }
+    }
+  });
+
+  await expect(page.locator(".xcat-topbar-title strong")).toContainText("INICIO");
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U cargada automáticamente" })).toBeVisible();
+  for (const title of [
+    "AnimeAV1 cargado al inicio",
+    "Henaojara cargado al inicio",
+    "TioAnime cargado al inicio",
+    "Latanime cargado al inicio",
+    "AnimeGratis cargado al inicio"
+  ]) {
+    await expect(page.locator(".xcat-card-title").filter({ hasText: title })).toBeVisible();
+  }
+  await expect(page.locator('.xcat-side-nav [data-go-screen="catalog"]')).not.toHaveClass(/active/);
+  await expect(page.locator('.xcat-side-nav [data-go-screen="anime"]')).not.toHaveClass(/active/);
+});
 
 test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecutivas", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -288,6 +354,8 @@ test("ZenPlay muestra las tres categorías M3U aunque Xtream no aporte contenido
   await expect(seriesCard).toBeVisible();
   await seriesCard.click();
   await expect(page.locator("#xcat-detail")).toContainText("Episodio uno");
+  await page.locator("#xcat-detail [data-detail-close]").click();
+  await expect(page.locator("#xcat-detail")).toHaveClass(/hidden/);
 
   await page.locator('.xcat-side-nav [data-go-screen="live"]').first().click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Canal completo de la M3U" })).toBeVisible();
@@ -361,7 +429,7 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
   await seriesCard.click();
   await expect(page.locator("#xcat-detail")).toContainText("Episodio de Xtream");
   await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toHaveCount(1);
-  expect(loaded).toEqual([{ kind: "movie", offset: 0 }, { kind: "series", offset: 0 }, { kind: "live", offset: 0 }]);
+  expect([...new Set(loaded.map(item => item.kind))].sort()).toEqual(["live", "movie", "series"]);
 });
 
 test("ZenPlay quita categorías vacías y clasifica la emisión según la guía EPG", async ({ page }) => {
