@@ -273,6 +273,93 @@ test("detects VOD and series metadata in M3U and plays movies, episodes and live
   }
 });
 
+test("reuses the encrypted provider session cookie for M3U range pages and Xtream catalog reads", async t => {
+  const originalFetch = globalThis.fetch;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película con sesión',
+    "https://provider.example.test/movie/1.mp4",
+    '#EXTINF:-1 group-title="Deportes",Canal con sesión',
+    "https://provider.example.test/live/2.ts"
+  ].join("\n");
+  const bytes = new TextEncoder().encode(playlist);
+  const observed = [];
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    const headers = new Headers(init.headers || {});
+    observed.push({ path: url.pathname, cookie: headers.get("Cookie") || "", referer: headers.get("Referer") || "", origin: headers.get("Origin") || "" });
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/get.php")) {
+      const range = headers.get("Range");
+      if (range && headers.get("Cookie") !== "session=abc123") {
+        return new Response("session cookie required", { status: 503 });
+      }
+      if (range) {
+        const start = Number((range.match(/bytes=(\d+)-/) || [])[1] || 0);
+        return new Response(bytes.slice(start), {
+          status: 206,
+          headers: {
+            "Content-Type": "application/vnd.apple.mpegurl",
+            "Content-Range": "bytes " + start + "-" + (bytes.length - 1) + "/" + bytes.length
+          }
+        });
+      }
+      return new Response(playlist, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/vnd.apple.mpegurl",
+          "Set-Cookie": "session=abc123; Path=/; HttpOnly"
+        }
+      });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/player_api.php")) {
+      assert.equal(headers.get("Cookie"), "session=abc123");
+      assert.equal(headers.get("Origin"), "https://provider.example.test");
+      assert.equal(headers.get("Referer"), "https://provider.example.test/");
+      if (url.searchParams.get("action") === "get_vod_streams") {
+        return Response.json({ data: [{ stream_id: 55, name: "Película Xtream con sesión", container_extension: "mp4" }] });
+      }
+      if (url.searchParams.get("action") === "get_vod_categories") return Response.json({ items: [] });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.includes("/movie/")) {
+      return new Response("movie bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.includes("/live/")) {
+      return new Response("live bytes", { status: 200, headers: { "Content-Type": "video/mp2t" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({
+      label: "Proveedor con sesión",
+      url: "https://provider.example.test/get.php?username=testuser&password=testpass&type=m3u_plus"
+    })
+  });
+  assert.equal(saved.status, 200);
+  const sourceId = (await saved.json()).source.id;
+
+  const catalog = await readCatalog(env, 1);
+  assert.equal(catalog.totalCount, 2);
+  assert.deepEqual(catalog.counts, { movie: 1, series: 0, live: 1 });
+  const rangeRequest = observed.find(item => item.path.endsWith("/get.php") && item.cookie === "session=abc123");
+  assert.ok(rangeRequest, "La cookie debe enviarse al continuar leyendo la M3U");
+  assert.equal(rangeRequest.origin, "https://provider.example.test");
+  assert.equal(rangeRequest.referer, "https://provider.example.test/");
+
+  const xtream = await call(env, "/catalog/xtream/page?sourceId=" + sourceId + "&kind=movie&offset=0&limit=10");
+  assert.equal(xtream.status, 200);
+  const data = await xtream.json();
+  assert.equal(data.items[0].title, "Película Xtream con sesión");
+});
+
 test("imports Xtream VOD and series from M3U credentials and proxies a selected episode", async t => {
   const originalFetch = globalThis.fetch;
   const playlist = [
