@@ -1,0 +1,153 @@
+const base = (process.env.ZENPLAY_WORKER_URL || "https://zenplay-global-m3u.nxmollpy.workers.dev").replace(/\/$/, "");
+const timeoutMs = 30000;
+
+async function requestJson(path) {
+  const response = await fetch(base + path, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(timeoutMs) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || "HTTP " + response.status);
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+async function probePlayback(streamUrl) {
+  if (!streamUrl) return { ok: false, status: "NO_URL" };
+  try {
+    const response = await fetch(streamUrl, {
+      method: "GET",
+      headers: { Range: "bytes=0-4095", Accept: "*/*" },
+      signal: AbortSignal.timeout(timeoutMs)
+    });
+    const contentType = String(response.headers.get("content-type") || "").toLowerCase();
+    let prefix = "";
+    if (response.body) {
+      const reader = response.body.getReader();
+      const part = await reader.read();
+      if (part.value) prefix = new TextDecoder().decode(part.value.slice(0, 256));
+      await reader.cancel().catch(() => {});
+    }
+    const looksLikeErrorPage = /^(?:\\s*<!doctype html|\\s*<html)/i.test(prefix);
+    const looksLikeJsonError = contentType.includes("application/json") || /^\\s*\\{\\s*"error"/i.test(prefix);
+    const ok = (response.status === 200 || response.status === 206) && !looksLikeErrorPage && !looksLikeJsonError;
+    return { ok, status: response.status, contentType: contentType.split(";")[0] || "unknown" };
+  } catch (error) {
+    return { ok: false, status: error && error.name === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR" };
+  }
+}
+
+async function main() {
+  const catalog = await requestJson("/catalog");
+  const sources = Array.isArray(catalog.sources) ? catalog.sources : [];
+  if (!sources.length) throw new Error("No hay ninguna lista M3U compartida en producción.");
+
+  const report = [];
+  let failed = false;
+  for (const source of sources) {
+    const counts = { movie: 0, series: 0, live: 0 };
+    const samples = { movie: null, series: null, live: null };
+    let offset = 0;
+    let index = 0;
+    let pages = 0;
+    let m3uError = "";
+
+    while (true) {
+      const path = "/catalog/page?sourceId=" + encodeURIComponent(source.id) +
+        "&offset=" + offset + "&index=" + index + "&limit=300";
+      let page;
+      try {
+        page = await requestJson(path);
+      } catch (error) {
+        m3uError = "M3U HTTP " + (error.status || "ERROR") + ": " + error.message;
+        failed = true;
+        break;
+      }
+      for (const type of ["movie", "series", "live"]) {
+        counts[type] += Number(page.counts && page.counts[type] || 0);
+        if (!samples[type] && Array.isArray(page.items)) {
+          samples[type] = page.items.find(item => item.type === type && item.streamUrl) || null;
+        }
+      }
+      const nextOffset = Number(page.nextOffset);
+      const nextIndex = Number(page.nextIndex);
+      if (!Number.isSafeInteger(nextOffset) || nextOffset < offset ||
+          !Number.isSafeInteger(nextIndex) || nextIndex < index ||
+          (!page.done && nextOffset === offset && nextIndex === index)) {
+        m3uError = "El cursor M3U no avanzó correctamente.";
+        failed = true;
+        break;
+      }
+      offset = nextOffset;
+      index = nextIndex;
+      pages++;
+      if (page.done) break;
+      if (pages > 5000) {
+        m3uError = "Se detuvo la lectura por exceso de páginas.";
+        failed = true;
+        break;
+      }
+    }
+
+    const xtreamCounts = { movie: 0, series: 0, live: 0 };
+    const xtreamErrors = [];
+    if (source.xtream && source.xtream.available) {
+      for (const kind of ["movie", "series", "live"]) {
+        try {
+          const page = await requestJson("/catalog/xtream/page?sourceId=" + encodeURIComponent(source.id) +
+            "&kind=" + kind + "&offset=0&limit=2");
+          xtreamCounts[kind] = Number(page.totalCount || 0);
+          if (!samples[kind] && Array.isArray(page.items)) {
+            samples[kind] = page.items.find(item => item.streamUrl) || null;
+          }
+        } catch (error) {
+          xtreamErrors.push(kind + ": HTTP " + (error.status || "ERROR") + " " + error.message);
+          failed = true;
+        }
+      }
+    }
+
+    const playback = {};
+    for (const kind of ["movie", "series", "live"]) {
+      let sample = samples[kind];
+      if (kind === "series" && sample && !sample.streamUrl && sample.providerType === "global-xtream-series") {
+        try {
+          const detail = await requestJson("/catalog/xtream/detail?sourceId=" + encodeURIComponent(source.id) +
+            "&seriesId=" + encodeURIComponent(sample.seriesId));
+          const seasons = Object.values(detail.episodes || {});
+          const episode = seasons.flat().find(item => item.streamUrl);
+          sample = episode || null;
+        } catch {
+          sample = null;
+        }
+      }
+      playback[kind] = await probePlayback(sample && sample.streamUrl);
+      if (!playback[kind].ok) failed = true;
+    }
+
+    const combined = {
+      movie: counts.movie + xtreamCounts.movie,
+      series: counts.series + xtreamCounts.series,
+      live: counts.live + xtreamCounts.live
+    };
+    if (!combined.movie || !combined.series || !combined.live) failed = true;
+    report.push({
+      source: source.label || "Servidor M3U",
+      m3uPages: pages,
+      m3uCounts: counts,
+      xtreamCounts,
+      combinedCounts: combined,
+      m3uError: m3uError || null,
+      xtreamErrors,
+      playback
+    });
+  }
+
+  console.log(JSON.stringify({ ok: !failed, sourceCount: sources.length, report }, null, 2));
+  if (failed) process.exitCode = 1;
+}
+
+main().catch(error => {
+  console.error("ZenPlay production smoke failed:", error.message);
+  process.exitCode = 1;
+});
