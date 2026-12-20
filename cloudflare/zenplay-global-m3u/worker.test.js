@@ -940,8 +940,8 @@ test("does not redownload the provider when a published KV M3U chunk is temporar
       return new Response("error code: 1003", { status: 403, headers: { Server: "cloudflare", "Content-Type": "text/plain" } });
     }
     if (url.hostname === "provider.example.test" && url.port === "8443" && url.pathname === "/movie/55.mp4") {
-      assert.equal(headers.get("Referer"), "https://provider.example.test:8443/");
-      assert.equal(headers.get("Origin"), "https://provider.example.test:8443");
+      assert.equal(headers.get("Referer"), "https://provider.example.test/");
+      assert.equal(headers.get("Origin"), "https://provider.example.test");
       return new Response("video from Xtream HTTPS port", { status: 200, headers: { "Content-Type": "video/mp4" } });
     }
     throw new Error("Unexpected test request: " + url.href);
