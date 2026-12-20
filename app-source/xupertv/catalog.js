@@ -1843,8 +1843,14 @@
       // evita que queden ocultos aunque no aparezcan en get.php.
       for(const source of sourceList){
         if(!source.xtream||!source.xtream.available)continue;
+        const m3uSourceStat=sourceStats.find(item=>String(item.sourceId)===String(source.id));
+        const m3uComplete=Boolean(m3uSourceStat&&m3uSourceStat.status==="ok");
+        const m3uLoadedCounts=m3uSourceStat&&m3uSourceStat.counts||{};
         let sourceXtreamCount=0;
         for(const kind of ["movie","series","live"]){
+          // Si la M3U terminó correctamente y ya contiene esta categoría,
+          // no volver a pedirla a Xtream: evita duplicados y 503 innecesarios.
+          if(m3uComplete&&Number(m3uLoadedCounts[kind]||0)>0)continue;
           if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
           let offset=0,done=false,pageNumber=0,kindLoaded=0;
           try{
