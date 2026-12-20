@@ -399,7 +399,7 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v4/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v5/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
@@ -685,12 +685,16 @@ export default {
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
           cache=caches.default;
-          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v4/"+
+          cacheKey=new Request("https://zenplay-global-m3u.nxmollpy.workers.dev/__m3u_cache_v5/"+
             encodeURIComponent(source.id)+"/"+encodeURIComponent(source.updatedAt||""));
           const cached=await cache.match(cacheKey);
           if(cached){
             const finalUrl=cached.headers.get("X-ZenPlay-Final-URL")||raw;
-            return {response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset,cacheStatus:"LOCAL_HIT",rangeFallback:false};
+            return {
+              response:cached,base:new URL(".",finalUrl).href,finalUrl,actualOffset:0,skipBytes:offset,
+              cacheStatus:"LOCAL_HIT",rangeFallback:false,
+              fullSize:Number(cached.headers.get("Content-Length")||0)
+            };
           }
         }
       }catch{cache=null;cacheKey=null;}
