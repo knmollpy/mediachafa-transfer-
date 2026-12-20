@@ -627,13 +627,8 @@ export default {
     // Lee la M3U por líneas y conserva un cursor en bytes. Si el proveedor no
     // admite Range, se descarta el prefijo sin analizarlo; solo se parsea el bloque solicitado.
     const fetchM3UStream=async(raw,offset=0,source=null)=>{
-      // Primero buscar la copia compartida. Un fallo KV transitorio puede
-      // usar la copia local del POP, pero no debe volver a descargar el origen.
-      let sharedReadError=null;
-      try{
-        const shared=await readM3UBodyFromKV(source,raw,offset);
-        if(shared)return shared;
-      }catch(error){sharedReadError=error;}
+      // Priorizar la copia del POP cuando ya está caliente; en un POP frío,
+      // recuperar desde KV y calentar la caché local al leer la primera página.
       let cache=null,cacheKey=null;
       try{
         if(typeof caches!=="undefined"&&source&&source.id){
@@ -647,6 +642,22 @@ export default {
           }
         }
       }catch{cache=null;cacheKey=null;}
+      let sharedReadError=null;
+      try{
+        const shared=await readM3UBodyFromKV(source,raw,offset);
+        if(shared){
+          if(cache&&cacheKey&&offset===0){
+            try{
+              const clone=shared.response.clone(),headers=new Headers(clone.headers);
+              headers.set("X-ZenPlay-Final-URL",shared.finalUrl||raw);
+              headers.set("Cache-Control","public, max-age=1800");
+              headers.set("X-ZenPlay-Body-Cache","LOCAL_WARMED_FROM_KV");
+              await cache.put(cacheKey,new Response(clone.body,{status:200,headers}));
+            }catch{}
+          }
+          return shared;
+        }
+      }catch(error){sharedReadError=error;}
       if(sharedReadError)throw sharedReadError;
       let u=parseUrl(raw);
       for(let hop=0;hop<8;hop++){
@@ -1129,6 +1140,14 @@ export default {
               continue;
             }
           }
+        }
+        // Si el HTTPS anunciado falla por certificado inválido (526), probar
+        // el puerto HTTP que el propio servidor Xtream también publica.
+        if(triedCloudflareIpHostnameFallback&&requestStreamFallbackQueue.length&&
+           [401,403,421,429,500,502,503,504,525,526].includes(r.status)){
+          current=parseUrl(requestStreamFallbackQueue.shift(),true);
+          auth="";
+          continue;
         }
         return {r,url:current.href,usedCloudflareIpHostnameFallback:triedCloudflareIpHostnameFallback};
       }
