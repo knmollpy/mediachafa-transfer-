@@ -231,7 +231,7 @@
     state.animeProviderGenreApplied=genreActive;
     state.animeProviderBusy=true;
     state.animeProviderError="";
-    if(state.screen==="anime")renderContentOnly();
+    if(state.screen==="anime"||state.screen==="home")renderContentOnly();
     try{
       const tasks=ANIME_PROVIDER_SOURCES.map(async provider=>{
         try{
@@ -257,7 +257,7 @@
             for(const item of result.items){if(!seen.has(item.id)){accumulated.push(item);seen.add(item.id);}}
             state.animeProviderItems=accumulated;
             state.animeProviderReady=true;
-            if(state.screen==="anime")renderContentOnly();
+            if(state.screen==="anime"||state.screen==="home")renderContentOnly();
           }
           return result;
         }catch(error){
@@ -288,7 +288,7 @@
     }finally{
       if(requestId===state.animeProviderRequestId){
         state.animeProviderBusy=false;
-        if(state.screen==="anime")renderContentOnly();
+        if(state.screen==="anime"||state.screen==="home")renderContentOnly();
       }
     }
   }
@@ -2061,7 +2061,7 @@
       '<p class="xcat-account-permission">'+esc(state.accountsCanEdit?"El texto que guardes lo van a poder leer los otros usuarios de MediaChafa.":"El contenido se actualiza cuando tocás Actualizar o volvés a entrar a Cuentas.")+'</p>'+
       save+'</section></section>';
   }
-  async function loadAccountNotes() {
+  async function loadAccountNotes(options={}) {
     if(state.accountsBusy)return;
     state.accountsBusy=true;state.accountsError="";state.accountsCanEdit=false;
     if(state.screen==="accounts")renderContentOnly();
@@ -2072,9 +2072,11 @@
       if(!response.ok)throw new Error(data.error||"No se pudieron cargar los archivos de Cuentas.");
       state.accountNotes=data.accounts&&typeof data.accounts==="object"?data.accounts:{};
       state.accountsCanEdit=data.canEdit===true;
-      void loadGlobalM3USettings(true).then(()=>{
-        if(state.globalM3UCanEdit)void loadGlobalM3UPlaylist(true);
-      });
+      if(!(options&&options.skipGlobalM3URefresh)){
+        void loadGlobalM3USettings(true).then(()=>{
+          if(state.globalM3UCanEdit)void loadGlobalM3UPlaylist(true);
+        });
+      }
       if(state.accountsCanEdit){
         state.savedIptvOwner=true;
         void loadSavedIptvAccounts();
@@ -4230,6 +4232,11 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
     if(!state.catalogReady)void loadCatalogs();
     if(!state.licensedMoviesReady&&!state.licensedMoviesBusy)void loadLicensedMovieCatalog();
     if(!state.cloudStreamReady&&!state.cloudStreamBusy)void loadCloudStreamPage(true);
+    if(!state.cloudStreamProvidersReady)void loadCloudStreamProviders();
+    if(!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
+    // Carga las cuentas privadas del propietario al entrar a ZenPlay, sin
+    // depender de abrir Cuentas. No vuelve a iniciar la sincronización M3U.
+    if(typeof window.mediaChafaBetaAuth==="function")void loadAccountNotes({skipGlobalM3URefresh:true});
     if(!state.epgReady&&!state.epgBusy)void loadEpgPrograms();
     if(window.__mediaChafaZenplayEpgTimer)clearInterval(window.__mediaChafaZenplayEpgTimer);
     window.__mediaChafaZenplayEpgTimer=window.setInterval(()=>{
