@@ -1045,7 +1045,7 @@ export default {
           r=await fetch(current,{method:incoming.method==="HEAD"?"HEAD":"GET",headers,redirect:"manual",signal:AbortSignal.timeout(60000)});
           if(r.status===403&&isIpHost(current.hostname)&&lastDomainBase){
             let cloudflare1003=false;
-            try{cloudflare1003=/error code:\\s*1003\\b/i.test(await r.clone().text());}catch{}
+            try{cloudflare1003=/error code:\s*1003\b/i.test(await r.clone().text());}catch{}
             if(cloudflare1003)break;
           }
           if(r.status===403&&agentIndex<userAgents.length-1){
