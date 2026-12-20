@@ -245,13 +245,9 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
     totalCount: 0, counts: { movie: 0, series: 0, live: 0 },
     sourceStats: [], items: [], errors: []
   }, {
-    catalogPages: {
-      "0": {
-        items: [], nextOffset: 0, nextIndex: 0, done: true,
-        scannedLines: 0, totalEntries: 0, streamLines: 0, skipped: 0,
-        invalidExamples: [], counts: { movie: 0, series: 0, live: 0 }, usableCount: 0
-      }
-    },
+    // get.php responde 404: Xtream debe seguir importando el catálogo sin marcar
+    // el servidor completo como fallido.
+    catalogPages: {},
     xtreamPages: {
       "movie:0": {
         items: [{
@@ -288,6 +284,10 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
     },
     onXtreamPage: pageInfo => loaded.push(pageInfo)
   });
+
+  await expect(page.locator(".xcat-m3u-diagnostics")).toContainText("1 pelis · 1 series · 0 TV");
+  await expect(page.locator(".xcat-m3u-diagnostics")).toContainText("PARCIAL");
+  await expect(page.locator(".xcat-m3u-diagnostic-errors")).toHaveCount(0);
 
   await page.locator('.xcat-side-nav [data-go-screen="movies"]').first().click();
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película del servidor" })).toBeVisible();
