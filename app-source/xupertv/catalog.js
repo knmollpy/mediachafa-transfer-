@@ -1023,13 +1023,19 @@
     if(!jobs.length){
       node.hidden=true;node.innerHTML="";node.removeAttribute("title");return;
     }
-    const added=jobs.reduce((sum,job)=>sum+Math.max(0,Number(job&&job.added)||0),0);
-    const labels=Array.from(new Set(jobs.map(job=>String(job&&job.label||"Catálogos")).filter(Boolean)));
+    const m3uJobs=jobs.filter(job=>/m3u/i.test(String(job&&job.label||"")));
+    const visibleJobs=m3uJobs.length?m3uJobs:jobs;
+    const added=visibleJobs.reduce((sum,job)=>sum+Math.max(0,Number(job&&job.added)||0),0);
+    const labels=Array.from(new Set(visibleJobs.map(job=>String(job&&job.label||"Catálogos")).filter(Boolean)));
     node.hidden=false;
-    node.title="Añadiendo contenidos desde: "+labels.join(" · ");
-    node.setAttribute("aria-label","Añadiendo "+fmtM3UTotal(added)+" contenidos desde tus listas");
+    node.title=m3uJobs.length
+      ?"Cargando listas M3U. Contenidos detectados: "+fmtM3UTotal(added)+" · "+labels.join(" · ")
+      :"Añadiendo contenidos desde: "+labels.join(" · ");
+    node.setAttribute("aria-label",m3uJobs.length
+      ?"Cargando listas M3U: "+fmtM3UTotal(added)+" contenidos detectados"
+      :"Añadiendo "+fmtM3UTotal(added)+" contenidos desde tus listas");
     node.innerHTML='<span class="xcat-sync-spinner" aria-hidden="true"></span><strong>+'+
-      fmtM3UTotal(added)+'</strong><small class="xcat-sync-label">añadidos</small>';
+      fmtM3UTotal(added)+'</strong><small class="xcat-sync-label">'+(m3uJobs.length?"Cargando listas M3U":"añadidos")+'</small>';
   }
   function beginCatalogSync(key,label) {
     if(!key)return;
@@ -1510,6 +1516,7 @@
           '<div class="xcat-m3u-source-title"><strong>'+esc(source.label)+'</strong><small>Servidor compartido · se muestra solo cuando tiene el título</small></div>'+
           '<label>Nombre del servidor<input type="text" maxlength="80" data-m3u-source-label value="'+esc(source.label)+'"></label>'+
           '<label>Enlace M3U / M3U8<textarea rows="2" maxlength="4096" spellcheck="false" autocomplete="off" data-m3u-source-url>'+esc(source.url||"")+'</textarea></label>'+
+          '<label>Player API / player_api.php<textarea rows="2" maxlength="4096" spellcheck="false" autocomplete="off" data-m3u-source-player-api placeholder="Opcional: si queda vacío, ZenPlay la detecta desde la M3U">'+esc(source.playerApiUrl||"")+'</textarea></label>'+
           '<div class="xcat-m3u-source-actions"><button type="button" class="xcat-account-save" data-global-m3u-edit="'+esc(source.id)+'">Guardar cambios</button><button type="button" class="xcat-secondary" data-global-m3u-delete="'+esc(source.id)+'">Eliminar</button></div>'+
         '</article>'
       ).join("");
@@ -1518,6 +1525,7 @@
         '<form id="xcat-global-m3u-add-form" class="xcat-m3u-add-form">'+
           '<label for="xcat-global-m3u-label">Nombre para identificar el servidor</label><input id="xcat-global-m3u-label" type="text" maxlength="80" autocomplete="off" placeholder="Ej. Servidor principal" required '+(state.globalM3USaving?"disabled":"")+'>'+
           '<label for="xcat-global-m3u-url">Enlace M3U / M3U8</label><textarea id="xcat-global-m3u-url" rows="3" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="Pegá el enlace privado de tu lista M3U" required '+(state.globalM3USaving?"disabled":"")+'></textarea>'+
+          '<label for="xcat-global-m3u-player-api">Player API / player_api.php <small>(opcional; se detecta automáticamente desde la M3U)</small></label><textarea id="xcat-global-m3u-player-api" rows="2" maxlength="4096" spellcheck="false" autocomplete="off" placeholder="Pegá el enlace player_api.php si tu proveedor te lo dio por separado" '+(state.globalM3USaving?"disabled":"")+'></textarea>'+
           '<div class="xcat-global-m3u-actions"><span>'+esc(state.globalM3USettingsLoading?"Cargando servidores…":updated)+'</span><button type="submit" class="xcat-account-save" '+(state.globalM3USaving||state.globalM3USettingsLoading?"disabled":"")+'>'+(state.globalM3USaving?"Validando lista…":"＋ Añadir servidor")+'</button></div>'+
         '</form>'+
         (state.globalM3UError?'<div class="xcat-account-error" role="alert">'+esc(state.globalM3UError)+'</div>':"")+
@@ -1671,13 +1679,14 @@
 
   async function saveGlobalM3USettings() {
     if(!state.globalM3UCanEdit){setStatus("La administración M3U está reservada a la cuenta propietaria. Actualizá Cuentas para comprobar los permisos.");return false;}
-    const labelField=$("xcat-global-m3u-label"),urlField=$("xcat-global-m3u-url");
+    const labelField=$("xcat-global-m3u-label"),urlField=$("xcat-global-m3u-url"),playerApiField=$("xcat-global-m3u-player-api");
     const label=String(labelField&&labelField.value||"").trim(),url=String(urlField&&urlField.value||"").trim();
-    if(!label||!safeHttp(url)){state.globalM3UError="Completá el nombre y un enlace M3U válido.";renderContentOnly();return false;}
+    const playerApiUrl=String(playerApiField&&playerApiField.value||"").trim();
+    if(!label||!safeHttp(url)||(playerApiUrl&&!safeHttp(playerApiUrl))){state.globalM3UError="Completá el nombre y revisá los enlaces M3U y Player API.";renderContentOnly();return false;}
     state.globalM3USaving=true;state.globalM3UError="";
     if(state.screen==="accounts")renderContentOnly();
     try{
-      const data=await globalM3URequest("/sources",{method:"POST",body:JSON.stringify({label,url})},true);
+      const data=await globalM3URequest("/sources",{method:"POST",body:JSON.stringify({label,url,playerApiUrl})},true);
       const validation=data.validation||{},counts=validation.counts||{};
       const parsed=Number(validation.usableCount||0);
       if(data.pending){
@@ -1705,9 +1714,10 @@
     if(!row)return;
     const label=String(row.querySelector("[data-m3u-source-label]")?.value||"").trim();
     const url=String(row.querySelector("[data-m3u-source-url]")?.value||"").trim();
-    if(!label||!safeHttp(url)){setStatus("Revisá el nombre y el enlace de esta lista.");return;}
+    const playerApiUrl=String(row.querySelector("[data-m3u-source-player-api]")?.value||"").trim();
+    if(!label||!safeHttp(url)||(playerApiUrl&&!safeHttp(playerApiUrl))){setStatus("Revisá el nombre y los enlaces M3U y Player API.");return;}
     try{
-      await globalM3URequest("/sources/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({label,url})},true);
+      await globalM3URequest("/sources/"+encodeURIComponent(id),{method:"PUT",body:JSON.stringify({label,url,playerApiUrl})},true);
       setStatus("Servidor M3U actualizado.");
       await loadGlobalM3USettings(true);await loadGlobalM3UPlaylist(true);
     }catch(error){state.globalM3UError=error.message||"No se pudo actualizar el servidor.";renderContentOnly();setStatus(state.globalM3UError);}
