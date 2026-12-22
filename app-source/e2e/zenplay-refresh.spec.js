@@ -86,13 +86,15 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
       try { providerId = decodeURIComponent(match[1]).split("|")[0]; }
       catch { providerId = match[1].split("%7C")[0].split("|")[0]; }
     }
-    options.onAnimeProviderRequest?.({providerPath, providerId});
     const forcedError = options.animeProviderProxyErrors && options.animeProviderProxyErrors[providerId];
-    if (forcedError) return route.fulfill({
-      status: Number(forcedError.status || 503),
-      contentType: "application/json",
-      body: JSON.stringify({ error: String(forcedError.error || "La fuente Anime respondió HTTP 525.") })
-    });
+    if (forcedError) {
+      options.onAnimeProviderRequest?.({providerPath, providerId, error: true});
+      return route.fulfill({
+        status: Number(forcedError.status || 503),
+        contentType: "application/json",
+        body: JSON.stringify({ error: String(forcedError.error || "La fuente Anime respondió HTTP 525.") })
+      });
+    }
     const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
     options.onAnimeProviderRequest?.({providerPath, providerId, metasCount: metas.length});
     return route.fulfill({
