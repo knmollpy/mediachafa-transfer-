@@ -86,8 +86,28 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
       try { providerId = decodeURIComponent(match[1]).split("|")[0]; }
       catch { providerId = match[1].split("%7C")[0].split("|")[0]; }
     }
+    options.onAnimeProviderRequest?.({providerPath, providerId});
+    const forcedError = options.animeProviderProxyErrors && options.animeProviderProxyErrors[providerId];
+    if (forcedError) return route.fulfill({
+      status: Number(forcedError.status || 503),
+      contentType: "application/json",
+      body: JSON.stringify({ error: String(forcedError.error || "La fuente Anime respondió HTTP 525.") })
+    });
     const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
     options.onAnimeProviderRequest?.({providerPath, providerId, metasCount: metas.length});
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ metas })
+    });
+  });
+
+  await page.route("https://pigamer37.alwaysdata.net/catalog/series/**", route => {
+    const url = new URL(route.request().url());
+    const match = decodeURIComponent(url.pathname).match(/\/catalog\/series\/([^/]+)\.json/i);
+    const providerId = match ? match[1].split("|")[0] : "";
+    const metas = (options.animeProviderDirect && options.animeProviderDirect[providerId]) || [];
+    options.onAnimeDirectRequest?.({ providerId, metasCount: metas.length });
     return route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -245,6 +265,32 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   }
   await expect(page.locator('.xcat-side-nav [data-go-screen="catalog"]')).not.toHaveClass(/active/);
   await expect(page.locator('.xcat-side-nav [data-go-screen="anime"]')).not.toHaveClass(/active/);
+});
+
+test("ZenPlay recupera proveedores de anime desde el origen directo cuando el proxy Pages devuelve 525", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const proxyRequests = [];
+  const directRequests = [];
+  await openZenPlay(page, { sources: [], items: [], errors: [] }, {
+    animeProviderProxyErrors: {
+      animeav1: { status: 503, error: "La fuente Anime respondió HTTP 525." }
+    },
+    animeProviderDirect: {
+      animeav1: [{
+        id: "av1-direct-recovery", type: "series",
+        name: "AnimeAV1 recuperado desde conexión directa", poster: ""
+      }]
+    },
+    onAnimeProviderRequest: request => proxyRequests.push(request),
+    onAnimeDirectRequest: request => directRequests.push(request)
+  });
+
+  await expect.poll(() => directRequests.some(request => request.providerId === "animeav1")).toBe(true);
+  await expect(page.locator(".xcat-card-title").filter({
+    hasText: "AnimeAV1 recuperado desde conexión directa"
+  })).toBeVisible();
+  expect(proxyRequests.some(request => request.providerId === "animeav1")).toBe(true);
+  expect(directRequests.some(request => request.providerId === "animeav1" && request.metasCount === 1)).toBe(true);
 });
 
 test("ZenPlay incorpora contenidos al catálogo leyendo dos páginas M3U consecutivas", async ({ page }) => {
@@ -440,6 +486,123 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
   await expect(page.locator("#xcat-detail")).toContainText("Episodio de Xtream");
   await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toHaveCount(1);
   expect([...new Set(loaded.map(item => item.kind))].sort()).toEqual(["live", "movie", "series"]);
+});
+
+test("ZenPlay carga las cuentas privadas al entrar y cuenta los contenidos mientras se incorporan", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => {
+    const ownerSession = async () => ({
+      token: "owner-test-token", owner: true, anonymous: false, userId: "owner-test"
+    });
+    Object.defineProperty(window, "mediaChafaBetaAuth", {
+      configurable: true,
+      get() { return ownerSession; },
+      set() {}
+    });
+  });
+
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/accounts", async route => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET,OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization,Accept"
+      }
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ accounts: {}, canEdit: false })
+    });
+  });
+
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/xupertv/accounts", async route => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET,OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization"
+      }
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ accounts: [{ id: "private-account-1", label: "Mi servidor privado" }] })
+    });
+  });
+
+  let catalogPageCalls = 0;
+  await page.route("https://mediachafa-storage.nxmollpy.workers.dev/xupertv/catalog**", async route => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Methods": "GET,OPTIONS",
+        "Access-Control-Allow-Headers": "Authorization"
+      }
+    });
+    const url = new URL(route.request().url());
+    const offset = Number(url.searchParams.get("offset") || 0);
+    catalogPageCalls++;
+    if (offset === 0) {
+      await new Promise(resolve => setTimeout(resolve, 450));
+      return route.fulfill({
+        status: 200, contentType: "application/json",
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify({
+          movies: [{
+            id: "private-movie-1", stream_id: "private-movie-1",
+            name: "Película privada cargada al iniciar", accountId: "private-account-1",
+            accountLabel: "Mi servidor privado", category_name: "Películas",
+            stream_icon: "", container_extension: "mp4"
+          }],
+          series: [], live: [], categories: { movies: [], series: [], live: [] },
+          successfulAccounts: 1, failedAccounts: 0, totalAccounts: 1, nextOffset: 1
+        })
+      });
+    }
+    await new Promise(resolve => setTimeout(resolve, 650));
+    return route.fulfill({
+      status: 200, contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({
+        movies: [],
+        series: [{
+          id: "private-series-1", series_id: "private-series-1",
+          name: "Serie privada cargada al iniciar", accountId: "private-account-1",
+          accountLabel: "Mi servidor privado", category_name: "Series",
+          cover: "", plot: ""
+        }],
+        live: [{
+          id: "private-live-1", stream_id: "private-live-1",
+          name: "Canal privado cargado al iniciar", accountId: "private-account-1",
+          accountLabel: "Mi servidor privado", category_name: "Noticias",
+          stream_icon: "", epg_channel_id: "private.test"
+        }],
+        categories: { movies: [], series: [], live: [] },
+        successfulAccounts: 1, failedAccounts: 0, totalAccounts: 1, nextOffset: null
+      })
+    });
+  });
+
+  await openZenPlay(page, { sources: [], items: [], errors: [] }, { animeProviders: {} });
+  const counter = page.locator("#xcat-sync-counter");
+  await expect(counter).toBeVisible();
+  await expect(counter).toContainText("+1");
+  await expect.poll(() => catalogPageCalls).toBe(2);
+  await expect(page.locator(".xcat-card-title").filter({
+    hasText: "Película privada cargada al iniciar"
+  })).toBeVisible();
+  await page.locator('.xcat-side-nav [data-go-screen="series"]').first().click();
+  await expect(page.locator(".xcat-card-title").filter({
+    hasText: "Serie privada cargada al iniciar"
+  })).toBeVisible();
+  expect(catalogPageCalls).toBe(2);
+  await expect(counter).toBeHidden();
 });
 
 test("ZenPlay quita categorías vacías y clasifica la emisión según la guía EPG", async ({ page }) => {
