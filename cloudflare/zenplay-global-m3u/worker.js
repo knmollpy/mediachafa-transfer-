@@ -623,6 +623,17 @@ export default {
         return {username,password,base:u};
       }catch{return null;}
     };
+    const normalizePlayerApiUrl=(raw,playlistUrl)=>{
+      const value=String(raw||"").trim();
+      if(!value)return "";
+      const api=parseUrl(value);
+      const playlist=parseUrl(playlistUrl);
+      if(api.origin!==playlist.origin)throw Error("La Player API debe pertenecer al mismo servidor que la lista M3U.");
+      if(!xtreamCredentials(api.href)&&!xtreamCredentials(playlist.href)){
+        throw Error("La Player API necesita usuario y contraseña en el enlace o en la M3U.");
+      }
+      return api.href;
+    };
     const xtreamPlaybackTarget=(raw)=>{
       const u=parseUrl(raw,true);
       let basic="";
@@ -635,11 +646,18 @@ export default {
       return {url:u.href,basic};
     };
     const xtreamApiUrl=(source,action,extra={})=>{
-      const credentials=xtreamCredentials(source.url);
-      if(!credentials)throw Error("Esta M3U no contiene credenciales Xtream para consultar películas y series.");
-      const u=new URL(credentials.base.href);
-      if(/\/get\.php$/i.test(u.pathname))u.pathname=u.pathname.replace(/get\.php$/i,"player_api.php");
-      else u.pathname=u.pathname.replace(/[^/]+$/,"player_api.php");
+      const explicitApi=String(source&&source.playerApiUrl||"").trim();
+      const credentials=(explicitApi&&xtreamCredentials(explicitApi))||xtreamCredentials(source&&source.url);
+      if(!credentials)throw Error("La fuente no contiene credenciales Xtream para consultar películas y series.");
+      const u=new URL(explicitApi||credentials.base.href);
+      if(!explicitApi){
+        if(/\/get\.php$/i.test(u.pathname))u.pathname=u.pathname.replace(/get\.php$/i,"player_api.php");
+        else u.pathname=u.pathname.replace(/[^/]+$/,"player_api.php");
+      }else if(/\/get\.php$/i.test(u.pathname)){
+        u.pathname=u.pathname.replace(/get\.php$/i,"player_api.php");
+      }
+      const playlistOrigin=new URL(source.url).origin;
+      if(u.origin!==playlistOrigin)throw Error("La Player API debe pertenecer al mismo servidor que la lista M3U.");
       u.searchParams.set("username",credentials.username);
       u.searchParams.set("password",credentials.password);
       u.searchParams.delete("type");u.searchParams.delete("output");
@@ -690,11 +708,13 @@ export default {
       }
       return null;
     };
-    const xtreamSourceInfo=raw=>{
-      const credentials=xtreamCredentials(raw);
+    const xtreamSourceInfo=source=>{
+      const explicitApi=String(source&&source.playerApiUrl||"").trim();
+      const raw=explicitApi||String(source&&source.url||"");
+      const credentials=xtreamCredentials(raw)||xtreamCredentials(source&&source.url);
       try{
-        const u=new URL(String(raw||""));
-        const endpoint=/\/get\.php$/i.test(u.pathname)||/\.m3u8?$/i.test(u.pathname);
+        const u=new URL(raw);
+        const endpoint=/\/(?:get|player_api)\.php$/i.test(u.pathname)||/\.m3u8?$/i.test(u.pathname);
         return {available:Boolean(credentials),endpoint};
       }catch{return {available:false,endpoint:false};}
     };
@@ -1329,7 +1349,7 @@ export default {
       const c=await config();
       const sources=await Promise.all(c.sources.map(async source=>({
         id:source.id,label:source.label,updatedAt:source.updatedAt,
-        xtream:xtreamSourceInfo(source.url),
+        xtream:xtreamSourceInfo(source),
         providerCookiePresent:Boolean(await readProviderCookie(source))
       })));
       return json({
@@ -1350,7 +1370,7 @@ export default {
         const action=kind==="movie"?"get_vod_streams":kind==="series"?"get_series":"get_live_streams";
         const data=xtreamList(await xtreamJson(source,action));
         if(!data)return json({error:"El proveedor no devolvió una lista de "+(kind==="movie"?"películas":"series")+" válida."},502);
-        const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
+        const credentials=xtreamCredentials(source.playerApiUrl)||xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
         const categoryAction=kind==="movie"?"get_vod_categories":kind==="series"?"get_series_categories":"get_live_categories";
         let categoryMap=new Map();
         try{
@@ -1429,7 +1449,7 @@ export default {
         const seriesId=String(reqUrl.searchParams.get("seriesId")||"");
         if(!/^\d{1,20}$/.test(seriesId))return json({error:"El identificador de la serie no es válido."},400);
         const data=await xtreamJson(source,"get_series_info",{series_id:seriesId});
-        const credentials=xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
+        const credentials=xtreamCredentials(source.playerApiUrl)||xtreamCredentials(source.url),k=await key(),exp=Date.now()+ttl;
         const episodes={};
         for(const [season,list] of Object.entries(data&&data.episodes||{})){
           if(!Array.isArray(list))continue;
@@ -1598,15 +1618,18 @@ export default {
       try{await key();}catch(e){return json({error:e.message},503);}
     }
     if((reqUrl.pathname==="/"||reqUrl.pathname==="/sources")&&request.method==="GET"){
-      const c=await config();return json({sources:c.sources.map(s=>({id:s.id,label:s.label,url:s.url,updatedAt:s.updatedAt})),updatedAt:c.updatedAt,canEdit:true});
+      const c=await config();return json({sources:c.sources.map(s=>({id:s.id,label:s.label,url:s.url,playerApiUrl:s.playerApiUrl||"",updatedAt:s.updatedAt})),updatedAt:c.updatedAt,canEdit:true});
     }
     if(reqUrl.pathname==="/sources"&&request.method==="POST"){
       const input=await request.json().catch(()=>({})),label=String(input.label||"").trim().slice(0,80),raw=String(input.url||"").trim();
       if(!label)return json({error:"Escribí un nombre para identificar el servidor."},400);
       if(!raw||raw.length>4096)return json({error:"Pegá un enlace M3U válido."},400);
-      let u;
-      try{u=parseUrl(raw).href;}catch(e){return json({error:e&&e.message||"El enlace M3U no es válido."},400);}
-      const c=await config(),s={id:crypto.randomUUID(),label,url:u,updatedAt:new Date().toISOString()};
+      let u,playerApiUrl="";
+      try{
+        u=parseUrl(raw).href;
+        playerApiUrl=normalizePlayerApiUrl(input.playerApiUrl,u);
+      }catch(e){return json({error:e&&e.message||"El enlace M3U o Player API no es válido."},400);}
+      const c=await config(),s={id:crypto.randomUUID(),label,url:u,...(playerApiUrl?{playerApiUrl}:{}),updatedAt:new Date().toISOString()};
       let validation,pending=false;
       try{
         // Validar con el ID y la URL definitivos: cookie y caché deben quedar
@@ -1625,9 +1648,8 @@ export default {
       const c=await config(),s=c.sources.find(x=>x.id===decodeURIComponent(match[1]));if(!s)return json({error:"No se encontró esa lista."},404);
       const input=await request.json().catch(()=>({})),label=input.label===undefined?s.label:String(input.label||"").trim().slice(0,80);
       if(!label)return json({error:"El nombre del servidor no puede quedar vacío."},400);
-      let validation=null,pending=false;
+      let validation=null,pending=false,nextUrl=s.url;
       if(input.url!==undefined){
-        let nextUrl;
         try{nextUrl=parseUrl(String(input.url).trim()).href;}catch(e){return json({error:e&&e.message||"El enlace M3U no es válido."},400);}
         const nextUpdatedAt=new Date().toISOString();
         const validationSource={...s,label,url:nextUrl,updatedAt:nextUpdatedAt};
@@ -1641,6 +1663,19 @@ export default {
         s.url=nextUrl;
         s.updatedAt=nextUpdatedAt;
       }
+      if(input.playerApiUrl!==undefined){
+        let nextPlayerApiUrl="";
+        try{nextPlayerApiUrl=normalizePlayerApiUrl(input.playerApiUrl,nextUrl);}catch(e){return json({error:e&&e.message||"El enlace Player API no es válido."},400);}
+        if(nextPlayerApiUrl!==String(s.playerApiUrl||"")){
+          s.playerApiUrl=nextPlayerApiUrl;
+          if(input.url===undefined)s.updatedAt=new Date().toISOString();
+        }
+      }else if(s.playerApiUrl){
+        try{normalizePlayerApiUrl(s.playerApiUrl,nextUrl);}catch(e){
+          return json({error:"La Player API guardada ya no corresponde al servidor M3U. Actualizá también el enlace Player API o dejalo vacío para detectarlo automáticamente."},400);
+        }
+      }
+      if(!s.playerApiUrl)delete s.playerApiUrl;
       s.label=label;await persist(c);
       return json({ok:true,pending,source:{id:s.id,label:s.label,updatedAt:s.updatedAt},validation},pending?202:200);
     }
