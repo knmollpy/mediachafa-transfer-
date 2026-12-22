@@ -1237,3 +1237,83 @@ test("keeps paging from shared KV when the provider rejects every Range request 
   assert.equal(rangeCalls, 0, "La paginación compartida no debe depender de Range.");
   assert.equal(fullCalls, 1, "La lista debe descargarse completa una sola vez.");
 });
+
+test("uses an explicitly saved Player API endpoint to import Xtream VOD alongside its M3U", async t => {
+  const originalFetch = globalThis.fetch;
+  const m3uUrl = "http://provider.example.test:80/get.php?username=testuser&password=testpass&type=m3u_plus";
+  const playerApiUrl = "http://provider.example.test:80/player_api.php?username=testuser&password=testpass";
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="TV",Canal de prueba',
+    "http://provider.example.test/live/testuser/testpass/7.ts"
+  ].join("\n");
+  const apiActions = [];
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/get.php") {
+      return new Response(playlist, { status: 200, headers: { "Content-Type": "application/vnd.apple.mpegurl" } });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/player_api.php") {
+      apiActions.push(url.searchParams.get("action"));
+      assert.equal(url.searchParams.get("username"), "testuser");
+      assert.equal(url.searchParams.get("password"), "testpass");
+      if (url.searchParams.get("action") === "get_vod_streams") {
+        return Response.json([{ stream_id: 99, name: "Película importada por Player API", container_extension: "mp4" }]);
+      }
+      if (url.searchParams.get("action") === "get_vod_categories") return Response.json([]);
+      return Response.json({ user_info: { auth: 1, status: "Active" }, server_info: {} });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/movie/testuser/testpass/99.mp4") {
+      return new Response("movie bytes", { status: 200, headers: { "Content-Type": "video/mp4" } });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname === "/live/testuser/testpass/7.ts") {
+      return new Response("live bytes", { status: 200, headers: { "Content-Type": "video/mp2t" } });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "Proveedor con Player API", url: m3uUrl, playerApiUrl })
+  });
+  assert.equal(saved.status, 200, await saved.clone().text());
+  assert.equal((await saved.json()).ok, true);
+
+  const catalogResponse = await call(env, "/catalog");
+  assert.equal(catalogResponse.status, 200);
+  const catalog = await catalogResponse.json();
+  assert.equal(catalog.sources[0].xtream.available, true);
+  const sourceId = catalog.sources[0].id;
+
+  const pageResponse = await call(env, "/catalog/xtream/page?sourceId=" +
+    encodeURIComponent(sourceId) + "&kind=movie&offset=0&limit=20");
+  assert.equal(pageResponse.status, 200, await pageResponse.clone().text());
+  const page = await pageResponse.json();
+  assert.equal(page.items.length, 1);
+  assert.equal(page.items[0].title, "Película importada por Player API");
+  assert.ok(apiActions.includes("get_vod_streams"));
+  assert.ok(apiActions.includes("get_vod_categories"));
+
+  const adminResponse = await call(env, "/sources", { headers: ownerHeaders() });
+  assert.equal(adminResponse.status, 200);
+  const adminData = await adminResponse.json();
+  assert.equal(adminData.sources[0].playerApiUrl, new URL(playerApiUrl).href);
+
+  const rejectedCrossOrigin = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({
+      label: "API externa",
+      url: m3uUrl,
+      playerApiUrl: "https://other.example.test/player_api.php?username=testuser&password=testpass"
+    })
+  });
+  assert.equal(rejectedCrossOrigin.status, 400);
+});
