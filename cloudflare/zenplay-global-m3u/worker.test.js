@@ -1304,7 +1304,7 @@ test("uses an explicitly saved Player API endpoint to import Xtream VOD alongsid
   const adminResponse = await call(env, "/sources", { headers: ownerHeaders() });
   assert.equal(adminResponse.status, 200);
   const adminData = await adminResponse.json();
-  assert.equal(adminData.sources[0].playerApiUrl, playerApiUrl);
+  assert.equal(adminData.sources[0].playerApiUrl, new URL(playerApiUrl).href);
 
   const rejectedCrossOrigin = await call(env, "/sources", {
     method: "POST",
