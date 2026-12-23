@@ -493,7 +493,7 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
   expect([...new Set(loaded.map(item => item.kind))].sort()).toEqual(["live", "movie", "series"]);
 });
 
-test("ZenPlay carga las cuentas privadas al entrar y cuenta los contenidos mientras se incorporan", async ({ page }) => {
+test("ZenPlay muestra sincronización temporal sin inventar cifras y presenta las cuentas privadas", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
     const ownerSession = async () => ({
@@ -597,7 +597,9 @@ test("ZenPlay carga las cuentas privadas al entrar y cuenta los contenidos mient
   await openZenPlay(page, { sources: [], items: [], errors: [] }, { animeProviders: {} });
   const counter = page.locator("#xcat-sync-counter");
   await expect(counter).toBeVisible();
-  await expect(counter).toContainText("+1");
+  await expect(counter).toContainText("Sincronizando catálogos");
+  await expect(counter).not.toContainText("+");
+  expect(await page.locator(".xcat-fcz-header #xcat-sync-counter").count()).toBe(0);
   await expect.poll(() => catalogPageCalls).toBe(2);
   await expect(page.locator(".xcat-card-title").filter({
     hasText: "Película privada cargada al iniciar"
