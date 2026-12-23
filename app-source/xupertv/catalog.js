@@ -261,7 +261,7 @@
     state.animeProviderError="";
     if(state.screen==="anime"||state.screen==="home")renderContentOnly();
     try{
-      const tasks=ANIME_PROVIDER_SOURCES.map(async provider=>{
+      const tasks=ANIME_PROVIDER_SOURCES.map(provider=>async()=>{
         try{
           const providerGenre=genreActive?String((provider.genreMap||{})[genre]||""):"";
           if(genreActive&&!providerGenre)return {provider,items:[],count:0,skipped:true};
@@ -302,7 +302,20 @@
           throw error;
         }
       });
-      const settled=await Promise.allSettled(tasks);
+      // AnimES is a shared, low-capacity upstream service: never hit all five scrapers at once.
+      const settled=new Array(tasks.length);
+      let nextTask=0;
+      const concurrency=Math.min(2,tasks.length);
+      await Promise.all(Array.from({length:concurrency},async()=>{
+        while(nextTask<tasks.length){
+          const index=nextTask++;
+          try{
+            settled[index]={status:"fulfilled",value:await tasks[index]()};
+          }catch(reason){
+            settled[index]={status:"rejected",reason};
+          }
+        }
+      }));
       if(requestId!==state.animeProviderRequestId)return;
       const successful=settled.filter(result=>result.status==="fulfilled").map(result=>result.value).filter(result=>!result.skipped);
       const failures=settled.filter(result=>result.status==="rejected");
