@@ -1568,13 +1568,19 @@ export default {
           const sourceHost=hostOnly(source.url),targetHost=hostOnly(target),finalHost=hostOnly(finalUrl);
           const safeRoute=value=>{
             try{
-              const parts=new URL(String(value||"")).pathname.split("/").filter(Boolean);
+              const url=new URL(String(value||"")),parts=url.pathname.split("/").filter(Boolean);
               if(!parts.length)return "/";
               const first=String(parts[0]).toLowerCase();
-              if(["get.php","player_api.php"].includes(first))return "/"+first;
-              if(["movie","series","live","stream","vod","hls"].includes(first))return "/"+first+"/[segmentos ocultos]";
-              return "/"+first+(parts.length>1?"/[segmentos ocultos]":"");
+              const extension=(url.pathname.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||"";
+              const route=["get.php","player_api.php"].includes(first)?"/"+first:
+                ["movie","series","live","stream","vod","hls"].includes(first)?"/"+first+"/[segmentos ocultos]":
+                "/"+first+(parts.length>1?"/[segmentos ocultos]":"");
+              return route+(extension?" · ."+extension.toLowerCase():"");
             }catch{return "[ruta no disponible]";}
+          };
+          const safeTransport=value=>{
+            try{const u=new URL(String(value||""));return {scheme:u.protocol.replace(":",""),port:u.port||((u.protocol==="https:")?"443":"80")};}
+            catch{return {scheme:"",port:""};}
           };
           const isIpHost=host=>{
             const value=String(host||"").replace(/^\[|\]$/g,"");
@@ -1585,6 +1591,13 @@ export default {
           upstreamHeaders["final-host"]=finalHost;
           upstreamHeaders["target-route"]=safeRoute(target);
           upstreamHeaders["final-route"]=safeRoute(finalUrl);
+          const targetTransport=safeTransport(target),finalTransport=safeTransport(finalUrl);
+          upstreamHeaders["target-scheme"]=targetTransport.scheme;
+          upstreamHeaders["target-port"]=targetTransport.port;
+          upstreamHeaders["final-scheme"]=finalTransport.scheme;
+          upstreamHeaders["final-port"]=finalTransport.port;
+          upstreamHeaders["auth-present"]=String(Boolean(basic||headers.cookie||headers.authorization));
+          upstreamHeaders["stream-header-names"]=Object.keys(headers||{}).map(x=>String(x).toLowerCase()).filter(x=>["useragent","referrer","cookie","authorization","origin"].includes(x)).join(",");
           upstreamHeaders["target-is-ip"]=String(isIpHost(targetHost));
           upstreamHeaders["final-is-ip"]=String(isIpHost(finalHost));
           const cloudflareIpRedirect=r.status===403&&/error code:\s*1003\b/i.test(upstreamError)&&isIpHost(finalHost);
