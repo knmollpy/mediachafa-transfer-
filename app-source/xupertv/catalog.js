@@ -2149,13 +2149,15 @@
           const key=norm(parsed.seriesTitle);
           let grouped=seriesByName.get(key);
           if(!grouped){
+            const episodeMap={};
             grouped={
               id:"global-m3u:series:"+key,type:"series",title:parsed.seriesTitle,
               poster:item.poster,backdrop:item.backdrop,synopsis:"",year:"",rating:"",
               genres:[String(entry.group||"Series")],runtime:"",director:[],cast:[],
               source:"Lista M3U",sourceName:option.sourceLabel,sourceType:"global-m3u",
-              sourceLabel:option.sourceLabel,providerData:{providerType:"global-m3u-series"},
-              m3uSources:[],m3uEpisodes:{}
+              sourceLabel:option.sourceLabel,
+              providerData:{providerType:"global-m3u-series",m3uEpisodes:episodeMap},
+              m3uSources:[],m3uEpisodes:episodeMap
             };
             seriesByName.set(key,grouped);series.push(grouped);
           }
@@ -2170,6 +2172,9 @@
             grouped.m3uEpisodes[season].push(episode);
           }
           grouped.m3uEpisodes[season].sort((a,b)=>Number(a.episode_num)-Number(b.episode_num));
+          // Preserve the grouped episodes on providerData as well as the card so
+          // merges/enrichment never leave a series detail with an empty season.
+          if(grouped.providerData)grouped.providerData.m3uEpisodes=grouped.m3uEpisodes;
           grouped.m3uSources=uniqueM3UOptions(grouped.m3uSources,item.m3uSources);
           if(!grouped.poster&&item.poster)grouped.poster=item.poster;
         }else{
@@ -3184,7 +3189,7 @@
         if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
       } else if(item.providerData&&item.providerData.providerType==="global-m3u-series") {
-        state.seriesInfo={episodes:item.m3uEpisodes||{}};
+        state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes||{}};
       } else if(item.providerData&&item.providerData.providerType==="saved-xtream") {
         const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
         if(item.type==="series"){
