@@ -10,6 +10,7 @@ on:
       - "functions/api/xupertv/epg.js"
       - "functions/api/xupertv/anime.js"
       - "app-source/e2e/live-provider-probe.mjs"
+      - "cloudflare/zenplay-global-m3u/**"
       - ".github/workflows/xupertv-catalog-check.yml"
   push:
     branches: [main]
@@ -21,6 +22,7 @@ on:
       - "functions/api/xupertv/epg.js"
       - "functions/api/xupertv/anime.js"
       - "app-source/e2e/live-provider-probe.mjs"
+      - "cloudflare/zenplay-global-m3u/**"
       - ".github/workflows/xupertv-catalog-check.yml"
 
 jobs:
@@ -39,7 +41,9 @@ jobs:
           node --check functions/api/xupertv/epg.js
           node --check functions/api/xupertv/anime.js
           node --check app-source/e2e/live-provider-probe.mjs
+          node --check cloudflare/zenplay-global-m3u/worker.js
           node --test app-source/e2e/anime-proxy-cache.test.js
+          node --test cloudflare/zenplay-global-m3u/worker.test.js
 
   mobile-smoke:
     runs-on: ubuntu-latest
