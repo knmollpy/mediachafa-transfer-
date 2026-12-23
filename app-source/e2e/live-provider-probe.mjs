@@ -160,6 +160,43 @@ async function probeM3UAndXtream() {
     detail: sources.length ? "Se leyeron los nombres; las URLs y credenciales no se muestran." : "No hay listas guardadas en el Worker."
   });
 
+  // Diagnóstico de transporte para los dos proveedores que devolvieron 525.
+  // Se consulta /get.php SIN credenciales: solo comprobamos el handshake HTTP/TLS.
+  const alternateTransport = [
+    {label:"Otro servidor",host:"myultratv.com:8080"},
+    {label:"X3",host:"planettvweb.com:8091"}
+  ];
+  for (const target of alternateTransport) {
+    for (const scheme of ["http","https"]) {
+      const check=await fetchResponse(scheme+"://"+target.host+"/get.php",{
+        method:"GET",
+        timeoutMs:10000,
+        headers:{Accept:"*/*","User-Agent":"ZenPlay-Transport-Check/1.0"}
+      });
+      if(check.response){
+        const code=check.response.status;
+        add({
+          source:target.label,
+          check:"transporte "+scheme.toUpperCase()+" (sin credenciales)",
+          status:code>=200&&code<500?"RESPONDE HTTP "+code:(code===525||code===526?"TLS FALLIDO "+code:"SERVIDOR "+code),
+          ms:check.ms,
+          detail:code>=200&&code<500
+            ?"El puerto responde sin enviar credenciales; esto no valida usuario/contraseña."
+            :"El servidor no completó una respuesta HTTP utilizable."
+        });
+        try{await check.response.body?.cancel();}catch{}
+      }else{
+        add({
+          source:target.label,
+          check:"transporte "+scheme.toUpperCase()+" (sin credenciales)",
+          status:check.error==="timeout"?"TIMEOUT":"SIN CONEXIÓN",
+          ms:check.ms,
+          detail:"No se pudo establecer la conexión sin enviar usuario ni contraseña."
+        });
+      }
+    }
+  }
+
   for (const source of sources) {
     const pageUrl = new URL(workerBase + "/catalog/page");
     pageUrl.searchParams.set("sourceId", source.id);
