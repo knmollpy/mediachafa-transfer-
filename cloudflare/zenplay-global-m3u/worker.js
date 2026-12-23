@@ -1486,12 +1486,15 @@ export default {
           return json({error:"El cursor del catálogo no es válido."},400);
         }
         const parsed=await readM3UPage(source.url,source,offset,{limit,baseIndex:index,maxLines:5000});
-        const token=await sealSource(await key(),source,Date.now()+ttl);
-        const items=parsed.items.map(item=>({
+        const k=await key(),exp=Date.now()+ttl;
+        // Store the resolved media URL and its per-item auth/headers in an encrypted
+        // short-lived token. Playback must not re-download get.php when the user
+        // presses Play: some providers invalidate that endpoint between requests.
+        const items=await Promise.all(parsed.items.map(async item=>({
           id:item.id,sourceId:item.sourceId,sourceLabel:item.sourceLabel,title:item.title,group:item.group,
           tvgId:item.tvgId,logo:item.logo,type:item.type,
-          streamUrl:sourceProxyUrl(token,item.index,reqUrl.origin,item,item.sourceOffset)
-        }));
+          streamUrl:await proxyUrl(k,source,item.url,exp,reqUrl.origin,item.basic,item.headers)
+        })));
         return json({
           source:{id:source.id,label:source.label,updatedAt:source.updatedAt},
           items,nextOffset:parsed.nextOffset,nextIndex:parsed.nextIndex,done:parsed.done,
