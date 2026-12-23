@@ -219,15 +219,26 @@ async function probeM3UAndXtream() {
         ? (Number(page.data.streamLines || 0) + " enlaces · " + Number(page.data.skipped || 0) + " omitidos")
         : (page.error || page.data && page.data.error || "El Worker no pudo leer la lista.")
     });
-    if (page.ok && items[0] && items[0].streamUrl) {
-      const playback = await probeStream(items[0].streamUrl);
-      add({
-        source: source.label || "Servidor M3U",
-        check: "reproducir primer elemento",
-        status: playback.status,
-        ms: playback.ms,
-        detail: playback.detail
-      });
+    if (page.ok && items.length) {
+      for (const [index,item] of items.slice(0,3).entries()) {
+        if (!item || !item.streamUrl) {
+          add({
+            source: source.label || "Servidor M3U",
+            check: "elemento "+(index+1)+" de la M3U",
+            status: "SIN ENLACE",
+            detail: "El elemento descargado no contiene URL de reproducción."
+          });
+          continue;
+        }
+        const playback = await probeStream(item.streamUrl);
+        add({
+          source: source.label || "Servidor M3U",
+          check: "reproducir elemento "+(index+1),
+          status: playback.status,
+          ms: playback.ms,
+          detail: playback.detail
+        });
+      }
     }
 
     if (!source.xtream || !source.xtream.available || !source.xtream.endpoint) {
@@ -244,14 +255,21 @@ async function probeM3UAndXtream() {
     statusUrl.searchParams.set("sourceId", source.id);
     const xtreamStatus = await fetchJson(statusUrl.href, { timeoutMs: 26000 });
     const authOk = Boolean(xtreamStatus.data && xtreamStatus.data.authenticated);
+    const xtreamError = safeText(xtreamStatus.error || xtreamStatus.data && xtreamStatus.data.error || "");
+    const upstreamCode = Number((xtreamError.match(/HTTP\\s+(\\d{3})/i)||[])[1]||0);
+    const xtreamState = xtreamStatus.ok
+      ? (authOk ? "OK" : "CREDENCIALES RECHAZADAS")
+      : upstreamCode===404 ? "SIN PLAYER API (404)"
+      : (upstreamCode===525||upstreamCode===526) ? "TLS PROVEEDOR ("+upstreamCode+")"
+      : statusLabel(xtreamStatus);
     add({
       source: source.label || "Servidor M3U",
       check: "Xtream autenticación",
-      status: xtreamStatus.ok ? (authOk ? "OK" : "CREDENCIALES RECHAZADAS") : statusLabel(xtreamStatus),
+      status: xtreamState,
       ms: xtreamStatus.ms,
       detail: xtreamStatus.ok
         ? (xtreamStatus.data.status || "Respuesta recibida") + (xtreamStatus.data.expiration ? " · vence " + xtreamStatus.data.expiration.slice(0, 10) : "")
-        : (xtreamStatus.error || xtreamStatus.data && xtreamStatus.data.error || "No se pudo consultar Player API.")
+        : (xtreamError || "No se pudo consultar Player API.")
     });
     if (!xtreamStatus.ok || !authOk) continue;
 
