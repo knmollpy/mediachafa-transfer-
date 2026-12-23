@@ -28,6 +28,16 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
         body: JSON.stringify(payload)
       });
     }
+    if (path === "/catalog/xtream/status") {
+      const payload=options.xtreamStatus||{
+        authenticated:Boolean(options.xtreamPages),
+        status:options.xtreamPages?"Active":""
+      };
+      return route.fulfill({
+        status:200,contentType:"application/json",
+        body:JSON.stringify(payload)
+      });
+    }
     if (path === "/catalog/xtream/page" && options.xtreamPages) {
       const kind = requestUrl.searchParams.get("kind") || "movie";
       const offset = requestUrl.searchParams.get("offset") || "0";
@@ -55,6 +65,9 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
       });
     }
     if (path !== "/catalog") return route.fallback();
+    if(Number(options.catalogResponseDelayMs||0)>0){
+      await new Promise(resolve=>setTimeout(resolve,Number(options.catalogResponseDelayMs)));
+    }
     const payload = typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog;
     if (Array.isArray(payload.items)) {
       payload.items = payload.items.map(item => {
@@ -77,7 +90,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     });
   });
 
-  await page.route("**/api/xupertv/anime**", route => {
+  await page.route("**/api/xupertv/anime**", async route => {
     const requestUrl = new URL(route.request().url());
     const providerPath = requestUrl.searchParams.get("path") || "";
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
@@ -89,22 +102,29 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     const forcedError = options.animeProviderProxyErrors && options.animeProviderProxyErrors[providerId];
     if (forcedError) {
       options.onAnimeProviderRequest?.({providerPath, providerId, error: true});
-      return route.fulfill({
+      const delay=Number(options.animeProviderDelayMs||0);
+      if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
+      await route.fulfill({
         status: Number(forcedError.status || 503),
         contentType: "application/json",
         body: JSON.stringify({ error: String(forcedError.error || "La fuente Anime respondió HTTP 525.") })
       });
+      options.onAnimeProviderRequestFinished?.({providerPath,providerId});
+      return;
     }
     const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
     options.onAnimeProviderRequest?.({providerPath, providerId, metasCount: metas.length});
-    return route.fulfill({
+    const delay=Number(options.animeProviderDelayMs||0);
+    if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
+    await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({ metas })
     });
+    options.onAnimeProviderRequestFinished?.({providerPath,providerId});
   });
 
-  await page.route("https://pigamer37.alwaysdata.net/catalog/series/**", route => {
+  await page.route(url => url.hostname === "pigamer37.alwaysdata.net" && url.pathname.startsWith("/catalog/series/"), route => {
     const url = new URL(route.request().url());
     const match = decodeURIComponent(url.pathname).match(/\/catalog\/series\/([^/]+)\.json/i);
     const providerId = match ? match[1].split("|")[0] : "";
@@ -224,9 +244,12 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     henaojara: [{ id: "hen-start", type: "series", name: "Henaojara cargado al inicio", poster: "" }],
     tioanime: [{ id: "tio-start", type: "series", name: "TioAnime cargado al inicio", poster: "" }],
     latanime: [{ id: "lat-start", type: "series", name: "Latanime cargado al inicio", poster: "" }],
-    animegratis: [{ id: "ag-start", type: "series", name: "AnimeGratis cargado al inicio", poster: "" }]
+    porygonsubs: [{ id: "porygon-start", type: "series", name: "PorygonSubs cargado al inicio", poster: "" }]
   };
   const animeRequests = [];
+  const animeDirectRequests = [];
+  let activeAnimeRequests = 0;
+  let maxConcurrentAnimeRequests = 0;
   await openZenPlay(page, {
     paginated: true,
     updatedAt: "2026-12-20T00:00:00.000Z",
@@ -235,7 +258,14 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     sourceStats: [], items: [], errors: []
   }, {
     animeProviders,
-    onAnimeProviderRequest: request => animeRequests.push(request),
+    animeProviderDelayMs: 40,
+    onAnimeProviderRequest: request => {
+      animeRequests.push(request);
+      activeAnimeRequests++;
+      maxConcurrentAnimeRequests=Math.max(maxConcurrentAnimeRequests,activeAnimeRequests);
+    },
+    onAnimeProviderRequestFinished: () => { activeAnimeRequests--; },
+    onAnimeDirectRequest: request => animeDirectRequests.push(request),
     catalogPages: {
       "0": {
         items: [{
@@ -252,16 +282,21 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   });
 
   await expect(page.locator(".xcat-topbar-title strong")).toContainText("INICIO");
-  await expect.poll(() => animeRequests.length).toBe(5);
-  expect(animeRequests.map(request => request.providerId).sort()).toEqual(["animeav1", "animegratis", "henaojara", "latanime", "tioanime"]);
-  expect(animeRequests.every(request => request.metasCount === 1)).toBe(true);
+  expect(await page.locator(".xcat-fcz-header #xcat-sync-counter").count()).toBe(0);
+  expect(await page.locator(".xcat-main-scroll #xcat-sync-counter").count()).toBe(1);
+  expect(await page.locator("#xcat-sync-counter").textContent()).not.toContain("+");
+  const observedAnimeRequests=()=>animeRequests.concat(animeDirectRequests);
+  await expect.poll(() => observedAnimeRequests().length, { timeout: 15000 }).toBe(5);
+  expect(observedAnimeRequests().map(request => request.providerId).sort()).toEqual(["animeav1", "henaojara", "latanime", "porygonsubs", "tioanime"]);
+  expect(observedAnimeRequests().every(request => request.metasCount === 1)).toBe(true);
+  expect(maxConcurrentAnimeRequests).toBeLessThanOrEqual(2);
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U cargada automáticamente" })).toBeVisible();
   for (const title of [
     "AnimeAV1 cargado al inicio",
     "Henaojara cargado al inicio",
     "TioAnime cargado al inicio",
     "Latanime cargado al inicio",
-    "AnimeGratis cargado al inicio"
+    "PorygonSubs cargado al inicio"
   ]) {
     await expect(page.locator(".xcat-card-title").filter({ hasText: title })).toBeVisible();
   }
@@ -490,7 +525,7 @@ test("ZenPlay importa películas y series desde player_api de una M3U Xtream", a
   expect([...new Set(loaded.map(item => item.kind))].sort()).toEqual(["live", "movie", "series"]);
 });
 
-test("ZenPlay carga las cuentas privadas al entrar y cuenta los contenidos mientras se incorporan", async ({ page }) => {
+test("ZenPlay muestra sincronización temporal sin inventar cifras y presenta las cuentas privadas", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.addInitScript(() => {
     const ownerSession = async () => ({
@@ -591,10 +626,12 @@ test("ZenPlay carga las cuentas privadas al entrar y cuenta los contenidos mient
     });
   });
 
-  await openZenPlay(page, { sources: [], items: [], errors: [] }, { animeProviders: {} });
+  await openZenPlay(page, { sources: [], items: [], errors: [] }, { animeProviders: {}, catalogResponseDelayMs: 1400 });
   const counter = page.locator("#xcat-sync-counter");
   await expect(counter).toBeVisible();
-  await expect(counter).toContainText("+1");
+  await expect(counter).toContainText(/Cargando listas M3U|Sincronizando catálogos/);
+  await expect(counter).not.toContainText("+");
+  expect(await page.locator(".xcat-fcz-header #xcat-sync-counter").count()).toBe(0);
   await expect.poll(() => catalogPageCalls).toBe(2);
   await expect(page.locator(".xcat-card-title").filter({
     hasText: "Película privada cargada al iniciar"
@@ -747,7 +784,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
       },
       {
         id: "main:1", sourceId: "main", sourceLabel: "Servidor principal",
-        title: "Serie M3U de prueba", group: "Series", type: "series",
+        title: "Serie M3U de prueba S01E01", group: "Series", type: "series",
         logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=test-series"
       },
       {
@@ -765,6 +802,9 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(page.locator(".xcat-side-nav [data-go-screen=\"catalog\"]")).toContainText("CATÁLOGO");
   await page.locator('.xcat-side-nav [data-go-screen="catalog"]').click();
   await expect(dashboard).toBeVisible();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" })).toBeVisible();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Serie M3U de prueba" })).toBeVisible();
+  await expect(page.locator(".xcat-card-title").filter({ hasText: "Canal M3U de prueba" })).toBeVisible();
   await expect(dashboard).toContainText("CARGA PARCIAL");
   await expect(dashboard).toContainText("3");
   await expect(dashboard).toContainText("Contenidos totales");
@@ -772,8 +812,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(dashboard).toContainText("Servidor respaldo");
   await expect(dashboard).toContainText("HTTP 403");
 
-  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
-  await expect(dashboard).toHaveCount(0);
+  // Los tres tipos deben poder seleccionarse directamente desde la sección Catálogo.
   const m3uMovie = page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" });
   await expect(m3uMovie).toBeVisible();
   await m3uMovie.click();
@@ -783,6 +822,30 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(singleServerPicker).toBeVisible();
   await expect(singleServerPicker).toContainText("Servidor principal");
   await expect(singleServerPicker.locator("[data-m3u-server-select]")).toHaveCount(1);
+  await singleServerPicker.locator("[data-m3u-server-close]").click();
+  await page.locator("#xcat-detail [data-detail-close]").click();
+
+  const m3uSeries = page.locator(".xcat-card-title").filter({ hasText: "Serie M3U de prueba" });
+  await expect(m3uSeries).toBeVisible();
+  await m3uSeries.click();
+  await expect(page.locator("#xcat-detail #xcat-season")).toBeVisible();
+  const episodeSelect=page.locator("#xcat-detail #xcat-series-episode");
+  await expect(episodeSelect).toBeVisible();
+  await expect(episodeSelect.locator("option")).toHaveCount(1);
+  await expect(episodeSelect.locator("option").first()).toContainText("Episodio 1");
+  await expect(page.locator("#xcat-detail [data-play-selected-episode]")).toBeEnabled();
+  await page.locator("#xcat-detail [data-detail-close]").click();
+
+  const m3uLive = page.locator(".xcat-card-title").filter({ hasText: "Canal M3U de prueba" });
+  await expect(m3uLive).toBeVisible();
+  await m3uLive.click();
+  const liveServerPicker=page.locator("#xcat-m3u-server-modal");
+  await expect(liveServerPicker).toBeVisible();
+  await expect(liveServerPicker).toContainText("Servidor principal");
+  await expect(liveServerPicker.locator("[data-m3u-server-select]")).toHaveCount(1);
+  await liveServerPicker.locator("[data-m3u-server-select]").first().click();
+  await expect(page.locator("#xcat-player")).toBeVisible();
+  await expect(page.locator("#xcat-player-title")).toContainText("Canal M3U de prueba");
 });
 
 test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {

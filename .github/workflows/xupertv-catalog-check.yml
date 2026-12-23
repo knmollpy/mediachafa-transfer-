@@ -8,6 +8,9 @@ on:
       - "worker.js"
       - "app-source/e2e/zenplay-refresh.spec.js"
       - "functions/api/xupertv/epg.js"
+      - "functions/api/xupertv/anime.js"
+      - "app-source/e2e/live-provider-probe.mjs"
+      - "cloudflare/zenplay-global-m3u/**"
       - ".github/workflows/xupertv-catalog-check.yml"
   push:
     branches: [main]
@@ -17,6 +20,9 @@ on:
       - "worker.js"
       - "app-source/e2e/zenplay-refresh.spec.js"
       - "functions/api/xupertv/epg.js"
+      - "functions/api/xupertv/anime.js"
+      - "app-source/e2e/live-provider-probe.mjs"
+      - "cloudflare/zenplay-global-m3u/**"
       - ".github/workflows/xupertv-catalog-check.yml"
 
 jobs:
@@ -33,6 +39,11 @@ jobs:
           node --check app-source/xupertv/catalog.js
           node --check worker.js
           node --check functions/api/xupertv/epg.js
+          node --check functions/api/xupertv/anime.js
+          node --check app-source/e2e/live-provider-probe.mjs
+          node --check cloudflare/zenplay-global-m3u/worker.js
+          node --test app-source/e2e/anime-proxy-cache.test.js
+          node --test cloudflare/zenplay-global-m3u/worker.test.js
 
   mobile-smoke:
     runs-on: ubuntu-latest
@@ -50,3 +61,18 @@ jobs:
       - name: Test XuperTV mobile catalog only
         working-directory: app-source
         run: npx playwright test e2e/zenplay-refresh.spec.js
+
+  live-provider-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Probe every saved M3U, Xtream API and anime provider
+        env:
+          ZENPLAY_M3U_WORKER_URL: https://zenplay-global-m3u.nxmollpy.workers.dev
+          ZENPLAY_PAGES_BASE_URL: https://fix-zenplay-anime-cache-and.mediachafa-transfer.pages.dev
+          ANIMES_BASE_URL: https://pigamer37.alwaysdata.net
+        run: node app-source/e2e/live-provider-probe.mjs

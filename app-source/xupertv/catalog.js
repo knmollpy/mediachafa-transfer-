@@ -175,6 +175,31 @@
     },
   ].map(item=>Object.assign(item,{id:String(item.id),poster:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",backdrop:"https://i.ytimg.com/vi/"+item.freeVideoId+"/hqdefault.jpg",rating:"",director:[],cast:[],source:"Canal oficial"}));
   const hasPlayableSource = item => Boolean(item && (item.providerData || item.freeVideoId || item.animeProvider));
+  const ANIME_PROVIDER_CACHE_KEY = "mediachafa-zenplay-anime-catalog-v1";
+  const ANIME_PROVIDER_CACHE_MAX_AGE_MS = 30*24*60*60*1000;
+  function readAnimeProviderCache() {
+    try {
+      const saved=JSON.parse(localStorage.getItem(ANIME_PROVIDER_CACHE_KEY)||"null");
+      const savedAt=String(saved&&saved.savedAt||"");
+      const age=Date.now()-Date.parse(savedAt);
+      const allowed=new Set(["animeav1","henaojara","tioanime","latanime","porygonsubs"]);
+      if(!saved||!Array.isArray(saved.items)||!Number.isFinite(age)||age<0||age>ANIME_PROVIDER_CACHE_MAX_AGE_MS)return {items:[],savedAt:""};
+      return {items:saved.items.filter(item=>item&&allowed.has(String(item.animeProviderKey||""))&&item.id&&item.title&&item.animeProviderId),savedAt};
+    } catch { return {items:[],savedAt:""}; }
+  }
+  function saveAnimeProviderCache(items) {
+    const valid=(items||[]).filter(item=>item&&item.animeProvider&&item.animeProviderId&&item.title)
+      .map(item=>({
+        id:item.id,type:item.type,title:item.title,poster:item.poster||"",backdrop:item.backdrop||"",
+        synopsis:item.synopsis||"",year:item.year||"",rating:item.rating||"",genres:Array.isArray(item.genres)?item.genres:[],
+        runtime:item.runtime||"",director:[],cast:[],source:item.source||"",sourceName:item.sourceName||"",
+        animeProvider:true,animeProviderId:item.animeProviderId,animeProviderKey:item.animeProviderKey,
+        animeProviderLabel:item.animeProviderLabel,videos:[]
+      }));
+    if(!valid.length)return;
+    try{localStorage.setItem(ANIME_PROVIDER_CACHE_KEY,JSON.stringify({savedAt:new Date().toISOString(),items:valid}));}catch{}
+  }
+  const savedAnimeProviderCatalog=readAnimeProviderCache();
   const ANIME_PROVIDER_BASE = "https://pigamer37.alwaysdata.net";
   const ANIME_PROVIDER_COMMON_GENRES = {
     "Acción":"accion","Aventura":"aventura","Comedia":"comedia","Drama":"drama",
@@ -183,19 +208,19 @@
     "Escolar":"escolares","Mecha":"mecha","Histórico":"historico","Militar":"militar",
     "Sobrenatural":"sobrenatural","Suspenso":"suspenso"
   };
-  const ANIME_PROVIDER_ANIMEGRATIS_GENRES = {
-    "Acción":"Acción","Aventura":"Aventura","Comedia":"Comedia","Drama":"Drama",
-    "Ciencia ficción":"Ciencia Ficción","Fantasía":"Fantasía","Romance":"Romance",
-    "Terror":"Terror","Misterio":"Misterio","Deportes":"Deportes","Magia":"Magia",
-    "Escolar":"Escolar","Mecha":"Mecha","Histórico":"Histórico","Militar":"Militar",
-    "Sobrenatural":"Sobrenatural","Suspenso":"Suspenso"
+  // PorygonSubs is enabled in the AnimES router; AnimeGratis is disabled there.
+  const ANIME_PROVIDER_PORYGON_GENRES = {
+    "Acción":"accion","Aventura":"aventura","Comedia":"comedia","Drama":"drama",
+    "Ciencia ficción":"ciencia-ficcion","Fantasía":"fantasia","Romance":"romance",
+    "Terror":"horror","Deportes":"deportes","Magia":"magia","Escolar":"escolares",
+    "Mecha":"mecha","Militar":"militar","Misterio":"misterio","Sobrenatural":"sobrenatural"
   };
   const ANIME_PROVIDER_SOURCES = [
     {id:"animeav1",label:"AnimeAV1",pageSize:20,genreMap:ANIME_PROVIDER_COMMON_GENRES},
     {id:"henaojara",label:"Henaojara",pageSize:24,genreMap:ANIME_PROVIDER_COMMON_GENRES},
     {id:"tioanime",label:"TioAnime",pageSize:20,genreMap:ANIME_PROVIDER_COMMON_GENRES},
     {id:"latanime",label:"Latanime Latino",pageSize:30,genreMap:ANIME_PROVIDER_COMMON_GENRES},
-    {id:"animegratis",label:"AnimeGratis",pageSize:24,genreMap:ANIME_PROVIDER_ANIMEGRATIS_GENRES}
+    {id:"porygonsubs",label:"PorygonSubs",pageSize:24,genreMap:ANIME_PROVIDER_PORYGON_GENRES}
   ];
   const ANIME_PROVIDER_EXTERNAL_SITES = [
     {label:"JKAnime",url:"https://jkanime.net/"},
@@ -220,9 +245,10 @@
   async function loadAnimeProviderCatalog(resetPage) {
     if(resetPage){
       state.animeProviderPage=1;
-      state.animeProviderItems=[];
+      const keepCached=!String(state.animeProviderQuery||"").trim()&&String(state.genre||"all")==="all"&&state.animeProviderItems.length>0;
+      if(!keepCached)state.animeProviderItems=[];
       state.animeProviderHasMore=false;
-      state.animeProviderReady=false;
+      state.animeProviderReady=keepCached;
     }
     const requestId=++state.animeProviderRequestId;
     const syncKey="anime-providers-"+requestId;
@@ -235,7 +261,7 @@
     state.animeProviderError="";
     if(state.screen==="anime"||state.screen==="home")renderContentOnly();
     try{
-      const tasks=ANIME_PROVIDER_SOURCES.map(async provider=>{
+      const tasks=ANIME_PROVIDER_SOURCES.map(provider=>async()=>{
         try{
           const providerGenre=genreActive?String((provider.genreMap||{})[genre]||""):"";
           if(genreActive&&!providerGenre)return {provider,items:[],count:0,skipped:true};
@@ -263,6 +289,10 @@
             state.animeProviderItems=accumulated;
             state.animeProviderReady=true;
             if(newlyAdded)addCatalogSyncItems(syncKey,newlyAdded);
+            if(result.items.length&&!query&&!genreActive){
+              saveAnimeProviderCache(state.animeProviderItems);
+              state.animeProviderCacheAt=new Date().toISOString();
+            }
             if(state.screen==="anime"||state.screen==="home")renderContentOnly();
           }
           result.addedCount=newlyAdded;
@@ -272,17 +302,37 @@
           throw error;
         }
       });
-      const settled=await Promise.allSettled(tasks);
+      // AnimES is a shared, low-capacity upstream service: never hit all five scrapers at once.
+      const settled=new Array(tasks.length);
+      let nextTask=0;
+      const concurrency=Math.min(2,tasks.length);
+      await Promise.all(Array.from({length:concurrency},async()=>{
+        while(nextTask<tasks.length){
+          const index=nextTask++;
+          try{
+            settled[index]={status:"fulfilled",value:await tasks[index]()};
+          }catch(reason){
+            settled[index]={status:"rejected",reason};
+          }
+        }
+      }));
       if(requestId!==state.animeProviderRequestId)return;
       const successful=settled.filter(result=>result.status==="fulfilled").map(result=>result.value).filter(result=>!result.skipped);
       const failures=settled.filter(result=>result.status==="rejected");
       state.animeProviderHasMore=Boolean((query||genreActive)&&successful.some(result=>result.count>=result.provider.pageSize));
-      state.animeProviderReady=successful.length>0||state.animeProviderReady;
+      state.animeProviderReady=successful.length>0||state.animeProviderItems.length>0||state.animeProviderReady;
       if(!successful.length){
-        const failed=failures.map(result=>result.reason&&result.reason.animeProviderLabel).filter(Boolean);
-        state.animeProviderError=failed.length
-          ?"No respondieron estos catálogos: "+failed.join(", ")+"."
-          :"No encontramos títulos para esa búsqueda o género en las fuentes conectadas.";
+        const failed=failures.map(result=>{
+          const reason=result.reason||{};
+          const label=reason.animeProviderLabel||"Una fuente";
+          const message=String(reason.message||"sin respuesta").replace(/\\s+/g," ").slice(0,96);
+          return label+(message?": "+message:"");
+        }).filter(Boolean);
+        const failureText=failed.length?failed.join(" · "):"No hubo respuesta de los proveedores.";
+        const cacheDate=state.animeProviderCacheAt?new Date(state.animeProviderCacheAt).toLocaleDateString("es-AR"):"";
+        state.animeProviderError=state.animeProviderItems.length&&!query&&!genreActive
+          ?"No se pudo actualizar el catálogo. Se muestran "+state.animeProviderItems.length+" títulos guardados"+(cacheDate?" del "+cacheDate:"")+". "+failureText
+          :failureText;
       }else if(failures.length){
         const failed=failures.map(result=>result.reason&&result.reason.animeProviderLabel).filter(Boolean);
         state.animeProviderError="No respondió "+(failed.join(", ")||"una fuente")+". Se muestran los resultados de las demás.";
@@ -308,21 +358,43 @@
       ["henaojara","Henaojara"],
       ["tioanime","TioAnime"],
       ["latanime","Latanime Latino"],
-      ["animegratis","AnimeGratis"]
+      ["porygonsubs","PorygonSubs"]
     ];
     const filterHtml=filters.map(([id,label])=>'<button type="button" class="xcs-filter'+(state.animeProviderSource===id?" active":"")+'" data-anime-provider-source="'+id+'">'+label+'</button>').join("");
     const count=state.animeProviderItems.filter(item=>state.animeProviderSource==="all"||item.animeProviderKey===state.animeProviderSource).length;
-    return '<section class="xcat-row-section xcat-anime-source-panel"><div class="xcat-row-head"><div><h3>Catálogos de anime integrados</h3><small>AnimeAV1 · Henaojara · TioAnime · Latanime Latino · AnimeGratis</small></div><small>'+count+' títulos de proveedores</small></div>'+
+    return '<section class="xcat-row-section xcat-anime-source-panel"><div class="xcat-row-head"><div><h3>Catálogos de anime integrados</h3><small>AnimeAV1 · Henaojara · TioAnime · Latanime Latino · PorygonSubs</small></div><small>'+count+' títulos de proveedores</small></div>'+
       '<form class="xcs-search" id="xcat-anime-provider-search-form"><input id="xcat-anime-provider-query" type="search" value="'+esc(state.animeProviderQuery)+'" placeholder="Buscar anime en los cinco catálogos…"><button class="xcat-primary" type="submit">Buscar</button></form>'+
       '<div class="xcs-filter-row">'+filterHtml+'</div></section>';
   }
 
+  function animeProviderDetailCacheKey(kind,id) {
+    return "mediachafa-zenplay-anime-"+kind+"-v1:"+String(id||"");
+  }
+  function readAnimeProviderDetailCache(kind,id) {
+    try {
+      const saved=JSON.parse(localStorage.getItem(animeProviderDetailCacheKey(kind,id))||"null");
+      const age=Date.now()-Number(saved&&saved.savedAt||0);
+      return saved&&saved.data&&age>=0&&age<=ANIME_PROVIDER_CACHE_MAX_AGE_MS?saved.data:null;
+    } catch { return null; }
+  }
+  function saveAnimeProviderDetailCache(kind,id,data) {
+    if(!data)return;
+    try{localStorage.setItem(animeProviderDetailCacheKey(kind,id),JSON.stringify({savedAt:Date.now(),data}));}catch{}
+  }
   async function openAnimeProviderDetail(item, requestId) {
     const path="/meta/"+encodeURIComponent(item.type)+"/"+encodeURIComponent(item.animeProviderId)+".json";
-    const response=await animeProviderRequest(path);
+    let meta=null;
+    try{
+      const response=await animeProviderRequest(path);
+      if(!response||!response.meta||!response.meta.id)throw new Error("La fuente no devolvió la ficha de este anime.");
+      meta=response.meta;
+      saveAnimeProviderDetailCache("meta",item.id,meta);
+    }catch(error){
+      meta=readAnimeProviderDetailCache("meta",item.id);
+      if(!meta)throw error;
+      setStatus("La fuente de anime está temporalmente fuera de servicio. Se abrió la última ficha guardada.");
+    }
     if(requestId!==undefined&&(requestId!==state.detailRequestId||!state.detail||itemKey(state.detail)!==itemKey(item)))return;
-    if(!response||!response.meta||!response.meta.id)throw new Error("La fuente no devolvió la ficha de este anime.");
-    const meta=response.meta;
     state.detail=Object.assign({},item,{
       title:String(meta.name||item.title),
       poster:safeHttp(meta.poster)||item.poster,
@@ -593,13 +665,27 @@
       if (requestId !== state.animeStreamRequestId || !state.detail || itemKey(state.detail) !== detailKey) return;
       const streams = Array.isArray(data && data.streams) ? data.streams : [];
       state.animeStreamChoices = streams.filter(stream => safeHttp(stream && stream.url) || safeHttp(stream && stream.externalUrl)).slice(0, 30);
+      if(state.animeStreamChoices.length)saveAnimeProviderDetailCache("streams",episode.id,state.animeStreamChoices);
       state.animeStreamSelectedIndex = -1;
       if (!state.animeStreamChoices.length) {
-        state.animeStreamError = data && data.message ? String(data.message) : "La fuente no devolvió reproductores para este capítulo. Probá otro capítulo o idioma.";
+        const cached=readAnimeProviderDetailCache("streams",episode.id);
+        if(Array.isArray(cached)&&cached.length){
+          state.animeStreamChoices=cached;
+          state.animeStreamError="El servidor no devolvió reproductores nuevos. Se usan las opciones guardadas anteriormente.";
+        }else{
+          state.animeStreamError = data && data.message ? String(data.message) : "La fuente no devolvió reproductores para este capítulo. Probá otro capítulo o idioma.";
+        }
       }
     } catch (error) {
       if (requestId === state.animeStreamRequestId && error && error.name !== "AbortError") {
-        state.animeStreamError = error.message || "No se pudieron consultar los reproductores de este capítulo.";
+        const cached=readAnimeProviderDetailCache("streams",episode.id);
+        if(Array.isArray(cached)&&cached.length){
+          state.animeStreamChoices=cached;
+          state.animeStreamSelectedIndex=-1;
+          state.animeStreamError="No se pudo contactar al proveedor. Se usan los reproductores guardados anteriormente.";
+        }else{
+          state.animeStreamError = error.message || "No se pudieron consultar los reproductores de este capítulo.";
+        }
       }
     } finally {
       if (requestId === state.animeStreamRequestId) {
@@ -728,7 +814,7 @@
     accountNotes:{},accountSelectedProvider:"crunchyroll",accountsBusy:false,accountsReady:false,accountsError:"",accountsCanEdit:false,
     globalM3UUrl:"",globalM3UConfigured:false,globalM3UUpdatedAt:null,globalM3USettingsLoading:false,globalM3USaving:false,globalM3UPlaylistBusy:false,globalM3UError:"",globalM3USources:[],globalM3UCanEdit:false,globalM3UAdminChecked:false,globalM3UStatus:"idle",globalM3UStatusMessage:"Todavía no se consultó el catálogo compartido.",globalM3USourceStats:[],globalM3UErrors:[],globalM3URawCount:0,globalM3ULastFetchedAt:null,m3uPendingPlayback:null,
     savedIptvOwner:false,savedIptvAccounts:[],savedIptvVisible:false,savedIptvBusy:false,savedIptvConnecting:false,savedIptvImporting:false,savedIptvManualBusy:false,savedIptvSelected:"",savedIptvSelectedLabel:"",savedIptvGroup:"all",savedIptvStatus:"",savedIptvCatalogBusy:false,savedIptvCatalogReady:false,
-    userMedia:readUserMedia(),    catalogSyncJobs:{},animeProviderItems:[],animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
+    userMedia:readUserMedia(),    catalogSyncJobs:{},animeProviderItems:savedAnimeProviderCatalog.items,animeProviderCacheAt:savedAnimeProviderCatalog.savedAt,animeProviderQuery:"",animeProviderPage:1,animeProviderBusy:false,
     animeProviderReady:false,animeProviderError:"",animeProviderHasMore:false,animeProviderSource:"all",animeProviderRequestId:0,animeProviderGenreApplied:false,
     animeStreamEpisodeId:"",animeStreamChoices:[],animeStreamSelectedIndex:-1,animeStreamAbortController:null,animeStreamBusy:false,animeStreamError:"",animeStreamRequestId:0,
 
@@ -785,6 +871,20 @@
     const metas=metadata|| (type==="series"?state.series:state.movies);
     const byName=new Map(metas.map(item=>[norm(item.title),item]));
     const byKey=new Map(),out=[];
+    const mergeEpisodes=(target,incoming)=>{
+      const merged=Object.assign({},target||{});
+      for(const [season,episodes] of Object.entries(incoming||{})){
+        const list=Array.isArray(merged[season])?merged[season].slice():[];
+        const seen=new Set(list.map(ep=>String(ep.id||"")+":"+String(ep.episode_num||"")+":"+norm(ep.title||ep.name)));
+        for(const episode of Array.isArray(episodes)?episodes:[]){
+          const key=String(episode.id||"")+":"+String(episode.episode_num||"")+":"+norm(episode.title||episode.name);
+          if(!seen.has(key)){list.push(episode);seen.add(key);}
+        }
+        list.sort((a,b)=>Number(a.episode_num)-Number(b.episode_num));
+        merged[season]=list;
+      }
+      return merged;
+    };
     const mergeOptions=(target,incoming)=>{
       const combined=(target||[]).concat(incoming||[]),seen=new Set();
       return combined.filter(option=>{
@@ -799,7 +899,13 @@
       if(byKey.has(dedupeKey)){
         const existing=out[byKey.get(dedupeKey)];
         existing.m3uSources=mergeOptions(existing.m3uSources,item.m3uSources);
-        if(!existing.providerData&&item.providerData)existing.providerData=item.providerData;
+        const incomingEpisodes=item.m3uEpisodes||item.providerData&&item.providerData.m3uEpisodes;
+        if(incomingEpisodes&&Object.keys(incomingEpisodes).length){
+          existing.m3uEpisodes=mergeEpisodes(existing.m3uEpisodes,incomingEpisodes);
+          existing.providerData=Object.assign({},existing.providerData||item.providerData||{},{
+            m3uEpisodes:existing.m3uEpisodes
+          });
+        }else if(!existing.providerData&&item.providerData)existing.providerData=item.providerData;
         if(!existing.poster&&item.poster)existing.poster=item.poster;
         continue;
       }
@@ -1021,21 +1127,16 @@
     if(!node)return;
     const jobs=Object.values(state.catalogSyncJobs||{});
     if(!jobs.length){
-      node.hidden=true;node.innerHTML="";node.removeAttribute("title");return;
+      node.hidden=true;node.replaceChildren();node.removeAttribute("title");return;
     }
     const m3uJobs=jobs.filter(job=>/m3u/i.test(String(job&&job.label||"")));
-    const visibleJobs=m3uJobs.length?m3uJobs:jobs;
-    const added=visibleJobs.reduce((sum,job)=>sum+Math.max(0,Number(job&&job.added)||0),0);
-    const labels=Array.from(new Set(visibleJobs.map(job=>String(job&&job.label||"Catálogos")).filter(Boolean)));
+    const labels=Array.from(new Set((m3uJobs.length?m3uJobs:jobs)
+      .map(job=>String(job&&job.label||"Catálogos")).filter(Boolean)));
+    const label=m3uJobs.length?"Cargando listas M3U":"Sincronizando catálogos";
     node.hidden=false;
-    node.title=m3uJobs.length
-      ?"Cargando listas M3U. Contenidos detectados: "+fmtM3UTotal(added)+" · "+labels.join(" · ")
-      :"Añadiendo contenidos desde: "+labels.join(" · ");
-    node.setAttribute("aria-label",m3uJobs.length
-      ?"Cargando listas M3U: "+fmtM3UTotal(added)+" contenidos detectados"
-      :"Añadiendo "+fmtM3UTotal(added)+" contenidos desde tus listas");
-    node.innerHTML='<span class="xcat-sync-spinner" aria-hidden="true"></span><strong>+'+
-      fmtM3UTotal(added)+'</strong><small class="xcat-sync-label">'+(m3uJobs.length?"Cargando listas M3U":"añadidos")+'</small>';
+    node.title=label+(labels.length?" · "+labels.join(" · "):"");
+    node.setAttribute("aria-label",label);
+    node.innerHTML='<span class="xcat-sync-spinner" aria-hidden="true"></span><span class="xcat-sync-label">'+label+'</span>';
   }
   function beginCatalogSync(key,label) {
     if(!key)return;
@@ -1059,10 +1160,12 @@
   }
   function setScreen(screen) {
     const resetAnime=screen==="anime"&&(state.screen!=="anime"||state.genre!=="all"||Boolean(state.animeProviderQuery));
+    const keepAnimeCache=resetAnime&&!String(state.animeProviderQuery||"").trim()&&state.genre==="all"&&state.animeProviderItems.length>0&&Boolean(state.animeProviderCacheAt);
     state.screen=screen;const tvLayout=root.querySelector(".xcat-tv-layout");if(tvLayout)tvLayout.dataset.screen=screen;state.detailRequestId++;cancelAnimeStreamLookup();state.detail=null;state.detailBusy=false;state.detailError="";state.genre="all";
     if(resetAnime){
-      state.query="";state.animeProviderQuery="";state.animeProviderItems=[];
-      state.animeProviderSource="all";state.animeProviderReady=false;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
+      state.query="";state.animeProviderQuery="";
+      if(!keepAnimeCache)state.animeProviderItems=[];
+      state.animeProviderSource="all";state.animeProviderReady=keepAnimeCache;state.animeProviderHasMore=false;state.animeProviderGenreApplied=false;
     }
     // La reproducción oculta el catálogo para priorizar el video. Al elegir
     // cualquier sección, volver a mostrar el contenido sin detener la señal.
@@ -1082,7 +1185,7 @@
     }
     if(screen==="accounts")void loadAccountNotes();
     if(screen==="catalog")void loadGlobalM3UPlaylist(true);
-    if(screen==="anime"&&!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
+    if(screen==="anime"&&(!state.animeProviderReady||keepAnimeCache)&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
   }
   function favButton(item) {
     const active=state.favorites.has(itemKey(item));
@@ -1091,7 +1194,9 @@
   function posterCard(item) {
     const poster=item.poster?'<img src="'+esc(item.poster)+'" alt="" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">':'<div class="xcat-poster-fallback">▶</div>';
     const isLive=Boolean(item.liveChannelId);
-    const openAction=isLive?'data-live-program="'+esc(item.liveChannelId)+'"':'data-open-item="'+esc(itemKey(item))+'"';
+    const openAction=isLive
+      ?(item.catalogLiveM3U===true?'data-tv-channel="'+esc(item.liveChannelId)+'"':'data-live-program="'+esc(item.liveChannelId)+'"')
+      :'data-open-item="'+esc(itemKey(item))+'"';
     const liveBadge=isLive?'<i class="xcat-live-program-badge">EN VIVO</i>':"";
     const sourceDot=(hasPlayableSource(item)||item.pelisflixSlug)?'<i class="xcat-source-dot" title="'+esc(item.freeVideoId?"Reproducción gratuita integrada":(item.pelisflixSlug?"Catálogo PeliculasFlix":"Disponible en tu fuente"))+'"></i>':"";
     const meta=isLive?["EN VIVO",item.stationName,item.liveCategoryLabel].filter(Boolean).join(" · "):[item.year,item.language,item.animeProviderLabel].filter(Boolean).join(" · ");
@@ -1210,7 +1315,24 @@
   }
 
   function renderContent() {
-    if(state.screen==="catalog")return '<section class="xcat-catalog-screen"><header class="xcat-accounts-heading"><div><span class="xcat-kicker">GESTIÓN · ZENPLAY</span><h2>Catálogo</h2><p>Estado de tus listas compartidas, contenidos disponibles y resultados de cada servidor.</p></div><span class="xcat-account-filetag">M3U</span></header>'+renderGlobalM3UCatalogPanel()+'</section>';
+    if(state.screen==="catalog"){
+      const m3uVod=mergeItems("movie").concat(mergeItems("series"))
+        .filter(item=>item&&["global-m3u","global-xtream-series"].includes(String(item.sourceType||"")));
+      const m3uLive=argentinaChannels().filter(channel=>channel&&channel.sourceType==="global-m3u").map(channel=>{
+        const programme=currentEpgProgram(channel),category=classifyLiveCategory(channel,programme);
+        return {id:"catalog-live:"+String(channel.id),type:"live",title:String(channel.title||"Canal en vivo"),
+          poster:safeHttp(channel.poster),synopsis:programme&&programme.description||"Canal M3U en vivo.",
+          genres:category?[xmltvCategoryLabel(category)]:[],liveChannelId:String(channel.id),
+          stationName:String(channel.title||"Canal en vivo"),liveCategory:category,
+          liveCategoryLabel:category?xmltvCategoryLabel(category):"",sourceType:"global-m3u",catalogLiveM3U:true,source:"Lista M3U",sourceName:channel.sourceLabel||"Servidor M3U"};
+      });
+      const catalogItems=m3uVod.concat(m3uLive);
+      return '<section class="xcat-catalog-screen"><header class="xcat-accounts-heading"><div><span class="xcat-kicker">BIBLIOTECA COMPARTIDA · ZENPLAY</span><h2>Catálogo</h2><p>Estado de tus listas y contenidos listos para abrir o reproducir.</p></div><span class="xcat-account-filetag">M3U</span></header>'+
+        renderGlobalM3UCatalogPanel()+
+        '<section class="xcat-row-section"><div class="xcat-row-head"><div><h3>Contenidos de tus servidores</h3><small>'+catalogItems.length+' contenidos reproducibles</small></div></div>'+
+        (catalogItems.length?renderGrid(catalogItems):'<div class="xcat-empty"><strong>Tu catálogo todavía no tiene títulos reproducibles.</strong><p>Cuando una lista responda y entregue enlaces válidos, las películas y series aparecerán acá. Los canales en vivo también quedan en la sección TV.</p></div>')+
+        '</section></section>';
+    }
     if(state.screen==="accounts")return renderAccountsPage();
     if(state.screen==="cloudstream")return renderCloudStreamPage();
     if(state.screen==="free"){
@@ -1244,7 +1366,7 @@
       : ["Acción","Aventura","Animación","Comedia","Crimen","Documental","Drama","Familia","Fantasía","Historia","Terror","Misterio","Romance","Ciencia ficción","Suspenso"];
     const animeState=state.screen==="anime"
       ? (state.animeProviderBusy
-        ? '<div class="xcat-anime-status">Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…</div>'
+        ? '<div class="xcat-anime-status">Consultando AnimeAV1, Henaojara, TioAnime, Latanime y PorygonSubs…</div>'
         : (state.animeProviderError
           ? '<div class="xcat-anime-status" role="status">'+esc(state.animeProviderError)+' <button type="button" class="xcat-link-button" data-anime-retry>Reintentar</button></div>'
           : ''))
@@ -1921,10 +2043,23 @@
       // player_api.php expone por separado VOD y series; importar ambos catálogos
       // evita que queden ocultos aunque no aparezcan en get.php.
       for(const source of sourceList){
-        if(!source.xtream||!source.xtream.available)continue;
+        if(!source.xtream||!source.xtream.available||!source.xtream.endpoint)continue;
         const m3uSourceStat=sourceStats.find(item=>String(item.sourceId)===String(source.id));
         const m3uComplete=Boolean(m3uSourceStat&&m3uSourceStat.status==="ok");
         const m3uLoadedCounts=m3uSourceStat&&m3uSourceStat.counts||{};
+        let xtreamAuth=null;
+        try{
+          xtreamAuth=await globalM3URequest("/catalog/xtream/status?sourceId="+encodeURIComponent(source.id));
+        }catch(error){
+          const detail="Player API Xtream no disponible: "+(error.message||"sin respuesta");
+          if(m3uSourceStat)m3uSourceStat.warning=[m3uSourceStat.warning,detail].filter(Boolean).join(" · ");
+          continue;
+        }
+        if(!xtreamAuth||!xtreamAuth.authenticated){
+          const detail="Player API Xtream respondió, pero no autenticó las credenciales.";
+          if(m3uSourceStat)m3uSourceStat.warning=[m3uSourceStat.warning,detail].filter(Boolean).join(" · ");
+          continue;
+        }
         let sourceXtreamCount=0;
         for(const kind of ["movie","series","live"]){
           if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
@@ -2047,13 +2182,15 @@
           const key=norm(parsed.seriesTitle);
           let grouped=seriesByName.get(key);
           if(!grouped){
+            const episodeMap={};
             grouped={
               id:"global-m3u:series:"+key,type:"series",title:parsed.seriesTitle,
               poster:item.poster,backdrop:item.backdrop,synopsis:"",year:"",rating:"",
               genres:[String(entry.group||"Series")],runtime:"",director:[],cast:[],
               source:"Lista M3U",sourceName:option.sourceLabel,sourceType:"global-m3u",
-              sourceLabel:option.sourceLabel,providerData:{providerType:"global-m3u-series"},
-              m3uSources:[],m3uEpisodes:{}
+              sourceLabel:option.sourceLabel,
+              providerData:{providerType:"global-m3u-series",m3uEpisodes:episodeMap},
+              m3uSources:[],m3uEpisodes:episodeMap
             };
             seriesByName.set(key,grouped);series.push(grouped);
           }
@@ -2068,6 +2205,9 @@
             grouped.m3uEpisodes[season].push(episode);
           }
           grouped.m3uEpisodes[season].sort((a,b)=>Number(a.episode_num)-Number(b.episode_num));
+          // Preserve the grouped episodes on providerData as well as the card so
+          // merges/enrichment never leave a series detail with an empty season.
+          if(grouped.providerData)grouped.providerData.m3uEpisodes=grouped.m3uEpisodes;
           grouped.m3uSources=uniqueM3UOptions(grouped.m3uSources,item.m3uSources);
           if(!grouped.poster&&item.poster)grouped.poster=item.poster;
         }else{
@@ -2940,11 +3080,11 @@
           '<label class="xcat-search-wrap"><span>⌕</span><input id="xcat-search" type="text" inputmode="search" enterkeyhint="search" placeholder="Buscar películas, series y anime…" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>'+
           '<span id="xcat-private-iptv-action">'+renderSavedIptvHeaderAction()+'</span>'+
           '<a class="xcat-netflix-link" href="https://www.netflix.com/unsupported?nftoken=Bgi%2FxOvcAxLCAfhlcFna84dBvCKS4BhcwwPZneJT2N980allKjs%2F03X%2BS4wtc7qMucTstjYO2k1RXHalDrG%2F4I9bgsDBgNgCyayceR75gE3y3STKzJY13FrAZqbZOQv5TD%2B3q49N0ClDw2Pux%2B1nDMN4VUP2WB1em3a%2B%2F9i8d7jY%2B2fxNrIufwQSg9Iy5jL4WukKAytmtvdT%2Fu2w%2F4Qx0sTAJ6pkGqTWrHHbG3ObGWF4RdTy4l6nkIU3zjQI2NLO8NmufWU%2BOpptp9KmGAYiDgoMTzBT24ermWSW2zFn" target="_blank" rel="noopener noreferrer" aria-label="Abrir Netflix en una pestaña nueva"><svg class="xcat-netflix-logo" viewBox="0 0 24 28" aria-hidden="true" focusable="false"><path d="M3 1h5.1l7.8 19.2V1H21v26h-5.1L8.1 7.8V27H3z" fill="url(#xcat-netflix-gradient)"/><defs><linearGradient id="xcat-netflix-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6121d"/><stop offset="1" stop-color="#b1060e"/></linearGradient></defs></svg><span>NETFLIX</span></a>'+
-          '<a class="xcat-crunchyroll-link" href="https://www.crunchyroll.com/es" target="_blank" rel="noopener noreferrer" aria-label="Abrir Crunchyroll en una pestaña nueva"><span class="xcat-crunchyroll-mark" aria-hidden="true">C</span><span>CRUNCHYROLL</span></a>'+'<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+'<span id="xcat-sync-counter" class="xcat-sync-counter" role="status" aria-live="polite" hidden></span>'+
+          '<a class="xcat-crunchyroll-link" href="https://www.crunchyroll.com/es" target="_blank" rel="noopener noreferrer" aria-label="Abrir Crunchyroll en una pestaña nueva"><span class="xcat-crunchyroll-mark" aria-hidden="true">C</span><span>CRUNCHYROLL</span></a>'+'<span class="xcat-owner-pill">knmollpy</span>'+systemStatusMarkup()+
         '</div>'+
         '<div class="xcat-system-toast" id="xcat-system-toast" role="status" aria-live="polite"></div>'+
       '</header>'+
-      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div>'+renderPlayer()+
+      '<section class="xcat-main-column"><main class="xcat-main-scroll"><div class="xcat-status" id="xcat-status-top"></div><span id="xcat-sync-counter" class="xcat-sync-counter" role="status" aria-live="polite" hidden></span>'+renderPlayer()+
       '<div id="xcat-content">'+renderContent()+'</div><footer class="xcat-footer">knmollpy · Televisión y contenidos multimedia.</footer></main></section>'+
       renderArgentinaChannels()+'</div><section class="xcat-detail hidden" id="xcat-detail" aria-modal="true" role="dialog"></section>'+
       '<section class="xcat-sheet hidden" id="xcat-source-sheet" aria-modal="true" role="dialog">'+sourceForm()+'</section>'+hiddenPlayerNodes();
@@ -3081,8 +3221,13 @@
         const data=await fetchJson(url.href);
         if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
+      } else if(item.type==="series"&&(
+        item.m3uEpisodes&&Object.keys(item.m3uEpisodes).length||
+        item.providerData&&item.providerData.m3uEpisodes&&Object.keys(item.providerData.m3uEpisodes).length
+      )) {
+        state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes};
       } else if(item.providerData&&item.providerData.providerType==="global-m3u-series") {
-        state.seriesInfo={episodes:item.m3uEpisodes||{}};
+        state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes||{}};
       } else if(item.providerData&&item.providerData.providerType==="saved-xtream") {
         const data=await savedIptvRequest("/detail",{account:item.providerData.accountId,type:item.type,id:item.providerData.providerId});
         if(item.type==="series"){
@@ -3421,11 +3566,15 @@ async function activateVideoFullscreen() {
   }
   async function playEpisode(series,episode) {
     if(!episode||!episode.id)return;
-    if(series&&series.providerData&&["global-m3u-series","global-xtream-series"].includes(series.providerData.providerType)){
-      const url=safeHttp(episode.streamUrl);
-      if(!url)return setStatus("Este episodio no tiene un enlace M3U reproducible.");
+    // A merged series can have metadata from Xtream/Cinemeta and an actual M3U
+    // episode URL. Prefer the concrete episode stream before the metadata source.
+    const m3uEpisodeUrl=safeHttp(episode.streamUrl);
+    if(m3uEpisodeUrl){
       state.livePlaying=null;state.sourceLabel=episode.sourceLabel||series.sourceLabel||"Servidor M3U";
-      return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie · "+state.sourceLabel);
+      return startPlayback(m3uEpisodeUrl,series.title+" · "+(episode.title||"Episodio"),"Serie · "+state.sourceLabel);
+    }
+    if(series&&series.providerData&&["global-m3u-series","global-xtream-series"].includes(series.providerData.providerType)){
+      return setStatus("Este episodio no tiene un enlace M3U reproducible.");
     }
     if(series&&series.providerData&&series.providerData.providerType==="saved-xtream"){
       const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
@@ -3687,8 +3836,15 @@ async function activateVideoFullscreen() {
         if (requestId !== state.detailRequestId) return;
         if (!data || !data.slug) throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail = Object.assign({}, item, data, {type:"movie", pelisflixSlug:item.pelisflixSlug});
+      } else if (item.type==="series"&&(
+        item.m3uEpisodes&&Object.keys(item.m3uEpisodes).length||
+        item.providerData&&item.providerData.m3uEpisodes&&Object.keys(item.providerData.m3uEpisodes).length
+      )) {
+        // M3U episodes must win even when the visible series card was merged with
+        // metadata or playback options from a different provider.
+        state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes};
       } else if (item.providerData && item.providerData.providerType === "global-m3u-series") {
-        state.seriesInfo={episodes:item.m3uEpisodes||{}};
+        state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes||{}};
       } else if (item.providerData && item.providerData.providerType === "global-xtream-series") {
         const data=await globalM3URequest("/catalog/xtream/detail?sourceId="+encodeURIComponent(item.providerData.sourceId)+
           "&seriesId="+encodeURIComponent(item.providerData.seriesId));
@@ -4171,7 +4327,9 @@ if(button.hasAttribute("data-toggle-fullscreen")){void toggleVideoFullscreen();r
           '<small class="xcat-anime-play-status" role="status" aria-live="polite">Elegí el reproductor y tocá Reproducir.</small>' +
         '</div></section>';
     } else if (isSeries && !item.freeVideoId && !item.animeProvider &&
-      (!(item.m3uSources && item.m3uSources.length) || (item.providerData && ["global-m3u-series","global-xtream-series"].includes(item.providerData.providerType)))) {
+      ((state.seriesInfo && state.seriesInfo.episodes && Object.keys(state.seriesInfo.episodes).length > 0) ||
+       !(item.m3uSources && item.m3uSources.length) ||
+       (item.providerData && ["global-m3u-series","global-xtream-series"].includes(item.providerData.providerType)))) {
       const episodes = state.seriesInfo && state.seriesInfo.episodes || {};
       const seasons = Object.keys(episodes).sort((a, b) => Number(a) - Number(b));
       if (!state.season && seasons.length) state.season = seasons[0];
