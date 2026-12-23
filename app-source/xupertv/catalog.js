@@ -288,12 +288,10 @@
             }
             state.animeProviderItems=accumulated;
             state.animeProviderReady=true;
-            if(newlyAdded){
-              addCatalogSyncItems(syncKey,newlyAdded);
-              if(!query&&!genreActive){
-                saveAnimeProviderCache(state.animeProviderItems);
-                state.animeProviderCacheAt=new Date().toISOString();
-              }
+            if(newlyAdded)addCatalogSyncItems(syncKey,newlyAdded);
+            if(result.items.length&&!query&&!genreActive){
+              saveAnimeProviderCache(state.animeProviderItems);
+              state.animeProviderCacheAt=new Date().toISOString();
             }
             if(state.screen==="anime"||state.screen==="home")renderContentOnly();
           }
