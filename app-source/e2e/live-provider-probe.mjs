@@ -84,30 +84,49 @@ function statusLabel(result) {
 
 async function probeStream(streamUrl) {
   if (!streamUrl) return { status: "SIN ENLACE", ms: "", detail: "El catálogo no entregó un enlace reproducible." };
-  const head = await fetchResponse(streamUrl, { method: "HEAD", timeoutMs: 14000 });
-  if (head.response && (head.response.ok || head.response.status === 206)) {
-    const status = head.response.status;
-    try { await head.response.body?.cancel(); } catch {}
-    return { status: "OK " + status, ms: head.ms, detail: "El servidor aceptó HEAD en el enlace de prueba." };
+  const started = performance.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 14000);
+  try {
+    const response = await fetch(streamUrl, {
+      method: "GET",
+      headers: {
+        Range: "bytes=0-0",
+        Accept: "*/*",
+        "User-Agent": "VLC/3.0.21 LibVLC/3.0.21"
+      },
+      redirect: "follow",
+      signal: controller.signal
+    });
+    if (!response.ok && response.status !== 206) {
+      try { await response.body?.cancel(); } catch {}
+      return {status:statusLabel({status:response.status}),ms:elapsed(started),detail:"El proveedor rechazó una petición real de reproducción."};
+    }
+    const contentType = response.headers.get("Content-Type") || "";
+    const reader = response.body && response.body.getReader ? response.body.getReader() : null;
+    const first = reader ? await reader.read() : {value:null,done:true};
+    const bytes = first.value ? first.value.byteLength : 0;
+    if (reader) await reader.cancel().catch(()=>{});
+    if (!bytes) {
+      return {status:"SIN DATOS",ms:elapsed(started),detail:"El servidor aceptó la respuesta pero no entregó el primer byte del stream."};
+    }
+    if (/text\/html/i.test(contentType)) {
+      return {status:"HTML, NO VIDEO",ms:elapsed(started),detail:"El servidor entregó HTML en lugar de un stream reproducible."};
+    }
+    return {
+      status:"OK · "+response.status,
+      ms:elapsed(started),
+      detail:"Se recibió el primer bloque de datos ("+bytes+" bytes) con Content-Type "+(contentType||"no informado")+"."
+    };
+  } catch (error) {
+    return {
+      status:error&&error.name==="AbortError"?"TIMEOUT":"ERROR DE RED",
+      ms:elapsed(started),
+      detail:error&&error.name==="AbortError"?"El enlace no entregó datos en 14 segundos.":safeText(error&&error.message||error)
+    };
+  } finally {
+    clearTimeout(timer);
   }
-  if (head.response) {
-    try { await head.response.body?.cancel(); } catch {}
-  }
-  const range = await fetchResponse(streamUrl, {
-    method: "GET",
-    timeoutMs: 14000,
-    headers: { Range: "bytes=0-0", Accept: "*/*", "User-Agent": "VLC/3.0.21 LibVLC/3.0.21" }
-  });
-  let status = "TIMEOUT/RED";
-  let detail = range.error || "No se pudo abrir el primer byte del stream.";
-  if (range.response) {
-    status = (range.response.ok || range.response.status === 206) ? "OK " + range.response.status : statusLabel({status: range.response.status});
-    detail = (range.response.ok || range.response.status === 206)
-      ? "El servidor aceptó una petición de rango."
-      : "El servidor rechazó la prueba de reproducción.";
-    try { await range.response.body?.cancel(); } catch {}
-  }
-  return { status, ms: Math.round((head.ms || 0) + (range.ms || 0)), detail };
 }
 
 async function probeM3UAndXtream() {
@@ -174,12 +193,12 @@ async function probeM3UAndXtream() {
       });
     }
 
-    if (!source.xtream || !source.xtream.available) {
+    if (!source.xtream || !source.xtream.available || !source.xtream.endpoint) {
       add({
         source: source.label || "Servidor M3U",
         check: "Xtream API",
-        status: "NO CONFIGURADO",
-        detail: "La lista no contiene credenciales Xtream ni Player API guardada."
+        status: "NO APLICA",
+        detail: "La URL guardada no identifica un endpoint get.php/player_api.php. La descarga M3U se comprueba por separado."
       });
       continue;
     }
