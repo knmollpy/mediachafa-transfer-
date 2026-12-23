@@ -1251,7 +1251,9 @@ export default {
           // Some IPTV gateways deliberately answer 404 for a blocked player
           // User-Agent. Retry only a small, bounded set of alternate clients
           // with the provider's own Referer before returning the 404 to ZenPlay.
-          if((r.status===403||r.status===404)&&agentIndex<Math.min(2,userAgents.length-1)){
+          const retryBlocked403=r.status===403&&agentIndex<userAgents.length-1;
+          const retryMasked404=r.status===404&&agentIndex<Math.min(2,userAgents.length-1);
+          if(retryBlocked403||retryMasked404){
             try{await r.body?.cancel();}catch{}
             continue;
           }
