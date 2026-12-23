@@ -1566,6 +1566,16 @@ export default {
             try{return new URL(String(value||"")).hostname.toLowerCase().slice(0,180);}catch{return "";}
           };
           const sourceHost=hostOnly(source.url),targetHost=hostOnly(target),finalHost=hostOnly(finalUrl);
+          const safeRoute=value=>{
+            try{
+              const parts=new URL(String(value||"")).pathname.split("/").filter(Boolean);
+              if(!parts.length)return "/";
+              const first=String(parts[0]).toLowerCase();
+              if(["get.php","player_api.php"].includes(first))return "/"+first;
+              if(["movie","series","live","stream","vod","hls"].includes(first))return "/"+first+"/[segmentos ocultos]";
+              return "/"+first+(parts.length>1?"/[segmentos ocultos]":"");
+            }catch{return "[ruta no disponible]";}
+          };
           const isIpHost=host=>{
             const value=String(host||"").replace(/^\[|\]$/g,"");
             return /^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)||value.includes(":");
@@ -1573,6 +1583,8 @@ export default {
           upstreamHeaders["source-host"]=sourceHost;
           upstreamHeaders["target-host"]=targetHost;
           upstreamHeaders["final-host"]=finalHost;
+          upstreamHeaders["target-route"]=safeRoute(target);
+          upstreamHeaders["final-route"]=safeRoute(finalUrl);
           upstreamHeaders["target-is-ip"]=String(isIpHost(targetHost));
           upstreamHeaders["final-is-ip"]=String(isIpHost(finalHost));
           const cloudflareIpRedirect=r.status===403&&/error code:\s*1003\b/i.test(upstreamError)&&isIpHost(finalHost);
