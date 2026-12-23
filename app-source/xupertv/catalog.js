@@ -2023,7 +2023,7 @@
       // player_api.php expone por separado VOD y series; importar ambos catálogos
       // evita que queden ocultos aunque no aparezcan en get.php.
       for(const source of sourceList){
-        if(!source.xtream||!source.xtream.available)continue;
+        if(!source.xtream||!source.xtream.available||!source.xtream.endpoint)continue;
         const m3uSourceStat=sourceStats.find(item=>String(item.sourceId)===String(source.id));
         const m3uComplete=Boolean(m3uSourceStat&&m3uSourceStat.status==="ok");
         const m3uLoadedCounts=m3uSourceStat&&m3uSourceStat.counts||{};
