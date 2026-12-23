@@ -1223,9 +1223,8 @@ export default {
       let lastDomainBase=isIpHost(current.hostname)?null:new URL(current.href);
       let triedCloudflareIpHostnameFallback=false;
       let requestStreamFallbackQueue=[];
-      let originalAuthOrigin="",sourceOrigin="";
+      let originalAuthOrigin="";
       try{originalAuthOrigin=new URL(target).origin;}catch{}
-      try{sourceOrigin=new URL(source&&source.url).origin;}catch{}
       for(let n=0;n<8;n++){
         let r=null;
         for(let agentIndex=0;agentIndex<userAgents.length;agentIndex++){
@@ -1234,9 +1233,9 @@ export default {
           if(streamHeaders.referrer){
             headers.set("Referer",streamHeaders.referrer);
             try{headers.set("Origin",new URL(streamHeaders.referrer).origin);}catch{}
-          }else if(sourceOrigin){
-            headers.set("Referer",sourceOrigin+"/");
-            headers.set("Origin",sourceOrigin);
+          }else if(agentIndex>0){
+            headers.set("Referer",current.origin+"/");
+            headers.set("Origin",current.origin);
           }
           const range=incoming.headers.get("Range");if(range)headers.set("Range",range);
           const accept=incoming.headers.get("Accept");
@@ -1248,12 +1247,7 @@ export default {
             try{cloudflare1003=/error code:\s*1003\b/i.test(await r.clone().text());}catch{}
             if(cloudflare1003)break;
           }
-          // Some IPTV gateways deliberately answer 404 for a blocked player
-          // User-Agent. Retry only a small, bounded set of alternate clients
-          // with the provider's own Referer before returning the 404 to ZenPlay.
-          const retryBlocked403=r.status===403&&agentIndex<userAgents.length-1;
-          const retryMasked404=r.status===404&&agentIndex<Math.min(2,userAgents.length-1);
-          if(retryBlocked403||retryMasked404){
+          if(r.status===403&&agentIndex<userAgents.length-1){
             try{await r.body?.cancel();}catch{}
             continue;
           }
