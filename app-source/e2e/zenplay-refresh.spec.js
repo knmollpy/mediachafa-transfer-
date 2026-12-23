@@ -124,7 +124,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     options.onAnimeProviderRequestFinished?.({providerPath,providerId});
   });
 
-  await page.route("https://pigamer37.alwaysdata.net/catalog/series/**", route => {
+  await page.route(url => url.hostname === "pigamer37.alwaysdata.net" && url.pathname.startsWith("/catalog/series/"), route => {
     const url = new URL(route.request().url());
     const match = decodeURIComponent(url.pathname).match(/\/catalog\/series\/([^/]+)\.json/i);
     const providerId = match ? match[1].split("|")[0] : "";
@@ -287,6 +287,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   expect(await page.locator("#xcat-sync-counter").textContent()).not.toContain("+");
   const observedAnimeRequests=()=>animeRequests.concat(animeDirectRequests);
   await expect.poll(() => observedAnimeRequests().length, { timeout: 15000 }).toBe(5);
+  console.log("ANIME_PROVIDER_REQUEST_IDS",observedAnimeRequests().map(request=>request.providerId).sort());
   expect(observedAnimeRequests().map(request => request.providerId).sort()).toEqual(["animeav1", "henaojara", "latanime", "porygonsubs", "tioanime"]);
   expect(observedAnimeRequests().every(request => request.metasCount === 1)).toBe(true);
   expect(maxConcurrentAnimeRequests).toBeLessThanOrEqual(2);
@@ -839,6 +840,11 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   const m3uLive = page.locator(".xcat-card-title").filter({ hasText: "Canal M3U de prueba" });
   await expect(m3uLive).toBeVisible();
   await m3uLive.click();
+  const liveServerPicker=page.locator("#xcat-m3u-server-modal");
+  await expect(liveServerPicker).toBeVisible();
+  await expect(liveServerPicker).toContainText("Servidor principal");
+  await expect(liveServerPicker.locator("[data-m3u-server-select]")).toHaveCount(1);
+  await liveServerPicker.locator("[data-m3u-server-select]").first().click();
   await expect(page.locator("#xcat-player")).toBeVisible();
   await expect(page.locator("#xcat-player-title")).toContainText("Canal M3U de prueba");
 });
