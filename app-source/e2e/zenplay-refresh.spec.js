@@ -796,8 +796,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(dashboard).toContainText("Servidor respaldo");
   await expect(dashboard).toContainText("HTTP 403");
 
-  await page.locator('.xcat-side-nav [data-go-screen="movies"]').click();
-  await expect(dashboard).toHaveCount(0);
+  // Los tres tipos deben poder seleccionarse directamente desde la sección Catálogo.
   const m3uMovie = page.locator(".xcat-card-title").filter({ hasText: "Película M3U de prueba" });
   await expect(m3uMovie).toBeVisible();
   await m3uMovie.click();
@@ -807,6 +806,21 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(singleServerPicker).toBeVisible();
   await expect(singleServerPicker).toContainText("Servidor principal");
   await expect(singleServerPicker.locator("[data-m3u-server-select]")).toHaveCount(1);
+  await singleServerPicker.locator("[data-m3u-server-close]").click();
+  await page.locator("#xcat-detail [data-detail-close]").click();
+
+  const m3uSeries = page.locator(".xcat-card-title").filter({ hasText: "Serie M3U de prueba" });
+  await expect(m3uSeries).toBeVisible();
+  await m3uSeries.click();
+  await expect(page.locator("#xcat-detail")).toContainText("Episodios");
+  await expect(page.locator("#xcat-detail [data-play-episode]")).toHaveCount(1);
+  await page.locator("#xcat-detail [data-detail-close]").click();
+
+  const m3uLive = page.locator(".xcat-card-title").filter({ hasText: "Canal M3U de prueba" });
+  await expect(m3uLive).toBeVisible();
+  await m3uLive.click();
+  await expect(page.locator("#xcat-player")).toBeVisible();
+  await expect(page.locator("#xcat-player-title")).toContainText("Canal M3U de prueba");
 });
 
 test("ZenPlay deja la gestión M3U en solo lectura para el resto de usuarios", async ({ page }) => {
