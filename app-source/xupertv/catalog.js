@@ -1174,7 +1174,9 @@
   function posterCard(item) {
     const poster=item.poster?'<img src="'+esc(item.poster)+'" alt="" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">':'<div class="xcat-poster-fallback">▶</div>';
     const isLive=Boolean(item.liveChannelId);
-    const openAction=isLive?'data-tv-channel="'+esc(item.liveChannelId)+'"':'data-open-item="'+esc(itemKey(item))+'"';
+    const openAction=isLive
+      ?(item.sourceType==="global-m3u"?'data-tv-channel="'+esc(item.liveChannelId)+'"':'data-live-program="'+esc(item.liveChannelId)+'"')
+      :'data-open-item="'+esc(itemKey(item))+'"';
     const liveBadge=isLive?'<i class="xcat-live-program-badge">EN VIVO</i>':"";
     const sourceDot=(hasPlayableSource(item)||item.pelisflixSlug)?'<i class="xcat-source-dot" title="'+esc(item.freeVideoId?"Reproducción gratuita integrada":(item.pelisflixSlug?"Catálogo PeliculasFlix":"Disponible en tu fuente"))+'"></i>':"";
     const meta=isLive?["EN VIVO",item.stationName,item.liveCategoryLabel].filter(Boolean).join(" · "):[item.year,item.language,item.animeProviderLabel].filter(Boolean).join(" · ");
@@ -1302,7 +1304,7 @@
           poster:safeHttp(channel.poster),synopsis:programme&&programme.description||"Canal M3U en vivo.",
           genres:category?[xmltvCategoryLabel(category)]:[],liveChannelId:String(channel.id),
           stationName:String(channel.title||"Canal en vivo"),liveCategory:category,
-          liveCategoryLabel:category?xmltvCategoryLabel(category):"",source:"Lista M3U",sourceName:channel.sourceLabel||"Servidor M3U"};
+          liveCategoryLabel:category?xmltvCategoryLabel(category):"",sourceType:"global-m3u",source:"Lista M3U",sourceName:channel.sourceLabel||"Servidor M3U"};
       });
       const catalogItems=m3uVod.concat(m3uLive);
       return '<section class="xcat-catalog-screen"><header class="xcat-accounts-heading"><div><span class="xcat-kicker">BIBLIOTECA COMPARTIDA · ZENPLAY</span><h2>Catálogo</h2><p>Estado de tus listas y contenidos listos para abrir o reproducir.</p></div><span class="xcat-account-filetag">M3U</span></header>'+
