@@ -99,8 +99,21 @@ async function probeStream(streamUrl) {
       signal: controller.signal
     });
     if (!response.ok && response.status !== 206) {
-      try { await response.body?.cancel(); } catch {}
-      return {status:statusLabel({status:response.status}),ms:elapsed(started),detail:"El proveedor rechazó una petición real de reproducción."};
+      let detail="El proveedor rechazó una petición real de reproducción.";
+      try{
+        const body=await response.text();
+        let payload=null;
+        try{payload=JSON.parse(body);}catch{}
+        if(payload&&payload.error){
+          detail=safeText(payload.error);
+          if(payload.upstreamError)detail+=" · origen: "+safeText(payload.upstreamError);
+          const finalHost=payload.upstreamHeaders&&payload.upstreamHeaders["final-host"];
+          if(finalHost)detail+=" · host final: "+safeText(finalHost);
+        }else if(body){
+          detail=safeText(body.slice(0,500));
+        }
+      }catch{}
+      return {status:statusLabel({status:response.status}),ms:elapsed(started),detail};
     }
     const contentType = response.headers.get("Content-Type") || "";
     const reader = response.body && response.body.getReader ? response.body.getReader() : null;
@@ -256,7 +269,7 @@ async function probeM3UAndXtream() {
     const xtreamStatus = await fetchJson(statusUrl.href, { timeoutMs: 26000 });
     const authOk = Boolean(xtreamStatus.data && xtreamStatus.data.authenticated);
     const xtreamError = safeText(xtreamStatus.error || xtreamStatus.data && xtreamStatus.data.error || "");
-    const upstreamCode = Number((xtreamError.match(/HTTP\\s+(\\d{3})/i)||[])[1]||0);
+    const upstreamCode = Number((xtreamError.match(/HTTP\s+(\d{3})/i)||[])[1]||0);
     const xtreamState = xtreamStatus.ok
       ? (authOk ? "OK" : "CREDENCIALES RECHAZADAS")
       : upstreamCode===404 ? "SIN PLAYER API (404)"
