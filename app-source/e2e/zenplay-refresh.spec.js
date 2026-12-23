@@ -77,7 +77,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     });
   });
 
-  await page.route("**/api/xupertv/anime**", async route => {
+  await page.route(url => new URL(url).pathname === "/api/xupertv/anime", async route => {
     const requestUrl = new URL(route.request().url());
     const providerPath = requestUrl.searchParams.get("path") || "";
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
@@ -815,7 +815,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   const m3uSeries = page.locator(".xcat-card-title").filter({ hasText: "Serie M3U de prueba" });
   await expect(m3uSeries).toBeVisible();
   await m3uSeries.click();
-  await expect(page.locator("#xcat-detail")).toContainText("Episodios");
+  await expect(page.locator("#xcat-detail #xcat-season")).toBeVisible();
   await expect(page.locator("#xcat-detail [data-play-episode]")).toHaveCount(1);
   await page.locator("#xcat-detail [data-detail-close]").click();
 
