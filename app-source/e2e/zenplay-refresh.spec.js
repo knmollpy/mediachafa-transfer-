@@ -90,7 +90,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     });
   });
 
-  await page.route(url => url.pathname === "/api/xupertv/anime", async route => {
+  await page.route("**/api/xupertv/anime**", async route => {
     const requestUrl = new URL(route.request().url());
     const providerPath = requestUrl.searchParams.get("path") || "";
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
@@ -287,7 +287,6 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   expect(await page.locator("#xcat-sync-counter").textContent()).not.toContain("+");
   const observedAnimeRequests=()=>animeRequests.concat(animeDirectRequests);
   await expect.poll(() => observedAnimeRequests().length, { timeout: 15000 }).toBe(5);
-  console.log("ANIME_PROVIDER_REQUEST_IDS",observedAnimeRequests().map(request=>request.providerId).sort());
   expect(observedAnimeRequests().map(request => request.providerId).sort()).toEqual(["animeav1", "henaojara", "latanime", "porygonsubs", "tioanime"]);
   expect(observedAnimeRequests().every(request => request.metasCount === 1)).toBe(true);
   expect(maxConcurrentAnimeRequests).toBeLessThanOrEqual(2);
