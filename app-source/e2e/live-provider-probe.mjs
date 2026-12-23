@@ -243,6 +243,23 @@ async function probeM3UAndXtream() {
           });
           continue;
         }
+        let tokenMode="INVÁLIDO";
+        try{
+          const resolved=new URL(item.streamUrl);
+          const token=resolved.searchParams.get("token");
+          tokenMode=token
+            ?(!resolved.searchParams.has("i")&&!resolved.searchParams.has("h")&&!resolved.searchParams.has("o")
+              ?"TOKEN DIRECTO CIFRADO":"TOKEN LEGACY CON ÍNDICE")
+            :"SIN TOKEN";
+        }catch{}
+        add({
+          source: source.label || "Servidor M3U",
+          check: "token de reproducción "+(index+1),
+          status: tokenMode,
+          detail: tokenMode==="TOKEN DIRECTO CIFRADO"
+            ?"El destino individual y sus cabeceras viajan cifrados; no se vuelve a leer get.php."
+            :"El enlace no está usando el formato de reproducción directa esperado."
+        });
         const playback = await probeStream(item.streamUrl);
         add({
           source: source.label || "Servidor M3U",
