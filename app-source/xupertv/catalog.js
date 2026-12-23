@@ -871,6 +871,20 @@
     const metas=metadata|| (type==="series"?state.series:state.movies);
     const byName=new Map(metas.map(item=>[norm(item.title),item]));
     const byKey=new Map(),out=[];
+    const mergeEpisodes=(target,incoming)=>{
+      const merged=Object.assign({},target||{});
+      for(const [season,episodes] of Object.entries(incoming||{})){
+        const list=Array.isArray(merged[season])?merged[season].slice():[];
+        const seen=new Set(list.map(ep=>String(ep.id||"")+":"+String(ep.episode_num||"")+":"+norm(ep.title||ep.name)));
+        for(const episode of Array.isArray(episodes)?episodes:[]){
+          const key=String(episode.id||"")+":"+String(episode.episode_num||"")+":"+norm(episode.title||episode.name);
+          if(!seen.has(key)){list.push(episode);seen.add(key);}
+        }
+        list.sort((a,b)=>Number(a.episode_num)-Number(b.episode_num));
+        merged[season]=list;
+      }
+      return merged;
+    };
     const mergeOptions=(target,incoming)=>{
       const combined=(target||[]).concat(incoming||[]),seen=new Set();
       return combined.filter(option=>{
@@ -885,7 +899,13 @@
       if(byKey.has(dedupeKey)){
         const existing=out[byKey.get(dedupeKey)];
         existing.m3uSources=mergeOptions(existing.m3uSources,item.m3uSources);
-        if(!existing.providerData&&item.providerData)existing.providerData=item.providerData;
+        const incomingEpisodes=item.m3uEpisodes||item.providerData&&item.providerData.m3uEpisodes;
+        if(incomingEpisodes&&Object.keys(incomingEpisodes).length){
+          existing.m3uEpisodes=mergeEpisodes(existing.m3uEpisodes,incomingEpisodes);
+          existing.providerData=Object.assign({},existing.providerData||item.providerData||{},{
+            m3uEpisodes:existing.m3uEpisodes
+          });
+        }else if(!existing.providerData&&item.providerData)existing.providerData=item.providerData;
         if(!existing.poster&&item.poster)existing.poster=item.poster;
         continue;
       }
@@ -3188,6 +3208,11 @@
         const data=await fetchJson(url.href);
         if(!data||!data.slug)throw new Error("No se encontró la ficha en PeliculasFlix.");
         state.detail=Object.assign({},item,data,{type:"movie",pelisflixSlug:item.pelisflixSlug});
+      } else if(item.type==="series"&&(
+        item.m3uEpisodes&&Object.keys(item.m3uEpisodes).length||
+        item.providerData&&item.providerData.m3uEpisodes&&Object.keys(item.providerData.m3uEpisodes).length
+      )) {
+        state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes};
       } else if(item.providerData&&item.providerData.providerType==="global-m3u-series") {
         state.seriesInfo={episodes:item.m3uEpisodes||item.providerData.m3uEpisodes||{}};
       } else if(item.providerData&&item.providerData.providerType==="saved-xtream") {
@@ -3528,11 +3553,15 @@ async function activateVideoFullscreen() {
   }
   async function playEpisode(series,episode) {
     if(!episode||!episode.id)return;
-    if(series&&series.providerData&&["global-m3u-series","global-xtream-series"].includes(series.providerData.providerType)){
-      const url=safeHttp(episode.streamUrl);
-      if(!url)return setStatus("Este episodio no tiene un enlace M3U reproducible.");
+    // A merged series can have metadata from Xtream/Cinemeta and an actual M3U
+    // episode URL. Prefer the concrete episode stream before the metadata source.
+    const m3uEpisodeUrl=safeHttp(episode.streamUrl);
+    if(m3uEpisodeUrl){
       state.livePlaying=null;state.sourceLabel=episode.sourceLabel||series.sourceLabel||"Servidor M3U";
-      return startPlayback(url,series.title+" · "+(episode.title||"Episodio"),"Serie · "+state.sourceLabel);
+      return startPlayback(m3uEpisodeUrl,series.title+" · "+(episode.title||"Episodio"),"Serie · "+state.sourceLabel);
+    }
+    if(series&&series.providerData&&["global-m3u-series","global-xtream-series"].includes(series.providerData.providerType)){
+      return setStatus("Este episodio no tiene un enlace M3U reproducible.");
     }
     if(series&&series.providerData&&series.providerData.providerType==="saved-xtream"){
       const ext=String(episode.container_extension||"mp4").replace(/[^a-z0-9]/gi,"")||"mp4";
