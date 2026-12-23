@@ -3266,6 +3266,15 @@
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
     const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
+    const debugEpisodeMap=map=>Object.fromEntries(Object.entries(map||{}).map(([season,list])=>[
+      season,Array.isArray(list)?list.map(ep=>({id:String(ep.id||""),title:String(ep.title||ep.name||""),number:Number(ep.episode_num||0),hasUrl:Boolean(safeHttp(ep.streamUrl))})):null
+    ]));
+    panel.dataset.debugM3UEpisodes=JSON.stringify({
+      itemType:item.type,providerType:item.providerData&&item.providerData.providerType,
+      cardEpisodes:debugEpisodeMap(item.m3uEpisodes),
+      providerEpisodes:debugEpisodeMap(item.providerData&&item.providerData.m3uEpisodes),
+      detailEpisodes:debugEpisodeMap(state.seriesInfo&&state.seriesInfo.episodes)
+    });
     const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
     const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
     let episodesHtml="";
@@ -3902,6 +3911,15 @@ async function activateVideoFullscreen() {
     const panel=$("xcat-detail");if(!panel)return;
     if(!state.detail){panel.classList.add("hidden");panel.innerHTML="";return;}
     const item=state.detail,bg=item.backdrop||item.poster,fav=state.favorites.has(itemKey(item));
+    const debugEpisodeMap=map=>Object.fromEntries(Object.entries(map||{}).map(([season,list])=>[
+      season,Array.isArray(list)?list.map(ep=>({id:String(ep.id||""),title:String(ep.title||ep.name||""),number:Number(ep.episode_num||0),hasUrl:Boolean(safeHttp(ep.streamUrl))})):null
+    ]));
+    panel.dataset.debugM3UEpisodes=JSON.stringify({
+      itemType:item.type,providerType:item.providerData&&item.providerData.providerType,
+      cardEpisodes:debugEpisodeMap(item.m3uEpisodes),
+      providerEpisodes:debugEpisodeMap(item.providerData&&item.providerData.m3uEpisodes),
+      detailEpisodes:debugEpisodeMap(state.seriesInfo&&state.seriesInfo.episodes)
+    });
     const pelisflixDirect=Boolean(item.pelisflixSlug&&(item.servers||[]).some(server=>server.direct));
     const available=Boolean(item.providerData||item.freeVideoId||pelisflixDirect);
     let episodesHtml="";
