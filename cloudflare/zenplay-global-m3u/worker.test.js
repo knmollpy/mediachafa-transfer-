@@ -1048,7 +1048,7 @@ test("retries one hidden 404 with an alternate IPTV player User-Agent", async t 
     const url=new URL(String(input));
     if(url.hostname==="supabase.example.test")return Response.json({id:"owner-test",is_anonymous:false});
     if(url.hostname==="provider.example.test")return new Response(
-      '#EXTM3U\\n#EXTINF:-1 group-title="Películas",Película protegida\\nhttps://media.example.test/player/item',
+      '#EXTM3U\\n#EXTINF:-1 group-title="Películas",Película protegida\\nhttps://media.example.test/player/item.mp4',
       {status:200,headers:{"Content-Type":"application/vnd.apple.mpegurl"}}
     );
     if(url.hostname==="media.example.test"){
