@@ -234,6 +234,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     porygonsubs: [{ id: "porygon-start", type: "series", name: "PorygonSubs cargado al inicio", poster: "" }]
   };
   const animeRequests = [];
+  const animeDirectRequests = [];
   let activeAnimeRequests = 0;
   let maxConcurrentAnimeRequests = 0;
   await openZenPlay(page, {
@@ -251,6 +252,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
       maxConcurrentAnimeRequests=Math.max(maxConcurrentAnimeRequests,activeAnimeRequests);
     },
     onAnimeProviderRequestFinished: () => { activeAnimeRequests--; },
+    onAnimeDirectRequest: request => animeDirectRequests.push(request),
     catalogPages: {
       "0": {
         items: [{
@@ -270,9 +272,10 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   expect(await page.locator(".xcat-fcz-header #xcat-sync-counter").count()).toBe(0);
   expect(await page.locator(".xcat-main-scroll #xcat-sync-counter").count()).toBe(1);
   expect(await page.locator("#xcat-sync-counter").textContent()).not.toContain("+");
-  await expect.poll(() => animeRequests.length, { timeout: 15000 }).toBe(5);
-  expect(animeRequests.map(request => request.providerId).sort()).toEqual(["animeav1", "henaojara", "latanime", "porygonsubs", "tioanime"]);
-  expect(animeRequests.every(request => request.metasCount === 1)).toBe(true);
+  const observedAnimeRequests=()=>animeRequests.concat(animeDirectRequests);
+  await expect.poll(() => observedAnimeRequests().length, { timeout: 15000 }).toBe(5);
+  expect(observedAnimeRequests().map(request => request.providerId).sort()).toEqual(["animeav1", "henaojara", "latanime", "porygonsubs", "tioanime"]);
+  expect(observedAnimeRequests().every(request => request.metasCount === 1)).toBe(true);
   expect(maxConcurrentAnimeRequests).toBeLessThanOrEqual(2);
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U cargada automáticamente" })).toBeVisible();
   for (const title of [
