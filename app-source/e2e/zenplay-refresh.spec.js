@@ -28,6 +28,16 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
         body: JSON.stringify(payload)
       });
     }
+    if (path === "/catalog/xtream/status") {
+      const payload=options.xtreamStatus||{
+        authenticated:Boolean(options.xtreamPages),
+        status:options.xtreamPages?"Active":""
+      };
+      return route.fulfill({
+        status:200,contentType:"application/json",
+        body:JSON.stringify(payload)
+      });
+    }
     if (path === "/catalog/xtream/page" && options.xtreamPages) {
       const kind = requestUrl.searchParams.get("kind") || "movie";
       const offset = requestUrl.searchParams.get("offset") || "0";
