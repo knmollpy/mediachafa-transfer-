@@ -1174,7 +1174,7 @@
   function posterCard(item) {
     const poster=item.poster?'<img src="'+esc(item.poster)+'" alt="" loading="lazy" decoding="async" fetchpriority="low" referrerpolicy="no-referrer">':'<div class="xcat-poster-fallback">▶</div>';
     const isLive=Boolean(item.liveChannelId);
-    const openAction=isLive?'data-live-program="'+esc(item.liveChannelId)+'"':'data-open-item="'+esc(itemKey(item))+'"';
+    const openAction=isLive?'data-tv-channel="'+esc(item.liveChannelId)+'"':'data-open-item="'+esc(itemKey(item))+'"';
     const liveBadge=isLive?'<i class="xcat-live-program-badge">EN VIVO</i>':"";
     const sourceDot=(hasPlayableSource(item)||item.pelisflixSlug)?'<i class="xcat-source-dot" title="'+esc(item.freeVideoId?"Reproducción gratuita integrada":(item.pelisflixSlug?"Catálogo PeliculasFlix":"Disponible en tu fuente"))+'"></i>':"";
     const meta=isLive?["EN VIVO",item.stationName,item.liveCategoryLabel].filter(Boolean).join(" · "):[item.year,item.language,item.animeProviderLabel].filter(Boolean).join(" · ");
