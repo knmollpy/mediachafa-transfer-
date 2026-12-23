@@ -77,7 +77,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     });
   });
 
-  await page.route("**/api/xupertv/anime**", route => {
+  await page.route("**/api/xupertv/anime**", async route => {
     const requestUrl = new URL(route.request().url());
     const providerPath = requestUrl.searchParams.get("path") || "";
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
@@ -89,19 +89,26 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     const forcedError = options.animeProviderProxyErrors && options.animeProviderProxyErrors[providerId];
     if (forcedError) {
       options.onAnimeProviderRequest?.({providerPath, providerId, error: true});
-      return route.fulfill({
+      const delay=Number(options.animeProviderDelayMs||0);
+      if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
+      await route.fulfill({
         status: Number(forcedError.status || 503),
         contentType: "application/json",
         body: JSON.stringify({ error: String(forcedError.error || "La fuente Anime respondió HTTP 525.") })
       });
+      options.onAnimeProviderRequestFinished?.({providerPath,providerId});
+      return;
     }
     const metas = (options.animeProviders && options.animeProviders[providerId]) || [];
     options.onAnimeProviderRequest?.({providerPath, providerId, metasCount: metas.length});
-    return route.fulfill({
+    const delay=Number(options.animeProviderDelayMs||0);
+    if(delay>0)await new Promise(resolve=>setTimeout(resolve,delay));
+    await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({ metas })
     });
+    options.onAnimeProviderRequestFinished?.({providerPath,providerId});
   });
 
   await page.route("https://pigamer37.alwaysdata.net/catalog/series/**", route => {
@@ -227,6 +234,8 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     porygonsubs: [{ id: "porygon-start", type: "series", name: "PorygonSubs cargado al inicio", poster: "" }]
   };
   const animeRequests = [];
+  let activeAnimeRequests = 0;
+  let maxConcurrentAnimeRequests = 0;
   await openZenPlay(page, {
     paginated: true,
     updatedAt: "2026-12-20T00:00:00.000Z",
@@ -235,7 +244,13 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
     sourceStats: [], items: [], errors: []
   }, {
     animeProviders,
-    onAnimeProviderRequest: request => animeRequests.push(request),
+    animeProviderDelayMs: 40,
+    onAnimeProviderRequest: request => {
+      animeRequests.push(request);
+      activeAnimeRequests++;
+      maxConcurrentAnimeRequests=Math.max(maxConcurrentAnimeRequests,activeAnimeRequests);
+    },
+    onAnimeProviderRequestFinished: () => { activeAnimeRequests--; },
     catalogPages: {
       "0": {
         items: [{
@@ -258,6 +273,7 @@ test("ZenPlay carga M3U y los cinco proveedores de anime al entrar, sin abrir Ca
   await expect.poll(() => animeRequests.length).toBe(5);
   expect(animeRequests.map(request => request.providerId).sort()).toEqual(["animeav1", "henaojara", "latanime", "porygonsubs", "tioanime"]);
   expect(animeRequests.every(request => request.metasCount === 1)).toBe(true);
+  expect(maxConcurrentAnimeRequests).toBeLessThanOrEqual(2);
   await expect(page.locator(".xcat-card-title").filter({ hasText: "Película M3U cargada automáticamente" })).toBeVisible();
   for (const title of [
     "AnimeAV1 cargado al inicio",
