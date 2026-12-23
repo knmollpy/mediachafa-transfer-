@@ -77,7 +77,7 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
     });
   });
 
-  await page.route(url => new URL(url).pathname === "/api/xupertv/anime", async route => {
+  await page.route(url => url.pathname === "/api/xupertv/anime", async route => {
     const requestUrl = new URL(route.request().url());
     const providerPath = requestUrl.searchParams.get("path") || "";
     const match = providerPath.match(/\/catalog\/series\/([^/?]+)/);
@@ -771,7 +771,7 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
       },
       {
         id: "main:1", sourceId: "main", sourceLabel: "Servidor principal",
-        title: "Serie M3U de prueba", group: "Series", type: "series",
+        title: "Serie M3U de prueba S01E01", group: "Series", type: "series",
         logo: "", streamUrl: "https://zenplay-global-m3u.nxmollpy.workers.dev/stream?token=test-series"
       },
       {
