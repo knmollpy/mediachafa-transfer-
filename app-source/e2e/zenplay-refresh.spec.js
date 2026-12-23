@@ -829,7 +829,6 @@ test("ZenPlay muestra el total del catálogo M3U y detalla los servidores fallid
   await expect(m3uSeries).toBeVisible();
   await m3uSeries.click();
   await expect(page.locator("#xcat-detail #xcat-season")).toBeVisible();
-  console.log("M3U_SERIES_DEBUG",await page.locator("#xcat-detail").getAttribute("data-debug-m3u-episodes"));
   await expect(page.locator("#xcat-detail [data-play-episode]")).toHaveCount(1);
   await page.locator("#xcat-detail [data-detail-close]").click();
 
