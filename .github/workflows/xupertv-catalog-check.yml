@@ -8,6 +8,7 @@ on:
       - "worker.js"
       - "app-source/e2e/zenplay-refresh.spec.js"
       - "functions/api/xupertv/epg.js"
+      - "functions/api/xupertv/anime.js"
       - ".github/workflows/xupertv-catalog-check.yml"
   push:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - "worker.js"
       - "app-source/e2e/zenplay-refresh.spec.js"
       - "functions/api/xupertv/epg.js"
+      - "functions/api/xupertv/anime.js"
       - ".github/workflows/xupertv-catalog-check.yml"
 
 jobs:
@@ -33,6 +35,8 @@ jobs:
           node --check app-source/xupertv/catalog.js
           node --check worker.js
           node --check functions/api/xupertv/epg.js
+          node --check functions/api/xupertv/anime.js
+          node --test app-source/e2e/anime-proxy-cache.test.js
 
   mobile-smoke:
     runs-on: ubuntu-latest
