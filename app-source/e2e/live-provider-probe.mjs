@@ -12,7 +12,7 @@ const safeText = value => String(value || "")
   .replace(/https?:\/\/[^\s"'<>]+/gi, "[URL]")
   .replace(/([?&](?:username|password|user|pass|token|apikey|api_key)=)[^&\s]+/gi, "$1[oculto]")
   .replace(/[\r\n\t]+/g, " ")
-  .slice(0, 180);
+  .slice(0, 360);
 
 function add(row) {
   rows.push({
