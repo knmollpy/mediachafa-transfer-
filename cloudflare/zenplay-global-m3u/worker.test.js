@@ -1057,7 +1057,7 @@ test("plays a paginated M3U item from its encrypted resolved URL without re-read
     if (url.hostname === "supabase.example.test") {
       return Response.json({ id: "owner-test", is_anonymous: false });
     }
-    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/get.php")) {
+    if (url.hostname === "provider.example.test") {
       playlistReads++;
       if (blockPlaylist) {
         return new Response("playlist endpoint unavailable after catalog sync", { status: 404 });
@@ -1244,17 +1244,15 @@ test("streams an 84652-entry M3U from one atomic KV value and resolves the last 
     "Las listas bajo el límite KV se guardan en una sola clave, sin bloques sueltos.");
 
   const lastUrl = new URL(catalog.items[itemCount - 1].streamUrl);
-  assert.ok(lastUrl.searchParams.get("token"));
-  assert.equal(lastUrl.searchParams.get("i"), String(itemCount - 1));
-  assert.ok(Number(lastUrl.searchParams.get("o")) > 0);
+  const token = lastUrl.searchParams.get("token");
+  assert.ok(token);
+  assert.equal(lastUrl.searchParams.has("i"), false);
+  assert.equal(lastUrl.searchParams.has("o"), false);
 
-  const playback = await call(env, "/stream?token=" +
-    encodeURIComponent(lastUrl.searchParams.get("token")) +
-    "&i=" + encodeURIComponent(lastUrl.searchParams.get("i")) +
-    "&h=" + encodeURIComponent(lastUrl.searchParams.get("h")) +
-    "&o=" + encodeURIComponent(lastUrl.searchParams.get("o")));
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(token));
   assert.equal(playback.status, 200);
   assert.equal(await playback.text(), "video bytes");
+  assert.equal(fullRequests, 1, "Reproducir el último elemento no debe descargar otra vez la M3U completa.");
 });
 test("keeps paging from shared KV when the provider rejects every Range request with 503", async t => {
   const originalFetch = globalThis.fetch;
