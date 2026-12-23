@@ -1048,7 +1048,7 @@ test("plays a paginated M3U item from its encrypted resolved URL without re-read
     "#EXTM3U",
     '#EXTINF:-1 group-title="Películas",Película estable',
     "https://media.example.test/stable.mp4"
-  ].join("\\n");
+  ].join("\n");
   let playlistReads = 0;
   let blockPlaylist = false;
 
