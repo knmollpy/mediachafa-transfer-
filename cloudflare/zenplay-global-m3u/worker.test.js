@@ -1041,6 +1041,45 @@ test("serves a hot isolate M3U copy when the shared single-value KV entry tempor
   assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), true);
 });
 
+test("retries one hidden 404 with an alternate IPTV player User-Agent", async t => {
+  const originalFetch=globalThis.fetch;
+  const seen=[];
+  globalThis.fetch=async(input,init={})=>{
+    const url=new URL(String(input));
+    if(url.hostname==="supabase.example.test")return Response.json({id:"owner-test",is_anonymous:false});
+    if(url.hostname==="provider.example.test")return new Response(
+      '#EXTM3U\\n#EXTINF:-1 group-title="Películas",Película protegida\\nhttps://media.example.test/player/item',
+      {status:200,headers:{"Content-Type":"application/vnd.apple.mpegurl"}}
+    );
+    if(url.hostname==="media.example.test"){
+      const agent=new Headers(init.headers).get("User-Agent")||"";
+      const referer=new Headers(init.headers).get("Referer")||"";
+      seen.push({agent,referer});
+      if(seen.length===1)return new Response("not found",{status:404});
+      return new Response("video bytes",{status:200,headers:{"Content-Type":"video/mp4"}});
+    }
+    throw new Error("Unexpected test URL: "+url.href);
+  };
+  t.after(()=>{globalThis.fetch=originalFetch;});
+  const {env}=makeEnv();
+  const created=await call(env,"/sources",{
+    method:"POST",headers:ownerHeaders(),
+    body:JSON.stringify({label:"M3U retry 404",url:SOURCE_URL})
+  });
+  assert.equal(created.status,200,await created.clone().text());
+  const source=(await created.json()).source;
+  const page=await call(env,"/catalog/page?sourceId="+encodeURIComponent(source.id)+"&offset=0&index=0&limit=1");
+  assert.equal(page.status,200,await page.clone().text());
+  const token=new URL((await page.json()).items[0].streamUrl).searchParams.get("token");
+  const playback=await call(env,"/stream?token="+encodeURIComponent(token));
+  assert.equal(playback.status,200,await playback.clone().text());
+  assert.equal(await playback.text(),"video bytes");
+  assert.equal(seen.length,2);
+  assert.equal(seen[0].referer,"http://provider.example.test/");
+  assert.equal(seen[1].referer,"http://provider.example.test/");
+  assert.notEqual(seen[0].agent,seen[1].agent);
+});
+
 test("plays a paginated M3U item from its encrypted resolved URL without re-reading get.php", async t => {
   const originalFetch = globalThis.fetch;
   const playlist = [
