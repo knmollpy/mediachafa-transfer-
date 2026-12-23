@@ -1042,6 +1042,70 @@ test("serves a hot isolate M3U copy when the shared single-value KV entry tempor
   assert.equal(requests.some(request => request.host === "provider.example.test" && request.port === "8880"), true);
 });
 
+test("plays a paginated M3U item from its encrypted resolved URL without re-reading get.php", async t => {
+  const originalFetch = globalThis.fetch;
+  const playlist = [
+    "#EXTM3U",
+    '#EXTINF:-1 group-title="Películas",Película estable',
+    "https://media.example.test/stable.mp4"
+  ].join("\\n");
+  let playlistReads = 0;
+  let blockPlaylist = false;
+
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(String(input));
+    if (url.hostname === "supabase.example.test") {
+      return Response.json({ id: "owner-test", is_anonymous: false });
+    }
+    if (url.hostname === "provider.example.test" && url.pathname.endsWith("/get.php")) {
+      playlistReads++;
+      if (blockPlaylist) {
+        return new Response("playlist endpoint unavailable after catalog sync", { status: 404 });
+      }
+      return new Response(playlist, {
+        status: 200,
+        headers: { "Content-Type": "application/vnd.apple.mpegurl" }
+      });
+    }
+    if (url.hostname === "media.example.test" && url.pathname === "/stable.mp4") {
+      return new Response("video bytes", {
+        status: 200,
+        headers: { "Content-Type": "video/mp4" }
+      });
+    }
+    throw new Error("Unexpected test request: " + url.href);
+  };
+  t.after(() => { globalThis.fetch = originalFetch; });
+
+  const { env } = makeEnv();
+  const saved = await call(env, "/sources", {
+    method: "POST",
+    headers: ownerHeaders(),
+    body: JSON.stringify({ label: "M3U sin relectura", url: SOURCE_URL })
+  });
+  assert.equal(saved.status, 200, await saved.clone().text());
+  const sourceId = (await saved.json()).source.id;
+
+  const page = await call(env, "/catalog/page?sourceId=" + encodeURIComponent(sourceId) +
+    "&offset=0&index=0&limit=1");
+  assert.equal(page.status, 200, await page.clone().text());
+  const pageData = await page.json();
+  assert.equal(pageData.items.length, 1);
+  const streamUrl = new URL(pageData.items[0].streamUrl);
+  const token = streamUrl.searchParams.get("token");
+  assert.ok(token);
+  assert.equal(streamUrl.searchParams.has("i"), false, "El token directo no depende de volver a resolver un índice.");
+  assert.equal(streamUrl.searchParams.has("h"), false, "El token directo no depende de volver a comparar la M3U.");
+
+  const readsBeforePlayback = playlistReads;
+  blockPlaylist = true;
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(token));
+  assert.equal(playback.status, 200, await playback.clone().text());
+  assert.equal(await playback.text(), "video bytes");
+  assert.equal(playlistReads, readsBeforePlayback,
+    "Pulsar Reproducir debe usar el enlace cifrado y no volver a descargar get.php.");
+});
+
 test("warms a local POP cache and slices the next M3U page from its exact byte offset", async t => {
   const originalFetch = globalThis.fetch;
   const originalCaches = globalThis.caches;
