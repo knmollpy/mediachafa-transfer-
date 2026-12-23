@@ -167,13 +167,12 @@ test("saves cross-host redirected M3U, parses EXTINF/VLC options and bare URLs, 
   assert.ok(movie);
   const movieUrl = new URL(movie.streamUrl);
   const token = seriesUrl.searchParams.get("token");
-  const streamIndex = seriesUrl.searchParams.get("i");
-  const fingerprint = seriesUrl.searchParams.get("h");
   assert.ok(token);
-  assert.ok(fingerprint);
-  assert.equal(movieUrl.searchParams.get("token"), token);
-  assert.notEqual(movieUrl.searchParams.get("i"), streamIndex);
-  const playback = await call(env, "/stream?token=" + encodeURIComponent(token) + "&i=" + encodeURIComponent(streamIndex) + "&h=" + encodeURIComponent(fingerprint));
+  assert.equal(seriesUrl.searchParams.has("i"), false);
+  assert.equal(seriesUrl.searchParams.has("h"), false);
+  assert.notEqual(movieUrl.searchParams.get("token"), token,
+    "Cada título debe tener su propio token cifrado con su URL de reproducción.");
+  const playback = await call(env, "/stream?token=" + encodeURIComponent(token));
   assert.equal(playback.status, 200, await playback.clone().text());
   assert.equal(await playback.text(), "video bytes");
 
