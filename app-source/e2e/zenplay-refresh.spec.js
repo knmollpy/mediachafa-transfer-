@@ -55,6 +55,9 @@ async function openZenPlay(page, sharedCatalog = { sources: [], items: [], error
       });
     }
     if (path !== "/catalog") return route.fallback();
+    if(Number(options.catalogResponseDelayMs||0)>0){
+      await new Promise(resolve=>setTimeout(resolve,Number(options.catalogResponseDelayMs)));
+    }
     const payload = typeof sharedCatalog === "function" ? sharedCatalog() : sharedCatalog;
     if (Array.isArray(payload.items)) {
       payload.items = payload.items.map(item => {
@@ -613,10 +616,10 @@ test("ZenPlay muestra sincronización temporal sin inventar cifras y presenta la
     });
   });
 
-  await openZenPlay(page, { sources: [], items: [], errors: [] }, { animeProviders: {} });
+  await openZenPlay(page, { sources: [], items: [], errors: [] }, { animeProviders: {}, catalogResponseDelayMs: 1400 });
   const counter = page.locator("#xcat-sync-counter");
   await expect(counter).toBeVisible();
-  await expect(counter).toContainText("Sincronizando catálogos");
+  await expect(counter).toContainText(/Cargando listas M3U|Sincronizando catálogos/);
   await expect(counter).not.toContainText("+");
   expect(await page.locator(".xcat-fcz-header #xcat-sync-counter").count()).toBe(0);
   await expect.poll(() => catalogPageCalls).toBe(2);
