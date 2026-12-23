@@ -113,6 +113,12 @@ async function probeStream(streamUrl) {
           if(finalHost)detail+=" · host final: "+safeText(finalHost);
           if(targetRoute)detail+=" · ruta destino: "+safeText(targetRoute);
           if(finalRoute)detail+=" · ruta final: "+safeText(finalRoute);
+          const upstream=payload.upstreamHeaders||{};
+          const scheme=upstream["target-scheme"],port=upstream["target-port"];
+          if(scheme||port)detail+=" · transporte: "+safeText((scheme||"")+"//"+(port||""));
+          const headers=upstream["stream-header-names"];
+          if(headers)detail+=" · cabeceras: "+safeText(headers);
+          if(upstream["auth-present"])detail+=" · auth: "+safeText(upstream["auth-present"]);
         }else if(body){
           detail=safeText(body.slice(0,500));
         }
