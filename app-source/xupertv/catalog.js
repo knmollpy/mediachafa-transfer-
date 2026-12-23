@@ -2047,6 +2047,19 @@
         const m3uSourceStat=sourceStats.find(item=>String(item.sourceId)===String(source.id));
         const m3uComplete=Boolean(m3uSourceStat&&m3uSourceStat.status==="ok");
         const m3uLoadedCounts=m3uSourceStat&&m3uSourceStat.counts||{};
+        let xtreamAuth=null;
+        try{
+          xtreamAuth=await globalM3URequest("/catalog/xtream/status?sourceId="+encodeURIComponent(source.id));
+        }catch(error){
+          const detail="Player API Xtream no disponible: "+(error.message||"sin respuesta");
+          if(m3uSourceStat)m3uSourceStat.warning=[m3uSourceStat.warning,detail].filter(Boolean).join(" · ");
+          continue;
+        }
+        if(!xtreamAuth||!xtreamAuth.authenticated){
+          const detail="Player API Xtream respondió, pero no autenticó las credenciales.";
+          if(m3uSourceStat)m3uSourceStat.warning=[m3uSourceStat.warning,detail].filter(Boolean).join(" · ");
+          continue;
+        }
         let sourceXtreamCount=0;
         for(const kind of ["movie","series","live"]){
           if(requestVersion!==globalM3UPlaylistLoadVersion)return false;
