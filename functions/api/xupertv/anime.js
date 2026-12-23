@@ -34,27 +34,29 @@ function makeCacheKey(path, origin) {
   return new Request(url.href, { method: "GET" });
 }
 
-async function readCached(cache, key) {
+async function readCached(cache, key, freshTtlSeconds = 300, staleTtlSeconds = 604800) {
   if (!cache || !key) return null;
   try {
     const response = await cache.match(key);
     if (!response) return null;
     const cachedAt = Number(response.headers.get("X-Xuper-Cached-At") || 0);
-    const ttl = Number(response.headers.get("X-Xuper-TTL") || 0);
-    if (!cachedAt || !ttl || Date.now() - cachedAt > ttl * 1000) return null;
-    return await response.json();
+    const ageSeconds = cachedAt ? Math.max(0, (Date.now() - cachedAt) / 1000) : Infinity;
+    const allowedStaleSeconds = Number(response.headers.get("X-Xuper-Stale-TTL") || staleTtlSeconds);
+    if (!cachedAt || !Number.isFinite(ageSeconds) || ageSeconds > allowedStaleSeconds) return null;
+    return {data:await response.json(),fresh:ageSeconds<=freshTtlSeconds,ageSeconds,cachedAt};
   } catch {
     return null;
   }
 }
 
-async function writeCached(cache, key, data, ttlSeconds = 300) {
+async function writeCached(cache, key, data, ttlSeconds = 300, staleTtlSeconds = 604800) {
   if (!cache || !key) return;
   try {
     const headers = new Headers(HEADERS);
-    headers.set("Cache-Control", "public, max-age=" + ttlSeconds);
+    headers.set("Cache-Control", "public, max-age=" + staleTtlSeconds);
     headers.set("X-Xuper-Cached-At", String(Date.now()));
     headers.set("X-Xuper-TTL", String(ttlSeconds));
+    headers.set("X-Xuper-Stale-TTL", String(staleTtlSeconds));
     await cache.put(key, new Response(JSON.stringify(data), { status: 200, headers }));
   } catch {
     // El caché es una mejora opcional: un fallo de caché nunca debe interrumpir Xuper TV.
@@ -75,18 +77,21 @@ export async function onRequestGet({ request }) {
   let cache = null;
   let cacheKey = null;
   let staleData = null;
+  let staleCachedAt = 0;
   if (cacheable) {
     try {
       cache = caches.default;
       cacheKey = makeCacheKey(path, requestUrl.origin);
-      staleData = await readCached(cache, cacheKey);
+      const cached = await readCached(cache, cacheKey, isStream ? 60 : 300, isStream ? 180 : 604800);
+      if (cached) {
+        if (cached.fresh) return json(cached.data, 200, { "X-Xuper-Cache": "hit" });
+        staleData = cached.data;
+        staleCachedAt = cached.cachedAt;
+      }
     } catch {
       cache = null;
       cacheKey = null;
     }
-  }
-  if (cacheable && staleData) {
-    return json(staleData, 200, { "X-Xuper-Cache": "hit" });
   }
 
   let lastStatus = 0;
@@ -143,7 +148,7 @@ export async function onRequestGet({ request }) {
 
       const hasStreamResults = Array.isArray(data && data.streams) && data.streams.length > 0;
       if (cacheable && (!isStream || hasStreamResults)) {
-        await writeCached(cache, cacheKey, data, isStream ? 60 : 300);
+        await writeCached(cache, cacheKey, data, isStream ? 60 : 300, isStream ? 180 : 604800);
       }
       return json(data);
     } catch (error) {
@@ -158,7 +163,13 @@ export async function onRequestGet({ request }) {
   }
 
   if (cacheable && staleData) {
-    return json(staleData, 200, { "X-Xuper-Cache": "stale" });
+    const ageSeconds = Math.max(0, Math.round((Date.now() - staleCachedAt) / 1000));
+    return json(staleData, 200, {
+      "X-Xuper-Cache": "stale",
+      "Warning": "110 - Response is stale",
+      "X-Xuper-Stale": "true",
+      "X-Xuper-Stale-Age": String(ageSeconds)
+    });
   }
 
   const message = lastStatus
