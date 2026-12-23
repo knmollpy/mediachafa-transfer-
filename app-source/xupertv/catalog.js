@@ -1154,7 +1154,7 @@
     }
     if(screen==="accounts")void loadAccountNotes();
     if(screen==="catalog")void loadGlobalM3UPlaylist(true);
-    if(screen==="anime"&&!state.animeProviderReady&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
+    if(screen==="anime"&&(!state.animeProviderReady||keepAnimeCache)&&!state.animeProviderBusy)void loadAnimeProviderCatalog(true);
   }
   function favButton(item) {
     const active=state.favorites.has(itemKey(item));
@@ -1333,7 +1333,7 @@
       : ["Acción","Aventura","Animación","Comedia","Crimen","Documental","Drama","Familia","Fantasía","Historia","Terror","Misterio","Romance","Ciencia ficción","Suspenso"];
     const animeState=state.screen==="anime"
       ? (state.animeProviderBusy
-        ? '<div class="xcat-anime-status">Consultando AnimeAV1, Henaojara, TioAnime, Latanime y AnimeGratis…</div>'
+        ? '<div class="xcat-anime-status">Consultando AnimeAV1, Henaojara, TioAnime, Latanime y PorygonSubs…</div>'
         : (state.animeProviderError
           ? '<div class="xcat-anime-status" role="status">'+esc(state.animeProviderError)+' <button type="button" class="xcat-link-button" data-anime-retry>Reintentar</button></div>'
           : ''))
